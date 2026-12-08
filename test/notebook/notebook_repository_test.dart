@@ -2,16 +2,21 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jabhouy/notebook/notebook.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
+import 'package:jabhouy_net/jabhouy_net.dart';
+import 'package:jabhouy_sync/jabhouy_sync.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _Connectivity extends Mock implements ConnectivityService {}
 
 class _Scope implements ShopScope {
-  _Scope(this.role, [this.shopId = 's1']);
+  _Scope(this.role, {this.shopId = 's1', this.syncs = false});
 
   @override
   final MemberRole role;
   @override
   final String shopId;
   @override
-  bool get syncs => false;
+  final bool syncs;
   @override
   String get userId => 'u1';
 }
@@ -24,12 +29,23 @@ void main() {
   late NotebookRepository repo;
   late DateTime now;
 
-  NotebookRepository build(MemberRole role, {String shopId = 's1'}) =>
-      NotebookRepository(
-        NotebookDao(db),
-        _Scope(role, shopId),
-        clock: () => now,
-      );
+  NotebookRepository build(
+    MemberRole role, {
+    String shopId = 's1',
+    bool syncs = false,
+  }) {
+    final connectivity = _Connectivity();
+    when(() => connectivity.isOnline).thenAnswer((_) async => false);
+    return NotebookRepository(
+      NotebookDao(db),
+      _Scope(role, shopId: shopId, syncs: syncs),
+      SyncEngine(database: db, transport: AdapterSyncTransport([])),
+      connectivity,
+      clock: () => now,
+    );
+  }
+
+  Future<List<OutboxEntry>> jobs() => db.select(db.outboxEntries).get();
 
   setUp(() {
     now = DateTime(2026, 12, 8, 9);
@@ -137,5 +153,26 @@ void main() {
         );
     await repo.write(body: 'x', kind: NotebookKind.note);
     expect((await repo.watchEntries().first).single.authorName, 'ម៉ាក់');
+  });
+
+  test('a write and a delete each queue one job for a synced Shop', () async {
+    final synced = build(MemberRole.owner, syncs: true);
+    final entry = _value(
+      await synced.write(body: 'x', kind: NotebookKind.note),
+    );
+    var queued = await jobs();
+    expect(queued.single.entityType, SyncEntityType.notebookEntry);
+    expect(queued.single.localId, entry.id);
+
+    now = now.add(const Duration(minutes: 1));
+    await synced.delete(entry.id);
+    queued = await jobs();
+    expect(queued.map((j) => j.localId), everyElement(entry.id));
+    expect(queued.map((j) => j.operation), contains(SyncOperation.delete));
+  });
+
+  test('the stand-in Shop queues nothing', () async {
+    await repo.write(body: 'x', kind: NotebookKind.note);
+    expect(await jobs(), isEmpty);
   });
 }

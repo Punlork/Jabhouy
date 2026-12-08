@@ -1,19 +1,30 @@
 import 'package:jabhouy/notebook/data/notebook_dao.dart';
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
+import 'package:jabhouy_net/jabhouy_net.dart';
 import 'package:jabhouy_shop/jabhouy_shop.dart' show normalizeSearch;
+import 'package:jabhouy_sync/jabhouy_sync.dart';
 
 const _viewerCannotWrite = AppException('Viewers cannot write in the Notebook');
 
-/// The Current Shop's Notebook. Local only for now: jabhouy-api has no
-/// notebook route yet, and the sync adapter comes with it.
+/// The Current Shop's Notebook. Writes go to Drift first, then the outbox,
+/// then a sync is requested when online, as for Credits. The stand-in Shop
+/// (`ShopScope.syncs` false) queues nothing.
 ///
 /// Owner and editor write; a viewer reads.
 class NotebookRepository {
-  NotebookRepository(this._dao, this._scope, {this._clock = DateTime.now});
+  NotebookRepository(
+    this._dao,
+    this._scope,
+    this._engine,
+    this._connectivity, {
+    this._clock = DateTime.now,
+  });
 
   final NotebookDao _dao;
   final ShopScope _scope;
+  final SyncEngine _engine;
+  final ConnectivityService _connectivity;
   final DateTime Function() _clock;
 
   /// False until the Current Shop is known (after sign-in).
@@ -63,12 +74,34 @@ class NotebookRepository {
       pinned: pinned,
     );
     await _dao.saveEntry(_shopId, entry, now: now, userId: _scope.userId);
+    await _queue(entry.id, SyncOperation.update, now);
     return Ok(entry);
   }
 
   Future<Result<void>> delete(String id) async {
     if (!canWrite) return const Err(_viewerCannotWrite);
-    await _dao.markEntryDeleted(id, _clock(), _scope.userId);
+    final now = _clock();
+    await _dao.markEntryDeleted(id, now, _scope.userId);
+    await _queue(id, SyncOperation.delete, now);
     return const Ok(null);
+  }
+
+  /// Pull to refresh: sends queued changes, then reads the Shop's
+  /// `/changes` from where this phone left off.
+  Future<void> pullLatest() async {
+    if (!_scope.syncs || !await _connectivity.isOnline) return;
+    await _engine.pullShop(_shopId);
+  }
+
+  Future<void> _queue(String id, SyncOperation operation, DateTime now) async {
+    if (!_scope.syncs) return;
+    const type = SyncEntityType.notebookEntry;
+    await _engine.enqueue(
+      entityType: type,
+      localId: id,
+      operation: operation,
+      idempotencyKey: '${type.name}:$id:${now.microsecondsSinceEpoch}',
+    );
+    if (await _connectivity.isOnline) _engine.requestSync();
   }
 }

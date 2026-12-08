@@ -1279,4 +1279,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String memberRemoveConfirm(Object name) {
     return 'Remove $name? This shop\'s data will be deleted from their phone.';
   }
+
+  @override
+  String get notebook => 'Notebook';
+
+  @override
+  String get notebookKindNote => 'Note';
+
+  @override
+  String get notebookKindDebt => 'Debt';
+
+  @override
+  String get notebookKindReceipt => 'Receipt';
+
+  @override
+  String get notebookKindSupplier => 'Supplier';
+
+  @override
+  String get notebookWriteHint => 'Write a note…';
+
+  @override
+  String get notebookSaveTitle => 'Save entry';
+
+  @override
+  String get notebookKind => 'Kind';
+
+  @override
+  String get notebookPinToggle => 'Put on pinned pages';
+
+  @override
+  String get notebookNow => 'Now';
+
+  @override
+  String get notebookChangeTime => 'Change';
+
+  @override
+  String get notebookNotTracked => 'Not in Credit yet';
+
+  @override
+  String get notebookViewerReadOnly =>
+      'Viewers can read the notebook but not write in it.';
+
+  @override
+  String get notebookPreviousPage => 'Previous page';
+
+  @override
+  String get notebookNextPage => 'Next page';
+
+  @override
+  String get notebookEmpty => 'Write your first note';
+
+  @override
+  String notebookPage(int number) {
+    return 'Page $number';
+  }
 }

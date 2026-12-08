@@ -485,6 +485,11 @@ class AppDatabase extends _$AppDatabase {
       customerTable.shopId,
       customerTable.id,
     );
+    final notebookIds = await ids(
+      notebookEntryTable,
+      notebookEntryTable.shopId,
+      notebookEntryTable.id,
+    );
     await (delete(itemPriceTable)..where((t) => t.itemId.isIn(itemIds))).go();
     await (delete(
       categoryUnitTable,
@@ -519,7 +524,9 @@ class AppDatabase extends _$AppDatabase {
           t.entityType.equalsValue(SyncEntityType.credit) &
               t.localId.isIn(creditIds) |
           t.entityType.equalsValue(SyncEntityType.creditCustomer) &
-              t.localId.isIn(customerIds),
+              t.localId.isIn(customerIds) |
+          t.entityType.equalsValue(SyncEntityType.notebookEntry) &
+              t.localId.isIn(notebookIds),
     )).go();
   });
 

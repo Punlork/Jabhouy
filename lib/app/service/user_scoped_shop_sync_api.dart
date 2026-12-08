@@ -27,6 +27,7 @@ class UserScopedShopSyncApi implements ShopSyncApi {
     SyncEntityType.itemCategory: '/categories',
     SyncEntityType.creditCustomer: '/customers',
     SyncEntityType.credit: '/credits',
+    SyncEntityType.notebookEntry: '/notebook',
   };
 
   /// Where a [type] row with [id] lives, or null when the API has no route.
@@ -177,6 +178,7 @@ class UserScopedShopSyncApi implements ShopSyncApi {
     'categories': SyncEntityType.itemCategory,
     'customers': SyncEntityType.creditCustomer,
     'credits': SyncEntityType.credit,
+    'notebook': SyncEntityType.notebookEntry,
   };
 
   @override

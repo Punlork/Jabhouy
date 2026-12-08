@@ -1264,4 +1264,58 @@ class AppLocalizationsKm extends AppLocalizations {
   String memberRemoveConfirm(Object name) {
     return 'ដក $name ចេញ? ទិន្នន័យហាងនេះនឹងត្រូវលុបចេញពីទូរស័ព្ទរបស់គាត់។';
   }
+
+  @override
+  String get notebook => 'កត់ត្រា';
+
+  @override
+  String get notebookKindNote => 'កំណត់ចំណាំ';
+
+  @override
+  String get notebookKindDebt => 'ជំពាក់';
+
+  @override
+  String get notebookKindReceipt => 'វិក្កយបត្រ';
+
+  @override
+  String get notebookKindSupplier => 'អ្នកផ្គត់ផ្គង់';
+
+  @override
+  String get notebookWriteHint => 'សរសេរកំណត់ចំណាំ…';
+
+  @override
+  String get notebookSaveTitle => 'រក្សាទុកកំណត់ត្រា';
+
+  @override
+  String get notebookKind => 'ប្រភេទ';
+
+  @override
+  String get notebookPinToggle => 'ដាក់ក្នុងទំព័រខ្ទាស់';
+
+  @override
+  String get notebookNow => 'ឥឡូវ';
+
+  @override
+  String get notebookChangeTime => 'ប្តូរ';
+
+  @override
+  String get notebookNotTracked => 'មិនទាន់កត់ជំពាក់';
+
+  @override
+  String get notebookViewerReadOnly =>
+      'អ្នកមើលអាចអានកត់ត្រា តែមិនអាចសរសេរបានទេ។';
+
+  @override
+  String get notebookPreviousPage => 'ទំព័រមុន';
+
+  @override
+  String get notebookNextPage => 'ទំព័របន្ទាប់';
+
+  @override
+  String get notebookEmpty => 'សរសេរកំណត់ចំណាំដំបូង';
+
+  @override
+  String notebookPage(int number) {
+    return 'ទំព័រ $number';
+  }
 }
