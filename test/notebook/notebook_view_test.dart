@@ -105,6 +105,36 @@ void main() {
     expect(entries!.single.kind, NotebookKind.debt);
   });
 
+  testWidgets('with semantics on (TalkBack), the empty page draws its hint', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final cubit = NotebookCubit(build(MemberRole.owner))..start();
+    addTearDown(cubit.close);
+    await pumpView(tester, cubit);
+
+    expect(find.text('Write your first note'), findsOneWidget);
+    handle.dispose();
+  });
+
+  for (final size in const [Size(360, 640), Size(412, 915), Size(440, 1000)]) {
+    testWidgets('the page lays out on a ${size.width}x${size.height} screen', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final repo = build(MemberRole.owner);
+      await repo.write(body: 'one line', kind: NotebookKind.note);
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('one line'), findsOneWidget);
+    });
+  }
+
   testWidgets('a viewer reads only: no write bar', (tester) async {
     final cubit = NotebookCubit(build(MemberRole.viewer))..start();
     addTearDown(cubit.close);

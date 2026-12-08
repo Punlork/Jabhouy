@@ -110,9 +110,13 @@ class NotebookPaper extends StatelessWidget {
                       ),
                     );
                   }
+                  // Lines stop at 60 tall, so a tall phone leaves paper
+                  // below them: minHeight 0 lets the box be shorter than
+                  // the space (a min above the max throws in layout).
                   return ClipRect(
                     child: OverflowBox(
                       alignment: Alignment.topCenter,
+                      minHeight: 0,
                       maxHeight: height * notebookLinesPerPage,
                       child: Column(
                         children: [
