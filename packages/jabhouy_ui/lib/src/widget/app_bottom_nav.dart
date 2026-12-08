@@ -13,20 +13,21 @@ class AppNavTab {
 
 /// Bottom tabs with a floating extended button above them on the right.
 /// The active tab is a dark pill; the button's label follows the tab.
+/// A null [actionLabel] hides the button, for a tab with its own input.
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
     required this.tabs,
     required this.selectedIndex,
     required this.onTabChanged,
     required this.actionLabel,
-    required this.onAction,
+    this.onAction,
     super.key,
   });
 
   final List<AppNavTab> tabs;
   final int selectedIndex;
   final ValueChanged<int> onTabChanged;
-  final String actionLabel;
+  final String? actionLabel;
 
   /// Null shows the button disabled.
   final VoidCallback? onAction;
@@ -38,15 +39,16 @@ class AppBottomNav extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSizes.screenPadding,
-            0,
-            AppSizes.screenPadding,
-            12,
+        if (actionLabel case final label?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSizes.screenPadding,
+              0,
+              AppSizes.screenPadding,
+              12,
+            ),
+            child: AppAddButton(label: label, onPressed: onAction),
           ),
-          child: AppAddButton(label: actionLabel, onPressed: onAction),
-        ),
         DecoratedBox(
           decoration: BoxDecoration(
             color: t.surface,

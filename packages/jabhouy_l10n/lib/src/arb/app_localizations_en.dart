@@ -1296,6 +1296,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notebookKindSupplier => 'Supplier';
 
   @override
+  String get notebookSearchHint => 'Search notes…';
+
+  @override
   String get notebookWriteHint => 'Write a note…';
 
   @override

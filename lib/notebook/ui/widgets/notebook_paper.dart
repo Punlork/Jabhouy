@@ -1,0 +1,452 @@
+import 'package:flutter/material.dart';
+import 'package:jabhouy/notebook/logic/notebook_pages.dart';
+import 'package:jabhouy/notebook/models/notebook_entry.dart';
+import 'package:jabhouy_l10n/jabhouy_l10n.dart';
+import 'package:jabhouy_ui/jabhouy_ui.dart';
+
+// Paper tones from the chosen design (my_self/jabhouy/design/notebook_ch.html).
+// Only the Notebook draws paper, so they live here, not in AppTokens.
+const _paper = Color(0xFFFBFAF6);
+const _edge = Color(0xFFE6E4DC);
+const _rule = Color(0xFFECEAE3);
+const _headRule = Color(0xFFDCDAD2);
+const _margin = Color(0xFFE8C4BC);
+const _dayTint = Color(0xFFF3F1EA);
+const _marginWidth = 52.0;
+
+/// The kind as the shop says it.
+String notebookKindLabel(AppLocalizations l10n, NotebookKind kind) =>
+    switch (kind) {
+      NotebookKind.note => l10n.notebookKindNote,
+      NotebookKind.debt => l10n.notebookKindDebt,
+      NotebookKind.receipt => l10n.notebookKindReceipt,
+      NotebookKind.supplier => l10n.notebookKindSupplier,
+    };
+
+/// `Today`, `Yesterday`, or the date.
+String notebookDayLabel(AppLocalizations l10n, DateTime day, DateTime today) =>
+    switch (dateOnly(today).difference(dateOnly(day)).inDays) {
+      0 => l10n.creditGroupToday,
+      1 => l10n.creditGroupYesterday,
+      _ => l10n.formatDate(day),
+    };
+
+String _hhmm(DateTime t) =>
+    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+/// One ruled paper page (layout ច): the date button and page number on top,
+/// [notebookLinesPerPage] lines with a red margin, and ‹ n / total › below.
+class NotebookPaper extends StatelessWidget {
+  const NotebookPaper({
+    required this.page,
+    required this.pageCount,
+    required this.onPickDay,
+    required this.onOpenEntry,
+    required this.today,
+    this.onPrevious,
+    this.onNext,
+    super.key,
+  });
+
+  final NotebookPage page;
+  final int pageCount;
+
+  /// Null on the first page.
+  final VoidCallback? onPrevious;
+
+  /// Null on the newest page.
+  final VoidCallback? onNext;
+  final VoidCallback onPickDay;
+  final ValueChanged<NotebookEntry> onOpenEntry;
+
+  /// For the Today and Yesterday labels.
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _paper,
+        border: Border.all(color: _edge),
+        borderRadius: BorderRadius.circular(18),
+        // The older pages stacked behind, at the left edge.
+        boxShadow: const [
+          BoxShadow(color: Color(0xFFEEEDE7), offset: Offset(-3, 0)),
+          BoxShadow(color: _edge, offset: Offset(-6, 0)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(17),
+        child: Column(
+          children: [
+            _Header(page: page, today: today, onPickDay: onPickDay),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final height = (constraints.maxHeight / notebookLinesPerPage)
+                      .clamp(44.0, 60.0);
+                  final rows = <Widget>[
+                    for (final line in page.lines)
+                      switch (line) {
+                        DayLine(:final day) => _DayRow(day: day, today: today),
+                        EntryLine(:final entry) => _EntryRow(
+                          entry: entry,
+                          onTap: () => onOpenEntry(entry),
+                        ),
+                      },
+                  ];
+                  final blanks = notebookLinesPerPage - rows.length;
+                  for (var i = 0; i < blanks; i++) {
+                    rows.add(
+                      _Ruled(
+                        child: page.lines.isEmpty && i == 0
+                            ? Text(
+                                context.l10n.notebookEmpty,
+                                style: AppTextTheme.body.copyWith(
+                                  color: context.tokens.placeholder,
+                                ),
+                              )
+                            : null,
+                      ),
+                    );
+                  }
+                  return ClipRect(
+                    child: OverflowBox(
+                      alignment: Alignment.topCenter,
+                      maxHeight: height * notebookLinesPerPage,
+                      child: Column(
+                        children: [
+                          for (final row in rows)
+                            SizedBox(height: height, child: row),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            _Footer(
+              page: page,
+              pageCount: pageCount,
+              onPrevious: onPrevious,
+              onNext: onNext,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The date button (opens the calendar) and the page number.
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.page,
+    required this.today,
+    required this.onPickDay,
+  });
+
+  final NotebookPage page;
+  final DateTime today;
+  final VoidCallback onPickDay;
+
+  String _range(AppLocalizations l10n) {
+    final first = page.firstDay;
+    final last = page.lastDay;
+    if (first == null || last == null) return l10n.formatDate(today);
+    if (first == last) return l10n.formatDate(first);
+    if (first.year == last.year && first.month == last.month) {
+      return '${first.day} – ${l10n.formatDate(last)}';
+    }
+    return '${l10n.formatDate(first)} – ${l10n.formatDate(last)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final l10n = context.l10n;
+    return Container(
+      height: 56,
+      padding: const EdgeInsetsDirectional.only(start: 8, end: 18),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: _headRule)),
+      ),
+      child: Row(
+        children: [
+          // 48 to tap, a 40 pill to look at.
+          InkWell(
+            onTap: onPickDay,
+            borderRadius: BorderRadius.circular(24),
+            child: SizedBox(
+              height: 48,
+              child: Center(
+                widthFactor: 1,
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: t.surfaceMuted,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.calendar_today_outlined,
+                        size: 16,
+                        color: t.textPrimary,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _range(l10n),
+                        style: AppTextTheme.label.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const Spacer(),
+          Text(
+            l10n.notebookPage(page.number),
+            style: AppTextTheme.hint.copyWith(color: t.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A ruled line: the red margin on the left, [margin] inside it.
+class _Ruled extends StatelessWidget {
+  const _Ruled({this.child, this.margin, this.color});
+
+  final Widget? child;
+  final Widget? margin;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: color,
+      border: const Border(bottom: BorderSide(color: _rule)),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          width: _marginWidth,
+          decoration: const BoxDecoration(
+            border: Border(right: BorderSide(color: _margin, width: 1.5)),
+          ),
+          child: margin,
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 12, end: 14),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: child,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Where a new day starts: tinted, like the date written on paper.
+class _DayRow extends StatelessWidget {
+  const _DayRow({required this.day, required this.today});
+
+  final DateTime day;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final label = notebookDayLabel(l10n, day, today);
+    final named = label != l10n.formatDate(day);
+    return _Ruled(
+      color: _dayTint,
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: AppTextTheme.label.copyWith(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (named) ...[
+            const SizedBox(width: 10),
+            Text(
+              l10n.formatDate(day),
+              style: AppTextTheme.hint.copyWith(
+                color: context.tokens.textMuted,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One entry: time in the margin, the words on one line, then kind · writer.
+class _EntryRow extends StatelessWidget {
+  const _EntryRow({required this.entry, required this.onTap});
+
+  final NotebookEntry entry;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final l10n = context.l10n;
+    final writer = entry.authorName;
+    return InkWell(
+      onTap: onTap,
+      child: _Ruled(
+        margin: Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(
+            _hhmm(entry.writtenAt),
+            textAlign: TextAlign.center,
+            style: AppTextTheme.hint.copyWith(
+              fontSize: 12.5,
+              color: t.textMuted,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.body,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextTheme.body.copyWith(
+                      fontSize: 15,
+                      height: 1.35,
+                    ),
+                  ),
+                  Text(
+                    [
+                      notebookKindLabel(l10n, entry.kind),
+                      if (writer != null && writer.isNotEmpty) writer,
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextTheme.hint.copyWith(
+                      fontSize: 12,
+                      color: t.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (entry.kind == NotebookKind.debt && entry.creditId == null) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: t.surfaceMuted,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  l10n.notebookNotTracked,
+                  style: AppTextTheme.hint.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: t.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// ‹ n / total ›: for anyone who does not swipe.
+class _Footer extends StatelessWidget {
+  const _Footer({
+    required this.page,
+    required this.pageCount,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final NotebookPage page;
+  final int pageCount;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: _headRule)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          _Arrow(
+            icon: Icons.chevron_left_rounded,
+            tooltip: l10n.notebookPreviousPage,
+            onTap: onPrevious,
+          ),
+          Text(
+            '${page.number} / $pageCount',
+            style: AppTextTheme.label.copyWith(fontWeight: FontWeight.w600),
+          ),
+          _Arrow(
+            icon: Icons.chevron_right_rounded,
+            tooltip: l10n.notebookNextPage,
+            onTap: onNext,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A 48 round button; faded and inert when [onTap] is null.
+class _Arrow extends StatelessWidget {
+  const _Arrow({required this.icon, required this.tooltip, this.onTap});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final enabled = onTap != null;
+    return IconButton(
+      onPressed: onTap,
+      tooltip: tooltip,
+      icon: Icon(icon),
+      iconSize: 26,
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(48),
+        backgroundColor: enabled ? t.surfaceMuted : Colors.transparent,
+        foregroundColor: t.textPrimary,
+        disabledForegroundColor: t.textMuted.withValues(alpha: 0.5),
+      ),
+    );
+  }
+}

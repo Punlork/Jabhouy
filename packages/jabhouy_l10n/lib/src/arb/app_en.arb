@@ -1699,6 +1699,10 @@
   "@notebookKindSupplier": {
     "description": "Kind of a Notebook entry: about a supplier"
   },
+  "notebookSearchHint": "Search notes…",
+  "@notebookSearchHint": {
+    "description": "Search box hint on the Notebook tab."
+  },
   "notebookWriteHint": "Write a note…",
   "@notebookWriteHint": {
     "description": "Hint in the Notebook write bar"

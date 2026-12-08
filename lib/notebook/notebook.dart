@@ -3,3 +3,7 @@ export 'data/notebook_repository.dart';
 export 'data/notebook_sync.dart';
 export 'logic/notebook_pages.dart';
 export 'models/notebook_entry.dart';
+export 'ui/bloc/notebook_cubit.dart';
+export 'ui/views/notebook_view.dart';
+export 'ui/widgets/notebook_paper.dart';
+export 'ui/widgets/notebook_save_sheet.dart';

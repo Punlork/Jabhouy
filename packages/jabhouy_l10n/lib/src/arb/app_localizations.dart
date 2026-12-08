@@ -2480,6 +2480,12 @@ abstract class AppLocalizations {
   /// **'Supplier'**
   String get notebookKindSupplier;
 
+  /// Search box hint on the Notebook tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Search notes…'**
+  String get notebookSearchHint;
+
   /// Hint in the Notebook write bar
   ///
   /// In en, this message translates to:

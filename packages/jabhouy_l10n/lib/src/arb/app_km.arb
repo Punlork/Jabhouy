@@ -1644,6 +1644,10 @@
   "notebookKindDebt": "ជំពាក់",
   "notebookKindReceipt": "វិក្កយបត្រ",
   "notebookKindSupplier": "អ្នកផ្គត់ផ្គង់",
+  "notebookSearchHint": "ស្វែងរកកំណត់ត្រា…",
+  "@notebookSearchHint": {
+    "description": "Search box hint on the Notebook tab."
+  },
   "notebookWriteHint": "សរសេរកំណត់ចំណាំ…",
   "notebookSaveTitle": "រក្សាទុកកំណត់ត្រា",
   "notebookKind": "ប្រភេទ",
