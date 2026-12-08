@@ -12,6 +12,9 @@ const _viewerCannotWrite = AppException('Viewers cannot write in the Notebook');
 /// (`ShopScope.syncs` false) queues nothing.
 ///
 /// Owner and editor write; a viewer reads.
+/// The longest note the API takes, after trimming.
+const notebookMaxLength = 4000;
+
 class NotebookRepository {
   NotebookRepository(
     this._dao,
@@ -64,6 +67,12 @@ class NotebookRepository {
     if (!canWrite) return const Err(_viewerCannotWrite);
     final text = body.trim();
     if (text.isEmpty) return const Err(AppException('Write something first'));
+    // The API refuses longer; refusing here keeps a job from failing forever.
+    if (text.length > notebookMaxLength) {
+      return const Err(
+        AppException('Too long: keep a note under 4000 letters'),
+      );
+    }
     final now = _clock();
     final entry = NotebookEntry(
       id: newId(),

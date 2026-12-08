@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jabhouy/notebook/data/notebook_repository.dart';
 import 'package:jabhouy/notebook/logic/notebook_pages.dart';
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
 import 'package:jabhouy/notebook/ui/bloc/notebook_cubit.dart';
@@ -222,6 +223,17 @@ class _WriteBarState extends State<_WriteBar> {
                 controller: _text,
                 minLines: 1,
                 maxLines: 4,
+                maxLength: notebookMaxLength,
+                // Count only near the limit; Flutter would show it always.
+                buildCounter:
+                    (
+                      _, {
+                      required currentLength,
+                      required isFocused,
+                      maxLength,
+                    }) => currentLength > notebookMaxLength - 200
+                    ? Text('$currentLength/$maxLength')
+                    : null,
                 textInputAction: TextInputAction.newline,
                 style: AppTextTheme.body,
                 decoration: InputDecoration(

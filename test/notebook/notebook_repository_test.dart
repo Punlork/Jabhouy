@@ -70,6 +70,17 @@ void main() {
     expect(saved.writtenAt, now);
   });
 
+  test('a note longer than the API takes is refused', () async {
+    expect(
+      await repo.write(body: 'a' * 4001, kind: NotebookKind.note),
+      isA<Err<NotebookEntry>>(),
+    );
+    expect(
+      await repo.write(body: 'a' * 4000, kind: NotebookKind.note),
+      isA<Ok<NotebookEntry>>(),
+    );
+  });
+
   test('nothing written is refused', () async {
     expect(
       await repo.write(body: '', kind: NotebookKind.note),
