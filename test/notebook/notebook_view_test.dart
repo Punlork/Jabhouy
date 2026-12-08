@@ -135,6 +135,19 @@ void main() {
     });
   }
 
+  testWidgets('a search that finds nothing says so', (tester) async {
+    final repo = build(MemberRole.owner);
+    await repo.write(body: 'rice order', kind: NotebookKind.note);
+    final cubit = NotebookCubit(repo)..start();
+    addTearDown(cubit.close);
+    await pumpView(tester, cubit);
+
+    cubit.search('eggs');
+    await settle(tester);
+    expect(find.text('No notes found'), findsOneWidget);
+    expect(find.text('Write your first note'), findsNothing);
+  });
+
   testWidgets('a viewer reads only: no write bar', (tester) async {
     final cubit = NotebookCubit(build(MemberRole.viewer))..start();
     addTearDown(cubit.close);

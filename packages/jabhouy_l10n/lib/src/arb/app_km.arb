@@ -1648,6 +1648,10 @@
   "@notebookSearchHint": {
     "description": "Search box hint on the Notebook tab."
   },
+  "notebookNoMatches": "រកមិនឃើញកំណត់ត្រា",
+  "@notebookNoMatches": {
+    "description": "On the empty page when the search or a kind chip finds nothing."
+  },
   "notebookWriteHint": "សរសេរកំណត់ចំណាំ…",
   "notebookSaveTitle": "រក្សាទុកកំណត់ត្រា",
   "notebookKind": "ប្រភេទ",

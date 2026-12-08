@@ -1284,6 +1284,9 @@ class AppLocalizationsKm extends AppLocalizations {
   String get notebookSearchHint => 'ស្វែងរកកំណត់ត្រា…';
 
   @override
+  String get notebookNoMatches => 'រកមិនឃើញកំណត់ត្រា';
+
+  @override
   String get notebookWriteHint => 'សរសេរកំណត់ចំណាំ…';
 
   @override

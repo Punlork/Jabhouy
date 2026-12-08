@@ -1299,6 +1299,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notebookSearchHint => 'Search notes…';
 
   @override
+  String get notebookNoMatches => 'No notes found';
+
+  @override
   String get notebookWriteHint => 'Write a note…';
 
   @override

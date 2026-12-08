@@ -1703,6 +1703,10 @@
   "@notebookSearchHint": {
     "description": "Search box hint on the Notebook tab."
   },
+  "notebookNoMatches": "No notes found",
+  "@notebookNoMatches": {
+    "description": "On the empty page when the search or a kind chip finds nothing."
+  },
   "notebookWriteHint": "Write a note…",
   "@notebookWriteHint": {
     "description": "Hint in the Notebook write bar"

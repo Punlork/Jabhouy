@@ -52,7 +52,11 @@ class NotebookView extends StatelessWidget {
                 ],
               ),
               Expanded(
-                child: _Pages(pages: state.pages, today: dateOnly(clock())),
+                child: _Pages(
+                  pages: state.pages,
+                  today: dateOnly(clock()),
+                  narrowed: state.narrowed,
+                ),
               ),
               if (state.canWrite)
                 _WriteBar(clock: clock)
@@ -78,10 +82,15 @@ class NotebookView extends StatelessWidget {
 /// The paper pages side by side. Opens on the newest; when a new page is
 /// added while the newest is showing, it follows, like turning the page.
 class _Pages extends StatefulWidget {
-  const _Pages({required this.pages, required this.today});
+  const _Pages({
+    required this.pages,
+    required this.today,
+    required this.narrowed,
+  });
 
   final List<NotebookPage> pages;
   final DateTime today;
+  final bool narrowed;
 
   @override
   State<_Pages> createState() => _PagesState();
@@ -148,6 +157,7 @@ class _PagesState extends State<_Pages> {
           page: pages[i],
           pageCount: pages.length,
           today: widget.today,
+          narrowed: widget.narrowed,
           onPrevious: i > 0 ? () => _go(i - 1) : null,
           onNext: i < pages.length - 1 ? () => _go(i + 1) : null,
           onPickDay: _pickDay,

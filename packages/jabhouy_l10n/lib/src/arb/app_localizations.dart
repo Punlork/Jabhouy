@@ -2486,6 +2486,12 @@ abstract class AppLocalizations {
   /// **'Search notes…'**
   String get notebookSearchHint;
 
+  /// On the empty page when the search or a kind chip finds nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes found'**
+  String get notebookNoMatches;
+
   /// Hint in the Notebook write bar
   ///
   /// In en, this message translates to:

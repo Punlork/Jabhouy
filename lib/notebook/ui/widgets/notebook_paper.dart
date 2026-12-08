@@ -43,6 +43,7 @@ class NotebookPaper extends StatelessWidget {
     required this.onPickDay,
     required this.onOpenEntry,
     required this.today,
+    this.narrowed = false,
     this.onPrevious,
     this.onNext,
     super.key,
@@ -61,6 +62,10 @@ class NotebookPaper extends StatelessWidget {
 
   /// For the Today and Yesterday labels.
   final DateTime today;
+
+  /// A search or kind chip is on: an empty page means no match, not a
+  /// new notebook.
+  final bool narrowed;
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +106,9 @@ class NotebookPaper extends StatelessWidget {
                       _Ruled(
                         child: page.lines.isEmpty && i == 0
                             ? Text(
-                                context.l10n.notebookEmpty,
+                                narrowed
+                                    ? context.l10n.notebookNoMatches
+                                    : context.l10n.notebookEmpty,
                                 style: AppTextTheme.body.copyWith(
                                   color: context.tokens.placeholder,
                                 ),
