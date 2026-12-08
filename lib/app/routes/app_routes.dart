@@ -13,6 +13,7 @@ import 'package:jabhouy/home/home.dart';
 import 'package:jabhouy/home/views/home_page.dart';
 import 'package:jabhouy/income/income.dart';
 import 'package:jabhouy/membership/membership.dart';
+import 'package:jabhouy/notebook/notebook.dart';
 import 'package:jabhouy/profile/profile.dart';
 import 'package:jabhouy/settings/settings.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
@@ -128,6 +129,11 @@ class AppRouter {
                             prefs.setBool(_creditSortReversedKey, reversed),
                           );
                         },
+                      ),
+                    ),
+                    BlocProvider(
+                      create: (context) => NotebookCubit(
+                        getIt<NotebookRepository>(),
                       ),
                     ),
                     BlocProvider(

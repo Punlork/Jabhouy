@@ -1,0 +1,324 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jabhouy/notebook/data/notebook_repository.dart';
+import 'package:jabhouy/notebook/logic/notebook_pages.dart';
+import 'package:jabhouy/notebook/models/notebook_entry.dart';
+import 'package:jabhouy/notebook/ui/bloc/notebook_cubit.dart';
+import 'package:jabhouy/notebook/ui/widgets/notebook_paper.dart';
+import 'package:jabhouy/notebook/ui/widgets/notebook_save_sheet.dart';
+import 'package:jabhouy_core/jabhouy_core.dart';
+import 'package:jabhouy_l10n/jabhouy_l10n.dart';
+import 'package:jabhouy_ui/jabhouy_ui.dart';
+
+/// The Notebook tab (layout ច, capture ឃ): kind chips, one paper page at a
+/// time (swipe or ‹ › for older pages; it opens on the newest), and the
+/// write bar. A viewer gets a line saying they can only read.
+class NotebookView extends StatelessWidget {
+  const NotebookView({this.clock = DateTime.now, super.key});
+
+  /// For tests.
+  final DateTime Function() clock;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return BlocBuilder<NotebookCubit, NotebookState>(
+      builder: (context, state) {
+        if (state.loading) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final cubit = context.read<NotebookCubit>();
+        return Padding(
+          // The tab sits behind the floating bottom bar.
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Column(
+            children: [
+              const SizedBox(height: 4),
+              FilterChips(
+                items: [
+                  FilterChipItem(
+                    label: l10n.all,
+                    selected: state.kind == null,
+                    onTap: () => cubit.filter(null),
+                  ),
+                  for (final kind in NotebookKind.values)
+                    FilterChipItem(
+                      label: notebookKindLabel(l10n, kind),
+                      selected: state.kind == kind,
+                      onTap: () => cubit.filter(kind),
+                    ),
+                ],
+              ),
+              Expanded(
+                child: _Pages(
+                  pages: state.pages,
+                  today: dateOnly(clock()),
+                  narrowed: state.narrowed,
+                ),
+              ),
+              if (state.canWrite)
+                _WriteBar(clock: clock)
+              else
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: Text(
+                    l10n.notebookViewerReadOnly,
+                    textAlign: TextAlign.center,
+                    style: AppTextTheme.hint.copyWith(
+                      color: context.tokens.textMuted,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The paper pages side by side. Opens on the newest; when a new page is
+/// added while the newest is showing, it follows, like turning the page.
+class _Pages extends StatefulWidget {
+  const _Pages({
+    required this.pages,
+    required this.today,
+    required this.narrowed,
+  });
+
+  final List<NotebookPage> pages;
+  final DateTime today;
+  final bool narrowed;
+
+  @override
+  State<_Pages> createState() => _PagesState();
+}
+
+class _PagesState extends State<_Pages> {
+  late final PageController _controller = PageController(initialPage: _last);
+
+  int get _last => widget.pages.length - 1;
+
+  @override
+  void didUpdateWidget(_Pages old) {
+    super.didUpdateWidget(old);
+    if (!_controller.hasClients) return;
+    final showing = _controller.page?.round() ?? 0;
+    final wasOnNewest = showing >= old.pages.length - 1;
+    // A new page while on the newest, or a chip that left fewer pages.
+    if ((widget.pages.length != old.pages.length && wasOnNewest) ||
+        showing > _last) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_controller.hasClients) _controller.jumpToPage(_last);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _go(int index) => _controller.animateToPage(
+    index,
+    duration: const Duration(milliseconds: 280),
+    curve: Curves.easeOut,
+  );
+
+  Future<void> _pickDay() async {
+    final pages = widget.pages;
+    final first = pages.first.firstDay ?? widget.today;
+    final current = pages[_controller.page?.round() ?? _last];
+    final day = await showDatePicker(
+      context: context,
+      initialDate: current.firstDay ?? widget.today,
+      firstDate: first.isBefore(widget.today) ? first : widget.today,
+      lastDate: widget.today,
+    );
+    if (day == null || !mounted) return;
+    _go(pageIndexForDay(pages, day));
+  }
+
+  void _open(NotebookEntry entry) => showNotebookEntry(context, entry);
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = widget.pages;
+    return PageView.builder(
+      controller: _controller,
+      itemCount: pages.length,
+      itemBuilder: (context, i) => Padding(
+        // Room on the left for the stacked page edges.
+        padding: const EdgeInsets.fromLTRB(22, 8, 16, 8),
+        child: NotebookPaper(
+          page: pages[i],
+          pageCount: pages.length,
+          today: widget.today,
+          narrowed: widget.narrowed,
+          onPrevious: i > 0 ? () => _go(i - 1) : null,
+          onNext: i < pages.length - 1 ? () => _go(i + 1) : null,
+          onPickDay: _pickDay,
+          onOpenEntry: _open,
+        ),
+      ),
+    );
+  }
+}
+
+/// Type, tap ✓, then the save sheet asks the kind (capture ឃ).
+class _WriteBar extends StatefulWidget {
+  const _WriteBar({required this.clock});
+
+  final DateTime Function() clock;
+
+  @override
+  State<_WriteBar> createState() => _WriteBarState();
+}
+
+class _WriteBarState extends State<_WriteBar> {
+  final _text = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final text = _text.text.trim();
+    if (text.isEmpty || _saving) return;
+    final cubit = context.read<NotebookCubit>();
+    final draft = await showNotebookSaveSheet(
+      context,
+      text: text,
+      now: widget.clock(),
+    );
+    if (draft == null || !mounted) return;
+    setState(() => _saving = true);
+    final result = await cubit.write(
+      body: text,
+      kind: draft.kind,
+      pinned: draft.pinned,
+      writtenAt: draft.writtenAt,
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    switch (result) {
+      case Ok():
+        _text.clear();
+      case Err(:final error):
+        showErrorSnackBar(context, error.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: t.surface,
+        border: Border(top: BorderSide(color: t.dividerStrong)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _text,
+                minLines: 1,
+                maxLines: 4,
+                maxLength: notebookMaxLength,
+                // Count only near the limit; Flutter would show it always.
+                buildCounter:
+                    (
+                      _, {
+                      required currentLength,
+                      required isFocused,
+                      maxLength,
+                    }) => currentLength > notebookMaxLength - 200
+                    ? Text('$currentLength/$maxLength')
+                    : null,
+                textInputAction: TextInputAction.newline,
+                style: AppTextTheme.body,
+                decoration: InputDecoration(
+                  hintText: context.l10n.notebookWriteHint,
+                  filled: true,
+                  fillColor: t.bg,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 13,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              onPressed: _saving ? null : _save,
+              tooltip: context.l10n.save,
+              icon: const Icon(Icons.check_rounded),
+              style: IconButton.styleFrom(
+                fixedSize: const Size.square(48),
+                backgroundColor: t.textPrimary,
+                foregroundColor: t.onPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The whole entry: every word, when, who, and Delete for owner and editor.
+Future<void> showNotebookEntry(BuildContext context, NotebookEntry entry) {
+  final cubit = context.read<NotebookCubit>();
+  final l10n = context.l10n;
+  final t = context.tokens;
+  final writer = entry.authorName;
+  return showFitSheet<void>(
+    context,
+    builder: (sheet) => AppSheet(
+      fit: true,
+      title: notebookKindLabel(l10n, entry.kind),
+      footer: cubit.state.canWrite
+          ? SizedBox(
+              height: AppSizes.buttonHeight,
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  Navigator.pop(sheet);
+                  await cubit.delete(entry.id);
+                },
+                icon: Icon(Icons.delete_outline_rounded, color: t.dangerText),
+                label: Text(l10n.delete, style: TextStyle(color: t.dangerText)),
+              ),
+            )
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SelectableText(entry.body, style: AppTextTheme.body),
+          const SizedBox(height: 12),
+          Text(
+            [
+              '${l10n.formatDate(entry.writtenAt)} ${l10n.formatTime(entry.writtenAt)}',
+              if (writer != null && writer.isNotEmpty) writer,
+            ].join(' · '),
+            style: AppTextTheme.hint.copyWith(color: t.textMuted),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+}

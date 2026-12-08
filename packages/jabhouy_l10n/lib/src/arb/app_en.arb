@@ -1678,5 +1678,86 @@
     "placeholders": {
       "name": {}
     }
+  },
+  "notebook": "Notebook",
+  "@notebook": {
+    "description": "Notebook tab and title"
+  },
+  "notebookKindNote": "Note",
+  "@notebookKindNote": {
+    "description": "Kind of a Notebook entry: a plain note"
+  },
+  "notebookKindDebt": "Debt",
+  "@notebookKindDebt": {
+    "description": "Kind of a Notebook entry: someone took goods on credit"
+  },
+  "notebookKindReceipt": "Receipt",
+  "@notebookKindReceipt": {
+    "description": "Kind of a Notebook entry: a receipt or bill"
+  },
+  "notebookKindSupplier": "Supplier",
+  "@notebookKindSupplier": {
+    "description": "Kind of a Notebook entry: about a supplier"
+  },
+  "notebookSearchHint": "Search notes…",
+  "@notebookSearchHint": {
+    "description": "Search box hint on the Notebook tab."
+  },
+  "notebookNoMatches": "No notes found",
+  "@notebookNoMatches": {
+    "description": "On the empty page when the search or a kind chip finds nothing."
+  },
+  "notebookWriteHint": "Write a note…",
+  "@notebookWriteHint": {
+    "description": "Hint in the Notebook write bar"
+  },
+  "notebookSaveTitle": "Save entry",
+  "@notebookSaveTitle": {
+    "description": "Title of the sheet that saves a Notebook entry"
+  },
+  "notebookKind": "Kind",
+  "@notebookKind": {
+    "description": "Label above the kind chips in the save sheet"
+  },
+  "notebookPinToggle": "Put on pinned pages",
+  "@notebookPinToggle": {
+    "description": "Switch in the save sheet that pins the entry"
+  },
+  "notebookNow": "Now",
+  "@notebookNow": {
+    "description": "The entry time is now"
+  },
+  "notebookChangeTime": "Change",
+  "@notebookChangeTime": {
+    "description": "Button to change the entry time"
+  },
+  "notebookNotTracked": "Not in Credit yet",
+  "@notebookNotTracked": {
+    "description": "Badge on a Debt entry that has no Credit yet"
+  },
+  "notebookViewerReadOnly": "Viewers can read the notebook but not write in it.",
+  "@notebookViewerReadOnly": {
+    "description": "Shown instead of the write bar to a viewer"
+  },
+  "notebookPreviousPage": "Previous page",
+  "@notebookPreviousPage": {
+    "description": "Button to the older page"
+  },
+  "notebookNextPage": "Next page",
+  "@notebookNextPage": {
+    "description": "Button to the newer page"
+  },
+  "notebookEmpty": "Write your first note",
+  "@notebookEmpty": {
+    "description": "Shown on the blank first page"
+  },
+  "notebookPage": "Page {number}",
+  "@notebookPage": {
+    "description": "Page number at the top of a Notebook page",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
   }
 }

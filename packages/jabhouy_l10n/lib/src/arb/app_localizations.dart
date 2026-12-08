@@ -2449,6 +2449,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove {name}? This shop\'s data will be deleted from their phone.'**
   String memberRemoveConfirm(Object name);
+
+  /// Notebook tab and title
+  ///
+  /// In en, this message translates to:
+  /// **'Notebook'**
+  String get notebook;
+
+  /// Kind of a Notebook entry: a plain note
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get notebookKindNote;
+
+  /// Kind of a Notebook entry: someone took goods on credit
+  ///
+  /// In en, this message translates to:
+  /// **'Debt'**
+  String get notebookKindDebt;
+
+  /// Kind of a Notebook entry: a receipt or bill
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt'**
+  String get notebookKindReceipt;
+
+  /// Kind of a Notebook entry: about a supplier
+  ///
+  /// In en, this message translates to:
+  /// **'Supplier'**
+  String get notebookKindSupplier;
+
+  /// Search box hint on the Notebook tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Search notes…'**
+  String get notebookSearchHint;
+
+  /// On the empty page when the search or a kind chip finds nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes found'**
+  String get notebookNoMatches;
+
+  /// Hint in the Notebook write bar
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note…'**
+  String get notebookWriteHint;
+
+  /// Title of the sheet that saves a Notebook entry
+  ///
+  /// In en, this message translates to:
+  /// **'Save entry'**
+  String get notebookSaveTitle;
+
+  /// Label above the kind chips in the save sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Kind'**
+  String get notebookKind;
+
+  /// Switch in the save sheet that pins the entry
+  ///
+  /// In en, this message translates to:
+  /// **'Put on pinned pages'**
+  String get notebookPinToggle;
+
+  /// The entry time is now
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get notebookNow;
+
+  /// Button to change the entry time
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get notebookChangeTime;
+
+  /// Badge on a Debt entry that has no Credit yet
+  ///
+  /// In en, this message translates to:
+  /// **'Not in Credit yet'**
+  String get notebookNotTracked;
+
+  /// Shown instead of the write bar to a viewer
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers can read the notebook but not write in it.'**
+  String get notebookViewerReadOnly;
+
+  /// Button to the older page
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get notebookPreviousPage;
+
+  /// Button to the newer page
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get notebookNextPage;
+
+  /// Shown on the blank first page
+  ///
+  /// In en, this message translates to:
+  /// **'Write your first note'**
+  String get notebookEmpty;
+
+  /// Page number at the top of a Notebook page
+  ///
+  /// In en, this message translates to:
+  /// **'Page {number}'**
+  String notebookPage(int number);
 }
 
 class _AppLocalizationsDelegate
