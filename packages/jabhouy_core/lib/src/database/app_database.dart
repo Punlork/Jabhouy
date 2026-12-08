@@ -298,6 +298,35 @@ class CreditItemTable extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// One line written in the shop's Notebook (decision: layout ច, 2026-12-08).
+///
+/// The words stay as typed; [kind] is the one tap at saving. Local only
+/// until jabhouy-api has a notebook route, so no `SyncEntityType` yet.
+@DataClassName('NotebookEntryRow')
+class NotebookEntryTable extends Table with SyncedColumns {
+  @override
+  String get tableName => 'notebook_entry';
+
+  TextColumn get id => text()();
+
+  /// `note`, `debt`, `receipt` or `supplier`.
+  TextColumn get kind => text()();
+  TextColumn get body => text()();
+
+  /// When it was written; the Notebook's order. Changeable at saving.
+  DateTimeColumn get writtenAt => dateTime()();
+
+  /// The Member who wrote it.
+  TextColumn get createdBy => text().nullable()();
+  BoolColumn get pinned => boolean().withDefault(const Constant(false))();
+
+  /// The Credit this Debt entry became, once tracked.
+  TextColumn get creditId => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     Customers,
@@ -318,6 +347,7 @@ class CreditItemTable extends Table {
     CreditItemTable,
     RecentItemTable,
     ShopSyncCursors,
+    NotebookEntryTable,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -327,7 +357,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   /// The ids of [type] rows that still have a job in the outbox.
   ///
@@ -408,6 +438,10 @@ class AppDatabase extends _$AppDatabase {
         if (from < 11) {
           await m.createTable(shopSyncCursors);
         }
+
+        if (from < 12) {
+          await m.createTable(notebookEntryTable);
+        }
       },
     );
   }
@@ -422,6 +456,7 @@ class AppDatabase extends _$AppDatabase {
         customerTable,
         creditTable,
         creditItemTable,
+        notebookEntryTable,
       ];
 
   /// Forgets everything held for [shopId]: its rows, recents, queued jobs
@@ -464,6 +499,7 @@ class AppDatabase extends _$AppDatabase {
       creditTable,
       memberTable,
       shopSettingsTable,
+      notebookEntryTable,
     ]) {
       await customStatement(
         'DELETE FROM ${table.actualTableName} WHERE shop_id = ?',

@@ -21,7 +21,7 @@ void main() {
   });
 
   test('opens on a plain Dart VM and creates every declared table', () async {
-    expect(db.schemaVersion, 11);
+    expect(db.schemaVersion, 12);
 
     // Each select proves the table exists; a missing one throws here.
     expect(await db.select(db.customers).get(), isEmpty);
@@ -31,6 +31,7 @@ void main() {
     expect(await db.select(db.bankNotifications).get(), isEmpty);
     expect(await db.select(db.outboxEntries).get(), isEmpty);
     expect(await db.select(db.shopSyncCursors).get(), isEmpty);
+    expect(await db.select(db.notebookEntryTable).get(), isEmpty);
   });
 
   test('a shop item round-trips with the category it points at', () async {

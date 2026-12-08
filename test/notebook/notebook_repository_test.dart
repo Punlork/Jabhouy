@@ -1,0 +1,141 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jabhouy/notebook/notebook.dart';
+import 'package:jabhouy_core/jabhouy_core.dart';
+
+class _Scope implements ShopScope {
+  _Scope(this.role, [this.shopId = 's1']);
+
+  @override
+  final MemberRole role;
+  @override
+  final String shopId;
+  @override
+  bool get syncs => false;
+  @override
+  String get userId => 'u1';
+}
+
+NotebookEntry _value(Result<NotebookEntry> result) =>
+    (result as Ok<NotebookEntry>).value;
+
+void main() {
+  late AppDatabase db;
+  late NotebookRepository repo;
+  late DateTime now;
+
+  NotebookRepository build(MemberRole role, {String shopId = 's1'}) =>
+      NotebookRepository(
+        NotebookDao(db),
+        _Scope(role, shopId),
+        clock: () => now,
+      );
+
+  setUp(() {
+    now = DateTime(2026, 12, 8, 9);
+    db = AppDatabase(NativeDatabase.memory());
+    repo = build(MemberRole.owner);
+  });
+
+  tearDown(() => db.close());
+
+  test('writes the trimmed words, the kind, the time and the writer', () async {
+    final entry = _value(
+      await repo.write(body: '  ពូ បុល យកទឹក ២ កេស  ', kind: NotebookKind.debt),
+    );
+    expect(entry.body, 'ពូ បុល យកទឹក ២ កេស');
+    expect(entry.kind, NotebookKind.debt);
+    expect(entry.writtenAt, now);
+    expect(entry.createdBy, 'u1');
+
+    final saved = (await repo.watchEntries().first).single;
+    expect(saved.id, entry.id);
+    expect(saved.body, entry.body);
+    expect(saved.writtenAt, now);
+  });
+
+  test('nothing written is refused', () async {
+    expect(
+      await repo.write(body: '', kind: NotebookKind.note),
+      isA<Err<NotebookEntry>>(),
+    );
+    expect(
+      await repo.write(body: '  ', kind: NotebookKind.note),
+      isA<Err<NotebookEntry>>(),
+    );
+    expect(await repo.watchEntries().first, isEmpty);
+  });
+
+  test('a viewer reads but cannot write or delete', () async {
+    final viewer = build(MemberRole.viewer);
+    expect(viewer.canWrite, isFalse);
+    expect(
+      await viewer.write(body: 'x', kind: NotebookKind.note),
+      isA<Err<NotebookEntry>>(),
+    );
+    expect(await viewer.delete('any'), isA<Err<void>>());
+    expect(build(MemberRole.editor).canWrite, isTrue);
+  });
+
+  test('a time chosen in the sheet is kept', () async {
+    final at = DateTime(2026, 12, 7, 16, 20);
+    final entry = _value(
+      await repo.write(body: 'x', kind: NotebookKind.note, writtenAt: at),
+    );
+    expect(entry.writtenAt, at);
+    expect((await repo.watchEntries().first).single.writtenAt, at);
+  });
+
+  test('oldest first', () async {
+    now = DateTime(2026, 12, 9, 10);
+    await repo.write(body: 'second', kind: NotebookKind.note);
+    now = DateTime(2026, 12, 8, 9);
+    await repo.write(body: 'first', kind: NotebookKind.note);
+    final bodies = [for (final e in await repo.watchEntries().first) e.body];
+    expect(bodies, ['first', 'second']);
+  });
+
+  test('the kind chip narrows to one kind', () async {
+    await repo.write(body: 'debt', kind: NotebookKind.debt);
+    await repo.write(body: 'note', kind: NotebookKind.note);
+    final debts = await repo.watchEntries(kind: NotebookKind.debt).first;
+    expect([for (final e in debts) e.body], ['debt']);
+  });
+
+  test('search finds words in the body, any case', () async {
+    await repo.write(body: 'rice 5kg', kind: NotebookKind.note);
+    await repo.write(body: 'sugar 2kg', kind: NotebookKind.note);
+    final found = await repo.watchEntries(search: 'RICE').first;
+    expect([for (final e in found) e.body], ['rice 5kg']);
+  });
+
+  test('a deleted entry is gone', () async {
+    final entry = _value(await repo.write(body: 'x', kind: NotebookKind.note));
+    expect(await repo.delete(entry.id), isA<Ok<void>>());
+    expect(await repo.watchEntries().first, isEmpty);
+  });
+
+  test("another Shop's entries stay out", () async {
+    await build(
+      MemberRole.owner,
+      shopId: 's2',
+    ).write(body: 'two', kind: NotebookKind.note);
+    await repo.write(body: 'one', kind: NotebookKind.note);
+    expect([for (final e in await repo.watchEntries().first) e.body], ['one']);
+  });
+
+  test("the writer's name comes from the Member", () async {
+    await db
+        .into(db.memberTable)
+        .insert(
+          MemberTableCompanion.insert(
+            shopId: 's1',
+            userId: 'u1',
+            role: 'owner',
+            displayName: const Value('ម៉ាក់'),
+          ),
+        );
+    await repo.write(body: 'x', kind: NotebookKind.note);
+    expect((await repo.watchEntries().first).single.authorName, 'ម៉ាក់');
+  });
+}

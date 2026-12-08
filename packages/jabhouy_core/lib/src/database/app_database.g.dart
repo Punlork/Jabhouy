@@ -9546,6 +9546,713 @@ class ShopSyncCursorsCompanion extends UpdateCompanion<ShopSyncCursorRow> {
   }
 }
 
+class $NotebookEntryTableTable extends NotebookEntryTable
+    with TableInfo<$NotebookEntryTableTable, NotebookEntryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotebookEntryTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _shopIdMeta = const VerificationMeta('shopId');
+  @override
+  late final GeneratedColumn<String> shopId = GeneratedColumn<String>(
+    'shop_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _seqMeta = const VerificationMeta('seq');
+  @override
+  late final GeneratedColumn<int> seq = GeneratedColumn<int>(
+    'seq',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _writtenAtMeta = const VerificationMeta(
+    'writtenAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> writtenAt = GeneratedColumn<DateTime>(
+    'written_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pinnedMeta = const VerificationMeta('pinned');
+  @override
+  late final GeneratedColumn<bool> pinned = GeneratedColumn<bool>(
+    'pinned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("pinned" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _creditIdMeta = const VerificationMeta(
+    'creditId',
+  );
+  @override
+  late final GeneratedColumn<String> creditId = GeneratedColumn<String>(
+    'credit_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    shopId,
+    seq,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    id,
+    kind,
+    body,
+    writtenAt,
+    createdBy,
+    pinned,
+    creditId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notebook_entry';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NotebookEntryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('shop_id')) {
+      context.handle(
+        _shopIdMeta,
+        shopId.isAcceptableOrUnknown(data['shop_id']!, _shopIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shopIdMeta);
+    }
+    if (data.containsKey('seq')) {
+      context.handle(
+        _seqMeta,
+        seq.isAcceptableOrUnknown(data['seq']!, _seqMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('written_at')) {
+      context.handle(
+        _writtenAtMeta,
+        writtenAt.isAcceptableOrUnknown(data['written_at']!, _writtenAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_writtenAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    }
+    if (data.containsKey('pinned')) {
+      context.handle(
+        _pinnedMeta,
+        pinned.isAcceptableOrUnknown(data['pinned']!, _pinnedMeta),
+      );
+    }
+    if (data.containsKey('credit_id')) {
+      context.handle(
+        _creditIdMeta,
+        creditId.isAcceptableOrUnknown(data['credit_id']!, _creditIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NotebookEntryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NotebookEntryRow(
+      shopId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}shop_id'],
+      )!,
+      seq: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seq'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      ),
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      writtenAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}written_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      ),
+      pinned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}pinned'],
+      )!,
+      creditId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}credit_id'],
+      ),
+    );
+  }
+
+  @override
+  $NotebookEntryTableTable createAlias(String alias) {
+    return $NotebookEntryTableTable(attachedDatabase, alias);
+  }
+}
+
+class NotebookEntryRow extends DataClass
+    implements Insertable<NotebookEntryRow> {
+  final String shopId;
+  final int seq;
+  final DateTime? updatedAt;
+  final String? updatedBy;
+  final DateTime? deletedAt;
+  final String id;
+
+  /// `note`, `debt`, `receipt` or `supplier`.
+  final String kind;
+  final String body;
+
+  /// When it was written; the Notebook's order. Changeable at saving.
+  final DateTime writtenAt;
+
+  /// The Member who wrote it.
+  final String? createdBy;
+  final bool pinned;
+
+  /// The Credit this Debt entry became, once tracked.
+  final String? creditId;
+  const NotebookEntryRow({
+    required this.shopId,
+    required this.seq,
+    this.updatedAt,
+    this.updatedBy,
+    this.deletedAt,
+    required this.id,
+    required this.kind,
+    required this.body,
+    required this.writtenAt,
+    this.createdBy,
+    required this.pinned,
+    this.creditId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['shop_id'] = Variable<String>(shopId);
+    map['seq'] = Variable<int>(seq);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
+    }
+    if (!nullToAbsent || updatedBy != null) {
+      map['updated_by'] = Variable<String>(updatedBy);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['id'] = Variable<String>(id);
+    map['kind'] = Variable<String>(kind);
+    map['body'] = Variable<String>(body);
+    map['written_at'] = Variable<DateTime>(writtenAt);
+    if (!nullToAbsent || createdBy != null) {
+      map['created_by'] = Variable<String>(createdBy);
+    }
+    map['pinned'] = Variable<bool>(pinned);
+    if (!nullToAbsent || creditId != null) {
+      map['credit_id'] = Variable<String>(creditId);
+    }
+    return map;
+  }
+
+  NotebookEntryTableCompanion toCompanion(bool nullToAbsent) {
+    return NotebookEntryTableCompanion(
+      shopId: Value(shopId),
+      seq: Value(seq),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      updatedBy: updatedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      id: Value(id),
+      kind: Value(kind),
+      body: Value(body),
+      writtenAt: Value(writtenAt),
+      createdBy: createdBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdBy),
+      pinned: Value(pinned),
+      creditId: creditId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creditId),
+    );
+  }
+
+  factory NotebookEntryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NotebookEntryRow(
+      shopId: serializer.fromJson<String>(json['shopId']),
+      seq: serializer.fromJson<int>(json['seq']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
+      updatedBy: serializer.fromJson<String?>(json['updatedBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      id: serializer.fromJson<String>(json['id']),
+      kind: serializer.fromJson<String>(json['kind']),
+      body: serializer.fromJson<String>(json['body']),
+      writtenAt: serializer.fromJson<DateTime>(json['writtenAt']),
+      createdBy: serializer.fromJson<String?>(json['createdBy']),
+      pinned: serializer.fromJson<bool>(json['pinned']),
+      creditId: serializer.fromJson<String?>(json['creditId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'shopId': serializer.toJson<String>(shopId),
+      'seq': serializer.toJson<int>(seq),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
+      'updatedBy': serializer.toJson<String?>(updatedBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'id': serializer.toJson<String>(id),
+      'kind': serializer.toJson<String>(kind),
+      'body': serializer.toJson<String>(body),
+      'writtenAt': serializer.toJson<DateTime>(writtenAt),
+      'createdBy': serializer.toJson<String?>(createdBy),
+      'pinned': serializer.toJson<bool>(pinned),
+      'creditId': serializer.toJson<String?>(creditId),
+    };
+  }
+
+  NotebookEntryRow copyWith({
+    String? shopId,
+    int? seq,
+    Value<DateTime?> updatedAt = const Value.absent(),
+    Value<String?> updatedBy = const Value.absent(),
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? id,
+    String? kind,
+    String? body,
+    DateTime? writtenAt,
+    Value<String?> createdBy = const Value.absent(),
+    bool? pinned,
+    Value<String?> creditId = const Value.absent(),
+  }) => NotebookEntryRow(
+    shopId: shopId ?? this.shopId,
+    seq: seq ?? this.seq,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    updatedBy: updatedBy.present ? updatedBy.value : this.updatedBy,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    id: id ?? this.id,
+    kind: kind ?? this.kind,
+    body: body ?? this.body,
+    writtenAt: writtenAt ?? this.writtenAt,
+    createdBy: createdBy.present ? createdBy.value : this.createdBy,
+    pinned: pinned ?? this.pinned,
+    creditId: creditId.present ? creditId.value : this.creditId,
+  );
+  NotebookEntryRow copyWithCompanion(NotebookEntryTableCompanion data) {
+    return NotebookEntryRow(
+      shopId: data.shopId.present ? data.shopId.value : this.shopId,
+      seq: data.seq.present ? data.seq.value : this.seq,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      body: data.body.present ? data.body.value : this.body,
+      writtenAt: data.writtenAt.present ? data.writtenAt.value : this.writtenAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      pinned: data.pinned.present ? data.pinned.value : this.pinned,
+      creditId: data.creditId.present ? data.creditId.value : this.creditId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotebookEntryRow(')
+          ..write('shopId: $shopId, ')
+          ..write('seq: $seq, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('body: $body, ')
+          ..write('writtenAt: $writtenAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('pinned: $pinned, ')
+          ..write('creditId: $creditId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    shopId,
+    seq,
+    updatedAt,
+    updatedBy,
+    deletedAt,
+    id,
+    kind,
+    body,
+    writtenAt,
+    createdBy,
+    pinned,
+    creditId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NotebookEntryRow &&
+          other.shopId == this.shopId &&
+          other.seq == this.seq &&
+          other.updatedAt == this.updatedAt &&
+          other.updatedBy == this.updatedBy &&
+          other.deletedAt == this.deletedAt &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.body == this.body &&
+          other.writtenAt == this.writtenAt &&
+          other.createdBy == this.createdBy &&
+          other.pinned == this.pinned &&
+          other.creditId == this.creditId);
+}
+
+class NotebookEntryTableCompanion extends UpdateCompanion<NotebookEntryRow> {
+  final Value<String> shopId;
+  final Value<int> seq;
+  final Value<DateTime?> updatedAt;
+  final Value<String?> updatedBy;
+  final Value<DateTime?> deletedAt;
+  final Value<String> id;
+  final Value<String> kind;
+  final Value<String> body;
+  final Value<DateTime> writtenAt;
+  final Value<String?> createdBy;
+  final Value<bool> pinned;
+  final Value<String?> creditId;
+  final Value<int> rowid;
+  const NotebookEntryTableCompanion({
+    this.shopId = const Value.absent(),
+    this.seq = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.body = const Value.absent(),
+    this.writtenAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.pinned = const Value.absent(),
+    this.creditId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NotebookEntryTableCompanion.insert({
+    required String shopId,
+    this.seq = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required String id,
+    required String kind,
+    required String body,
+    required DateTime writtenAt,
+    this.createdBy = const Value.absent(),
+    this.pinned = const Value.absent(),
+    this.creditId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : shopId = Value(shopId),
+       id = Value(id),
+       kind = Value(kind),
+       body = Value(body),
+       writtenAt = Value(writtenAt);
+  static Insertable<NotebookEntryRow> custom({
+    Expression<String>? shopId,
+    Expression<int>? seq,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? updatedBy,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? id,
+    Expression<String>? kind,
+    Expression<String>? body,
+    Expression<DateTime>? writtenAt,
+    Expression<String>? createdBy,
+    Expression<bool>? pinned,
+    Expression<String>? creditId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (shopId != null) 'shop_id': shopId,
+      if (seq != null) 'seq': seq,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (body != null) 'body': body,
+      if (writtenAt != null) 'written_at': writtenAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (pinned != null) 'pinned': pinned,
+      if (creditId != null) 'credit_id': creditId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NotebookEntryTableCompanion copyWith({
+    Value<String>? shopId,
+    Value<int>? seq,
+    Value<DateTime?>? updatedAt,
+    Value<String?>? updatedBy,
+    Value<DateTime?>? deletedAt,
+    Value<String>? id,
+    Value<String>? kind,
+    Value<String>? body,
+    Value<DateTime>? writtenAt,
+    Value<String?>? createdBy,
+    Value<bool>? pinned,
+    Value<String?>? creditId,
+    Value<int>? rowid,
+  }) {
+    return NotebookEntryTableCompanion(
+      shopId: shopId ?? this.shopId,
+      seq: seq ?? this.seq,
+      updatedAt: updatedAt ?? this.updatedAt,
+      updatedBy: updatedBy ?? this.updatedBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      body: body ?? this.body,
+      writtenAt: writtenAt ?? this.writtenAt,
+      createdBy: createdBy ?? this.createdBy,
+      pinned: pinned ?? this.pinned,
+      creditId: creditId ?? this.creditId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (shopId.present) {
+      map['shop_id'] = Variable<String>(shopId.value);
+    }
+    if (seq.present) {
+      map['seq'] = Variable<int>(seq.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (writtenAt.present) {
+      map['written_at'] = Variable<DateTime>(writtenAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (pinned.present) {
+      map['pinned'] = Variable<bool>(pinned.value);
+    }
+    if (creditId.present) {
+      map['credit_id'] = Variable<String>(creditId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotebookEntryTableCompanion(')
+          ..write('shopId: $shopId, ')
+          ..write('seq: $seq, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('body: $body, ')
+          ..write('writtenAt: $writtenAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('pinned: $pinned, ')
+          ..write('creditId: $creditId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9576,6 +10283,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ShopSyncCursorsTable shopSyncCursors = $ShopSyncCursorsTable(
     this,
   );
+  late final $NotebookEntryTableTable notebookEntryTable =
+      $NotebookEntryTableTable(this);
   late final Index outboxDrainIdx = Index(
     'outbox_drain_idx',
     'CREATE INDEX outbox_drain_idx ON outbox_entries (entity_type, next_attempt_at)',
@@ -9603,6 +10312,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     creditItemTable,
     recentItemTable,
     shopSyncCursors,
+    notebookEntryTable,
     outboxDrainIdx,
   ];
 }
@@ -14852,6 +15562,352 @@ typedef $$ShopSyncCursorsTableProcessedTableManager =
       ShopSyncCursorRow,
       PrefetchHooks Function()
     >;
+typedef $$NotebookEntryTableTableCreateCompanionBuilder =
+    NotebookEntryTableCompanion Function({
+      required String shopId,
+      Value<int> seq,
+      Value<DateTime?> updatedAt,
+      Value<String?> updatedBy,
+      Value<DateTime?> deletedAt,
+      required String id,
+      required String kind,
+      required String body,
+      required DateTime writtenAt,
+      Value<String?> createdBy,
+      Value<bool> pinned,
+      Value<String?> creditId,
+      Value<int> rowid,
+    });
+typedef $$NotebookEntryTableTableUpdateCompanionBuilder =
+    NotebookEntryTableCompanion Function({
+      Value<String> shopId,
+      Value<int> seq,
+      Value<DateTime?> updatedAt,
+      Value<String?> updatedBy,
+      Value<DateTime?> deletedAt,
+      Value<String> id,
+      Value<String> kind,
+      Value<String> body,
+      Value<DateTime> writtenAt,
+      Value<String?> createdBy,
+      Value<bool> pinned,
+      Value<String?> creditId,
+      Value<int> rowid,
+    });
+
+class $$NotebookEntryTableTableFilterComposer
+    extends Composer<_$AppDatabase, $NotebookEntryTableTable> {
+  $$NotebookEntryTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get shopId => $composableBuilder(
+    column: $table.shopId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get seq => $composableBuilder(
+    column: $table.seq,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedBy => $composableBuilder(
+    column: $table.updatedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get writtenAt => $composableBuilder(
+    column: $table.writtenAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get creditId => $composableBuilder(
+    column: $table.creditId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$NotebookEntryTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $NotebookEntryTableTable> {
+  $$NotebookEntryTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get shopId => $composableBuilder(
+    column: $table.shopId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get seq => $composableBuilder(
+    column: $table.seq,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedBy => $composableBuilder(
+    column: $table.updatedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get writtenAt => $composableBuilder(
+    column: $table.writtenAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get creditId => $composableBuilder(
+    column: $table.creditId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NotebookEntryTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NotebookEntryTableTable> {
+  $$NotebookEntryTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get shopId =>
+      $composableBuilder(column: $table.shopId, builder: (column) => column);
+
+  GeneratedColumn<int> get seq =>
+      $composableBuilder(column: $table.seq, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedBy =>
+      $composableBuilder(column: $table.updatedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get writtenAt =>
+      $composableBuilder(column: $table.writtenAt, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<bool> get pinned =>
+      $composableBuilder(column: $table.pinned, builder: (column) => column);
+
+  GeneratedColumn<String> get creditId =>
+      $composableBuilder(column: $table.creditId, builder: (column) => column);
+}
+
+class $$NotebookEntryTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NotebookEntryTableTable,
+          NotebookEntryRow,
+          $$NotebookEntryTableTableFilterComposer,
+          $$NotebookEntryTableTableOrderingComposer,
+          $$NotebookEntryTableTableAnnotationComposer,
+          $$NotebookEntryTableTableCreateCompanionBuilder,
+          $$NotebookEntryTableTableUpdateCompanionBuilder,
+          (
+            NotebookEntryRow,
+            BaseReferences<
+              _$AppDatabase,
+              $NotebookEntryTableTable,
+              NotebookEntryRow
+            >,
+          ),
+          NotebookEntryRow,
+          PrefetchHooks Function()
+        > {
+  $$NotebookEntryTableTableTableManager(
+    _$AppDatabase db,
+    $NotebookEntryTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotebookEntryTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NotebookEntryTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NotebookEntryTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> shopId = const Value.absent(),
+                Value<int> seq = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<String?> updatedBy = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<DateTime> writtenAt = const Value.absent(),
+                Value<String?> createdBy = const Value.absent(),
+                Value<bool> pinned = const Value.absent(),
+                Value<String?> creditId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NotebookEntryTableCompanion(
+                shopId: shopId,
+                seq: seq,
+                updatedAt: updatedAt,
+                updatedBy: updatedBy,
+                deletedAt: deletedAt,
+                id: id,
+                kind: kind,
+                body: body,
+                writtenAt: writtenAt,
+                createdBy: createdBy,
+                pinned: pinned,
+                creditId: creditId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String shopId,
+                Value<int> seq = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<String?> updatedBy = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                required String id,
+                required String kind,
+                required String body,
+                required DateTime writtenAt,
+                Value<String?> createdBy = const Value.absent(),
+                Value<bool> pinned = const Value.absent(),
+                Value<String?> creditId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NotebookEntryTableCompanion.insert(
+                shopId: shopId,
+                seq: seq,
+                updatedAt: updatedAt,
+                updatedBy: updatedBy,
+                deletedAt: deletedAt,
+                id: id,
+                kind: kind,
+                body: body,
+                writtenAt: writtenAt,
+                createdBy: createdBy,
+                pinned: pinned,
+                creditId: creditId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$NotebookEntryTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NotebookEntryTableTable,
+      NotebookEntryRow,
+      $$NotebookEntryTableTableFilterComposer,
+      $$NotebookEntryTableTableOrderingComposer,
+      $$NotebookEntryTableTableAnnotationComposer,
+      $$NotebookEntryTableTableCreateCompanionBuilder,
+      $$NotebookEntryTableTableUpdateCompanionBuilder,
+      (
+        NotebookEntryRow,
+        BaseReferences<
+          _$AppDatabase,
+          $NotebookEntryTableTable,
+          NotebookEntryRow
+        >,
+      ),
+      NotebookEntryRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -14892,4 +15948,6 @@ class $AppDatabaseManager {
       $$RecentItemTableTableTableManager(_db, _db.recentItemTable);
   $$ShopSyncCursorsTableTableManager get shopSyncCursors =>
       $$ShopSyncCursorsTableTableManager(_db, _db.shopSyncCursors);
+  $$NotebookEntryTableTableTableManager get notebookEntryTable =>
+      $$NotebookEntryTableTableTableManager(_db, _db.notebookEntryTable);
 }
