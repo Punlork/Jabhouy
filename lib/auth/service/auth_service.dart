@@ -21,6 +21,14 @@ class AuthBootstrapResult {
   final bool usedCachedSession;
 }
 
+/// The sign-in field takes a username or an email; each has its own route.
+({String path, Map<String, String> body}) signInRequest(String login, String password) {
+  final trimmed = login.trim();
+  return trimmed.contains('@')
+      ? (path: '/sign-in/email', body: {'email': trimmed, 'password': password})
+      : (path: '/sign-in/username', body: {'username': trimmed, 'password': password});
+}
+
 class AuthService extends BaseService {
   factory AuthService(
     ApiService apiService,
@@ -170,15 +178,12 @@ class AuthService extends BaseService {
       return ApiResponse(success: false, message: _needsInternetToSignIn);
     }
 
-    final signinData = {
-      'username': username,
-      'password': password,
-    };
+    final request = signInRequest(username, password);
 
     // The sign-in page shows the failure, so no snackbar here as well.
     final response = await post(
-      '/sign-in/username',
-      body: signinData,
+      request.path,
+      body: request.body,
       showSnackBar: false,
       parser: (value) => User.fromJson(value['user'] as Map<String, dynamic>),
     );
