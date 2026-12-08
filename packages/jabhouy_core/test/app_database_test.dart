@@ -5,8 +5,11 @@
 // package shares one package_config. It cannot survive here: the plain
 // Dart VM has no `dart:ui`, so this suite fails to load. That failure is
 // the enforcement behind "jabhouy_core builds with no Flutter".
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -35,10 +38,12 @@ void main() {
   });
 
   test('a shop item round-trips with the category it points at', () async {
-    await db.into(db.categories).insert(
-          CategoriesCompanion.insert(id: const Value(7), name: 'Drinks'),
-        );
-    await db.into(db.shopItems).insert(
+    await db
+        .into(db.categories)
+        .insert(CategoriesCompanion.insert(id: const Value(7), name: 'Drinks'));
+    await db
+        .into(db.shopItems)
+        .insert(
           ShopItemsCompanion.insert(
             id: const Value(42),
             name: 'Iced coffee',
@@ -80,13 +85,15 @@ void main() {
   });
 
   test('clearUserData empties every table in one transaction', () async {
-    await db.into(db.customers).insert(
-          CustomersCompanion.insert(id: const Value(1), name: 'Sok'),
-        );
-    await db.into(db.categories).insert(
-          CategoriesCompanion.insert(id: const Value(1), name: 'Drinks'),
-        );
-    await db.into(db.loaners).insert(
+    await db
+        .into(db.customers)
+        .insert(CustomersCompanion.insert(id: const Value(1), name: 'Sok'));
+    await db
+        .into(db.categories)
+        .insert(CategoriesCompanion.insert(id: const Value(1), name: 'Drinks'));
+    await db
+        .into(db.loaners)
+        .insert(
           LoanersCompanion.insert(
             id: const Value(1),
             amount: 20000,
@@ -94,10 +101,14 @@ void main() {
           ),
         );
 
-    await db.into(db.itemTable).insert(
+    await db
+        .into(db.itemTable)
+        .insert(
           ItemTableCompanion.insert(id: newId(), shopId: 's1', name: 'ទឹក'),
         );
-    await db.into(db.creditTable).insert(
+    await db
+        .into(db.creditTable)
+        .insert(
           CreditTableCompanion.insert(
             id: newId(),
             shopId: 's1',
@@ -116,5 +127,28 @@ void main() {
     expect(await db.select(db.customers).get(), isEmpty);
     expect(await db.select(db.categories).get(), isEmpty);
     expect(await db.select(db.loaners).get(), isEmpty);
+  });
+
+  test('a phone on schema 11 gains the notebook table on upgrade', () async {
+    final dir = Directory.systemTemp.createTempSync('jabhouy_migration');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/app.db');
+
+    // A current database, then wound back to what schema 11 had.
+    final old = AppDatabase(NativeDatabase(file));
+    await old.select(old.customers).get();
+    await old.close();
+    sqlite3.open(file.path)
+      ..execute('DROP TABLE notebook_entry')
+      ..execute('PRAGMA user_version = 11')
+      ..dispose();
+
+    final upgraded = AppDatabase(NativeDatabase(file));
+    addTearDown(upgraded.close);
+    expect(await upgraded.select(upgraded.notebookEntryTable).get(), isEmpty);
+    final version = await upgraded
+        .customSelect('PRAGMA user_version')
+        .getSingle();
+    expect(version.data['user_version'], 12);
   });
 }
