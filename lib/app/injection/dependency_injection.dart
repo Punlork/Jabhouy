@@ -129,6 +129,7 @@ Future<void> setupDependencies() async {
           CreditChangeApplier(credits),
           NotebookEntryChangeApplier(getIt<NotebookDao>()),
           ShopSettingsChangeApplier(items),
+          MemberChangeApplier(MemberDao(getIt<AppDatabase>())),
         ],
       );
     })

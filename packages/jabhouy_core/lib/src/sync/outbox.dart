@@ -28,6 +28,9 @@ enum SyncEntityType {
 
   /// One line of the Shop's Notebook (schema 12).
   notebookEntry,
+
+  /// The Shop's Members, for writer names. Pulled only, never queued.
+  shopMember,
 }
 
 /// What an outbox job will do to the server.

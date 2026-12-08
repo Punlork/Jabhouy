@@ -198,6 +198,7 @@ class _FailedJobsSheet extends StatelessWidget {
           SyncEntityType.creditCustomer => l10n.customers,
           SyncEntityType.credit => l10n.credit,
           SyncEntityType.notebookEntry => l10n.notebook,
+          SyncEntityType.shopMember => l10n.members,
         };
 
     return SafeArea(

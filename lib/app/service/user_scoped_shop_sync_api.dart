@@ -217,6 +217,12 @@ class UserScopedShopSyncApi implements ShopSyncApi {
           // Sent only when it changed; null otherwise.
           if (data['settings'] case final Map<String, Object?> settings)
             SyncEntityType.shopSettings: [settings],
+          // The whole list, sent only when it changed.
+          if (data['members'] case final List<dynamic> members
+              when members.isNotEmpty)
+            SyncEntityType.shopMember: [
+              for (final m in members) m as Map<String, Object?>,
+            ],
         },
       ),
     );
