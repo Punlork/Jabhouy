@@ -300,8 +300,8 @@ class CreditItemTable extends Table {
 
 /// One line written in the shop's Notebook (decision: layout ច, 2026-12-08).
 ///
-/// The words stay as typed; [kind] is the one tap at saving. Local only
-/// until jabhouy-api has a notebook route, so no `SyncEntityType` yet.
+/// The words stay as typed; [kind] is the one tap at saving. Synced as
+/// `SyncEntityType.notebookEntry` through the Shop's `/changes`.
 @DataClassName('NotebookEntryRow')
 class NotebookEntryTable extends Table with SyncedColumns {
   @override
@@ -544,6 +544,9 @@ class AppDatabase extends _$AppDatabase {
       // Or the next account to sign in would skip its first pull.
       await delete(syncCursors).go();
       await delete(shopSyncCursors).go();
+      // Or the previous account's queued writes would be pushed under the
+      // next account's session.
+      await delete(outboxEntries).go();
     });
   }
 }

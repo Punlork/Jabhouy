@@ -43,6 +43,30 @@ class _HeldTransport implements SyncTransport {
   }
 }
 
+/// Holds the first push open until the test answers it; later pushes
+/// succeed at once.
+class _FirstHeldTransport implements SyncTransport {
+  final pushed = <OutboxEntry>[];
+  final first = Completer<SyncPushOutcome>();
+  final _started = Completer<void>();
+
+  /// What every push after the first answers.
+  SyncPushOutcome next = const SyncPushSucceeded();
+
+  /// Completes once the first push is on the wire.
+  Future<void> get started => _started.future;
+
+  @override
+  Future<SyncPushOutcome> push(OutboxEntry entry) {
+    pushed.add(entry);
+    if (pushed.length == 1) {
+      _started.complete();
+      return first.future;
+    }
+    return Future.value(next);
+  }
+}
+
 /// A pull adapter that records when it ran, and can be held open.
 class _RecordingPull implements FeaturePullAdapter {
   _RecordingPull(this.entityType, this.log, {this.result = const Ok(null)});
@@ -524,6 +548,101 @@ void main() {
       await Future.wait([pulling, draining]);
       expect(log, ['pull loaner', 'push item-1']);
     });
+  });
+
+  group('a write folded in while its row is on the wire', () {
+    late _FirstHeldTransport transport;
+    late SyncEngine engine;
+
+    /// Pushes an update for item-1, holds it on the wire, and queues a
+    /// delete for the same row before the server answers.
+    Future<Future<int>> updateThenDeleteMidPush() async {
+      transport = _FirstHeldTransport();
+      engine = SyncEngine(database: db, transport: transport, clock: () => now);
+      await engine.enqueue(
+        entityType: SyncEntityType.shopItem,
+        localId: 'item-1',
+        operation: SyncOperation.update,
+        idempotencyKey: 'fp-item-1-update',
+      );
+      final drained = engine.drain();
+      await transport.started;
+
+      await engine.enqueue(
+        entityType: SyncEntityType.shopItem,
+        localId: 'item-1',
+        operation: SyncOperation.delete,
+        idempotencyKey: 'fp-item-1-delete',
+      );
+      return drained;
+    }
+
+    test('is still queued after the earlier push succeeds, and goes next',
+        () async {
+      final drained = await updateThenDeleteMidPush();
+      transport.first.complete(const SyncPushSucceeded());
+      await drained;
+
+      // The second push read its job from the table after the update was
+      // accepted, so the delete was still there; it then went out and
+      // left the queue.
+      expect(
+        transport.pushed.map((e) => (e.operation, e.idempotencyKey)),
+        [
+          (SyncOperation.update, 'fp-item-1-update'),
+          (SyncOperation.delete, 'fp-item-1-delete'),
+        ],
+      );
+      expect(await db.select(db.outboxEntries).get(), isEmpty);
+    });
+
+    test('stays queued when its own push fails after the earlier succeeds',
+        () async {
+      final drained = await updateThenDeleteMidPush();
+      transport.next = const SyncPushRetryable('timeout');
+      transport.first.complete(const SyncPushSucceeded());
+      await drained;
+
+      final entry = await db.select(db.outboxEntries).getSingle();
+      expect(entry.operation, SyncOperation.delete);
+      expect(entry.idempotencyKey, 'fp-item-1-delete');
+      expect(entry.lastError, 'timeout');
+    });
+
+    test("does not inherit the earlier push's backoff or error", () async {
+      final drained = await updateThenDeleteMidPush();
+      transport.first.complete(const SyncPushRetryable('timeout'));
+      await drained;
+
+      // The delete went straight out instead of waiting out the update's
+      // backoff, and nothing is left carrying the update's error.
+      expect(transport.pushed.last.operation, SyncOperation.delete);
+      expect(transport.pushed.last.lastError, isNull);
+      expect(transport.pushed.last.attemptCount, 0);
+      expect(await db.select(db.outboxEntries).get(), isEmpty);
+    });
+
+    test("is not parked by the earlier push's rejection", () async {
+      final drained = await updateThenDeleteMidPush();
+      transport.first.complete(const SyncPushRejected('400'));
+      await drained;
+
+      expect(transport.pushed.last.operation, SyncOperation.delete);
+      expect(transport.pushed.last.lastError, isNull);
+      expect(await db.select(db.outboxEntries).get(), isEmpty);
+    });
+  });
+
+  test('unsentCount counts waiting and failing jobs alike', () async {
+    final transport = _ScriptedTransport([const SyncPushRejected('400')]);
+    final engine = engineWith(transport);
+    expect(await engine.unsentCount(), 0);
+
+    await enqueueItem(engine, 'rejected');
+    await engine.drain();
+    await enqueueItem(engine, 'waiting');
+
+    expect(await engine.unsentCount(), 2);
   });
 
   test('a reconnect makes backed-off jobs due but leaves rejections parked',

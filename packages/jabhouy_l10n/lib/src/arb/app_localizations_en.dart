@@ -657,6 +657,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncFailed => 'Not saved to the server';
 
   @override
+  String signOutUnsentChanges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count changes have not been sent yet. Signing out deletes them from this phone.',
+      one: '1 change has not been sent yet. Signing out deletes it from this phone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get continueWithGoogle => 'Continue with Google';
 
   @override

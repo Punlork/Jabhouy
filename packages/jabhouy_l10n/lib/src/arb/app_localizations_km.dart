@@ -643,6 +643,11 @@ class AppLocalizationsKm extends AppLocalizations {
   String get syncFailed => 'មិនទាន់រក្សាទុកលើម៉ាស៊ីនមេ';
 
   @override
+  String signOutUnsentChanges(int count) {
+    return '$count ការផ្លាស់ប្តូរ មិនទាន់រក្សាទុកលើម៉ាស៊ីនមេ។ បើចាកចេញ វានឹងត្រូវលុបចេញពីទូរស័ព្ទនេះ។';
+  }
+
+  @override
   String get continueWithGoogle => 'បន្តជាមួយ Google';
 
   @override

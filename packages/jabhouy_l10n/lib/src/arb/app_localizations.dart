@@ -1304,6 +1304,12 @@ abstract class AppLocalizations {
   /// **'Not saved to the server'**
   String get syncFailed;
 
+  /// Sign-out confirmation when changes are still waiting to sync; signing out deletes them
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 change has not been sent yet. Signing out deletes it from this phone.} other{{count} changes have not been sent yet. Signing out deletes them from this phone.}}'**
+  String signOutUnsentChanges(int count);
+
   /// Button on the sign-in and sign-up pages that signs in with a Google account
   ///
   /// In en, this message translates to:

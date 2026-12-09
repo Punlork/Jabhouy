@@ -9,6 +9,7 @@ import 'package:jabhouy/membership/membership.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_shop/jabhouy_shop.dart';
+import 'package:jabhouy_sync/jabhouy_sync.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -85,11 +86,21 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _confirmSignOut(AppLocalizations l10n) async {
+    // Signing out clears the outbox, so say so when it still holds jobs.
+    final unsent = await getIt<SyncEngine>().unsentCount();
+    if (!mounted) {
+      return;
+    }
     final shouldSignOut = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.signOut, style: AppTextTheme.title),
-        content: Text(l10n.confirmSignOut, style: AppTextTheme.body),
+        content: Text(
+          unsent > 0
+              ? l10n.signOutUnsentChanges(unsent)
+              : l10n.confirmSignOut,
+          style: AppTextTheme.body,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
