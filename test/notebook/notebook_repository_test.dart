@@ -166,6 +166,63 @@ void main() {
     expect((await repo.watchEntries().first).single.authorName, 'ម៉ាក់');
   });
 
+  group('edit', () {
+    test('new words, stamped with who and when, and one job queued', () async {
+      final synced = build(MemberRole.editor, syncs: true);
+      final id = _value(
+        await synced.write(body: 'rice 5kg', kind: NotebookKind.note),
+      ).id;
+      now = now.add(const Duration(minutes: 5));
+      expect(await synced.edit(id, '  rice 10kg  '), isA<Ok<void>>());
+
+      final note = (await synced.watchEntries().first).single;
+      expect(note.body, 'rice 10kg');
+      expect(note.updatedAt, now);
+      expect(note.updatedBy, 'u1');
+      expect((await jobs()).single.localId, id, reason: 'folded into one');
+    });
+
+    test('unchanged words queue nothing', () async {
+      final synced = build(MemberRole.owner, syncs: true);
+      final id = _value(
+        await synced.write(body: 'same', kind: NotebookKind.note),
+      ).id;
+      await db.delete(db.outboxEntries).go();
+      expect(await synced.edit(id, 'same'), isA<Ok<void>>());
+      expect(await jobs(), isEmpty);
+    });
+
+    test('the same rules as writing', () async {
+      final id = _value(await repo.write(body: 'x', kind: NotebookKind.note))
+          .id;
+      expect(await repo.edit(id, '   '), isA<Err<void>>());
+      expect(await repo.edit(id, 'a' * 4001), isA<Err<void>>());
+      expect(await repo.edit(id, 'a' * 4000), isA<Ok<void>>());
+      expect(await repo.edit('unknown', 'y'), isA<Err<void>>());
+    });
+
+    test('a viewer cannot edit', () async {
+      final id = _value(await repo.write(body: 'x', kind: NotebookKind.note))
+          .id;
+      expect(await build(MemberRole.viewer).edit(id, 'y'), isA<Err<void>>());
+      expect((await repo.watchEntries().first).single.body, 'x');
+    });
+
+    test('a deleted note cannot be edited', () async {
+      final id = _value(await repo.write(body: 'x', kind: NotebookKind.note))
+          .id;
+      await repo.delete(id);
+      expect(await repo.edit(id, 'y'), isA<Err<void>>());
+    });
+
+    test("another shop's note cannot be edited", () async {
+      final id = _value(await repo.write(body: 'x', kind: NotebookKind.note))
+          .id;
+      final other = build(MemberRole.owner, shopId: 's2');
+      expect(await other.edit(id, 'y'), isA<Err<void>>());
+    });
+  });
+
   group('who changed it last', () {
     Future<void> member(String id, String name) => db
         .into(db.memberTable)

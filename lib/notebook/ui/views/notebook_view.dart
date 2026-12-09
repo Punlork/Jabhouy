@@ -368,15 +368,45 @@ Future<void> showNotebookEntry(
       footer: cubit.state.canWrite
           ? SizedBox(
               height: AppSizes.buttonHeight,
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  if (!await _confirmDelete(sheet)) return;
-                  if (!sheet.mounted || !context.mounted) return;
-                  Navigator.pop(sheet);
-                  await _deleteWithUndo(context, cubit, entry.id);
-                },
-                icon: Icon(Icons.delete_outline_rounded, color: t.dangerText),
-                label: Text(l10n.delete, style: TextStyle(color: t.dangerText)),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final words = await _editWords(sheet, entry.body);
+                        if (words == null || !sheet.mounted) return;
+                        final result = await cubit.edit(entry.id, words);
+                        if (!sheet.mounted) return;
+                        if (result case Err(:final error)) {
+                          showErrorSnackBar(sheet, error.message);
+                          return;
+                        }
+                        Navigator.pop(sheet);
+                      },
+                      icon: const Icon(Icons.edit_outlined),
+                      label: Text(l10n.edit),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        if (!await _confirmDelete(sheet)) return;
+                        if (!sheet.mounted || !context.mounted) return;
+                        Navigator.pop(sheet);
+                        await _deleteWithUndo(context, cubit, entry.id);
+                      },
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: t.dangerText,
+                      ),
+                      label: Text(
+                        l10n.delete,
+                        style: TextStyle(color: t.dangerText),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             )
           : null,
@@ -479,6 +509,73 @@ class _NotSaved extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The note's words to change, with the same limit and mic as the write
+/// bar; null for Cancel.
+Future<String?> _editWords(BuildContext context, String body) =>
+    showDialog<String>(
+      context: context,
+      builder: (dialog) => _EditDialog(body: body),
+    );
+
+class _EditDialog extends StatefulWidget {
+  const _EditDialog({required this.body});
+
+  final String body;
+
+  @override
+  State<_EditDialog> createState() => _EditDialogState();
+}
+
+class _EditDialogState extends State<_EditDialog> {
+  late final _text = TextEditingController(text: widget.body);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.notebookEditTitle),
+      content: TextField(
+        controller: _text,
+        autofocus: true,
+        minLines: 3,
+        maxLines: 8,
+        inputFormatters: const [
+          Utf16LengthLimitingFormatter(notebookMaxLength),
+        ],
+        textInputAction: TextInputAction.newline,
+        style: AppTextTheme.body,
+        decoration: InputDecoration(
+          suffixIcon: MicButton(
+            fieldLabel: l10n.notebookEditTitle,
+            controller: _text,
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _text,
+          builder: (context, value, _) => TextButton(
+            onPressed: value.text.trim().isEmpty
+                ? null
+                : () => Navigator.pop(context, value.text),
+            child: Text(l10n.save),
+          ),
+        ),
+      ],
     );
   }
 }

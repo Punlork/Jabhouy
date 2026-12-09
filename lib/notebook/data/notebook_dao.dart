@@ -94,6 +94,30 @@ class NotebookDao {
     return _upsert(shopId, row);
   }
 
+  /// New words for the Shop's live entry, stamped with who and when; the
+  /// number of rows changed, 0 when [id] is unknown, deleted or another
+  /// Shop's.
+  Future<int> updateBody(
+    String shopId,
+    String id,
+    String body,
+    DateTime now,
+    String? userId,
+  ) =>
+      (_db.update(_db.notebookEntryTable)..where(
+            (e) =>
+                e.id.equals(id) &
+                e.shopId.equals(shopId) &
+                e.deletedAt.isNull(),
+          ))
+          .write(
+            NotebookEntryTableCompanion(
+              body: Value(body),
+              updatedAt: Value(now),
+              updatedBy: Value(userId),
+            ),
+          );
+
   /// Marks the Shop's live entry deleted; the number of rows changed, 0
   /// when [id] is unknown, already deleted, or another Shop's.
   Future<int> markEntryDeleted(

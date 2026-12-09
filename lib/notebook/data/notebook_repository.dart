@@ -114,6 +114,36 @@ class NotebookRepository {
     return Ok(entry);
   }
 
+  /// New words for a live entry of the Current Shop, by its writer or any
+  /// owner or editor; the change is stamped with who made it. The same
+  /// rules as [write]. Unchanged words queue nothing.
+  Future<Result<void>> edit(String id, String body) async {
+    if (!canWrite) return const Err(_viewerCannotWrite);
+    final text = cleanNotebookText(body);
+    if (isBlankNotebookText(text)) {
+      return const Err(AppException('Write something first'));
+    }
+    if (text.length > notebookMaxLength) {
+      return const Err(
+        AppException('Too long: keep a note under 4000 letters'),
+      );
+    }
+    final before = await _dao.entryById(id);
+    if (before == null) return const Err(_notFound);
+    if (before.body == text) return const Ok(null);
+    final now = _clock();
+    final changed = await _dao.updateBody(
+      _shopId,
+      id,
+      text,
+      now,
+      _scope.userId,
+    );
+    if (changed == 0) return const Err(_notFound);
+    await _queue(id, SyncOperation.update, now);
+    return const Ok(null);
+  }
+
   /// Deletes a live entry of the Current Shop; Err for any other id.
   Future<Result<void>> delete(String id) async {
     if (!canWrite) return const Err(_viewerCannotWrite);

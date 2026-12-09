@@ -149,6 +149,38 @@ void main() {
     );
   });
 
+  group('editing', () {
+    test('A edits a note: B gets the new words', () async {
+      final id = _id(
+        await a.repo.write(body: 'rice 5kg', kind: NotebookKind.note),
+      );
+      await a.sync();
+      await b.sync();
+      now = now.add(const Duration(minutes: 1));
+      await a.repo.edit(id, 'rice 10kg');
+      await a.sync();
+      await b.sync();
+      expect((await b.notes()).single.body, 'rice 10kg');
+    });
+
+    test('A edits while B deletes: the later change wins on both', () async {
+      final id = _id(
+        await a.repo.write(body: 'ice 3 bags', kind: NotebookKind.note),
+      );
+      await a.sync();
+      await b.sync();
+      await b.repo.delete(id);
+      await b.sync();
+      now = now.add(const Duration(minutes: 1));
+      // A was offline and edits the copy it still has: its put comes last.
+      await a.repo.edit(id, 'ice 4 bags');
+      await a.sync();
+      await b.sync();
+      expect((await a.notes()).single.body, 'ice 4 bags');
+      expect((await b.notes()).single.body, 'ice 4 bags');
+    });
+  });
+
   group('the server refuses a write', () {
     test('refused (demoted to viewer): the note is kept and marked Not saved, '
         'not retried by itself', () async {

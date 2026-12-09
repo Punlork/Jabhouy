@@ -1357,4 +1357,7 @@ class AppLocalizationsKm extends AppLocalizations {
   String notebookChangedBy(String name) {
     return 'កែប្រែដោយ $name';
   }
+
+  @override
+  String get notebookEditTitle => 'កែកំណត់ចំណាំ';
 }

@@ -2617,6 +2617,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Changed by {name}'**
   String notebookChangedBy(String name);
+
+  /// Title of the window that changes a note's words.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit note'**
+  String get notebookEditTitle;
 }
 
 class _AppLocalizationsDelegate

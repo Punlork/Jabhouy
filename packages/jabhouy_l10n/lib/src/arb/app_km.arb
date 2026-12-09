@@ -1679,5 +1679,6 @@
   "notebookNotSaved": "មិនទាន់បានរក្សាទុក",
   "notebookNotSavedHint": "ហាងមិនទាន់ទទួលកំណត់ចំណាំនេះទេ។ សូមពិនិត្យថាអ្នកនៅតែអាចសរសេរនៅទីនេះបាន រួចព្យាយាមម្តងទៀត។",
   "notebookRetry": "ព្យាយាមម្តងទៀត",
-  "notebookChangedBy": "កែប្រែដោយ {name}"
+  "notebookChangedBy": "កែប្រែដោយ {name}",
+  "notebookEditTitle": "កែកំណត់ចំណាំ"
 }

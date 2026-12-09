@@ -275,6 +275,97 @@ void main() {
     expect(find.textContaining('Changed by Dara'), findsOneWidget);
   });
 
+  group('edit from the note sheet', () {
+    testWidgets('Edit, change the words, Save: the page shows them', (
+      tester,
+    ) async {
+      final repo = build(MemberRole.editor);
+      await repo.write(body: 'rice 5kg', kind: NotebookKind.note);
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+
+      await tester.tap(find.text('rice 5kg'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit note'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'rice 10kg',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await settle(tester);
+
+      expect(find.text('rice 10kg'), findsOneWidget);
+      expect(find.text('rice 5kg'), findsNothing);
+    });
+
+    testWidgets('Cancel leaves the note as it was', (tester) async {
+      final repo = build(MemberRole.owner);
+      await repo.write(body: 'keep me', kind: NotebookKind.note);
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+
+      await tester.tap(find.text('keep me'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'changed',
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      final notes = await tester.runAsync(() => repo.watchEntries().first);
+      expect(notes!.single.body, 'keep me');
+    });
+
+    testWidgets('Save is off for empty words', (tester) async {
+      final repo = build(MemberRole.owner);
+      await repo.write(body: 'x', kind: NotebookKind.note);
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+      await tester.tap(find.text('x'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        '   ',
+      );
+      await tester.pump();
+      final save = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Save'),
+      );
+      expect(save.onPressed, isNull);
+    });
+
+    testWidgets('a viewer sees no Edit', (tester) async {
+      final owner = build(MemberRole.owner);
+      await owner.write(body: 'x', kind: NotebookKind.note);
+      final cubit = NotebookCubit(build(MemberRole.viewer))..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+      await tester.tap(find.text('x'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsNothing);
+    });
+  });
+
   group('voice into the note field', () {
     testWidgets('dictate, confirm, then tick saves it', (tester) async {
       final repo = build(MemberRole.owner);

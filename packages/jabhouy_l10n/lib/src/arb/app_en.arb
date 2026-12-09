@@ -1805,5 +1805,9 @@
         "type": "String"
       }
     }
+  },
+  "notebookEditTitle": "Edit note",
+  "@notebookEditTitle": {
+    "description": "Title of the window that changes a note's words."
   }
 }

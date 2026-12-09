@@ -1379,4 +1379,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String notebookChangedBy(String name) {
     return 'Changed by $name';
   }
+
+  @override
+  String get notebookEditTitle => 'Edit note';
 }
