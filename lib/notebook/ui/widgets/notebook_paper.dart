@@ -55,12 +55,16 @@ class NotebookPaper extends StatelessWidget {
     required this.onOpenEntry,
     required this.today,
     this.narrowed = false,
+    this.kinds = false,
     this.onPrevious,
     this.onNext,
     super.key,
   });
 
   final NotebookPage page;
+
+  /// `Feature.notebookKinds`: the kind under each note and the debt badge.
+  final bool kinds;
   final int pageCount;
 
   /// Null on the first page.
@@ -108,6 +112,7 @@ class NotebookPaper extends StatelessWidget {
                       page: page,
                       today: today,
                       narrowed: narrowed,
+                      kinds: kinds,
                       onOpenEntry: onOpenEntry,
                     ),
                   ),
@@ -141,12 +146,14 @@ class _Lines extends StatefulWidget {
     required this.today,
     required this.narrowed,
     required this.onOpenEntry,
+    required this.kinds,
   });
 
   final NotebookPage page;
   final DateTime today;
   final bool narrowed;
   final ValueChanged<NotebookEntry> onOpenEntry;
+  final bool kinds;
 
   @override
   State<_Lines> createState() => _LinesState();
@@ -201,6 +208,7 @@ class _LinesState extends State<_Lines> {
           DayLine(:final day) => _DayRow(day: day, today: widget.today),
           EntryLine(:final entry) => _EntryRow(
             entry: entry,
+            kinds: widget.kinds,
             onTap: () => widget.onOpenEntry(entry),
           ),
         },
@@ -484,10 +492,15 @@ class _DayRow extends StatelessWidget {
 
 /// One entry: time in the margin, the words on one line, then kind · writer.
 class _EntryRow extends StatelessWidget {
-  const _EntryRow({required this.entry, required this.onTap});
+  const _EntryRow({
+    required this.entry,
+    required this.onTap,
+    required this.kinds,
+  });
 
   final NotebookEntry entry;
   final VoidCallback onTap;
+  final bool kinds;
 
   @override
   Widget build(BuildContext context) {
@@ -536,22 +549,35 @@ class _EntryRow extends StatelessWidget {
                         height: 1.5,
                       ),
                     ),
-                    Text(
-                      [
-                        notebookKindLabel(l10n, entry.kind),
-                        if (writer != null && writer.isNotEmpty) writer,
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextTheme.hint.copyWith(
-                        fontSize: 12,
-                        color: t.textMuted,
+                    if (entry.failed)
+                      Text(
+                        l10n.notebookNotSaved,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextTheme.hint.copyWith(
+                          fontSize: 12,
+                          color: t.dangerText,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      )
+                    else if (kinds || (writer != null && writer.isNotEmpty))
+                      Text(
+                        [
+                          if (kinds) notebookKindLabel(l10n, entry.kind),
+                          if (writer != null && writer.isNotEmpty) writer,
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextTheme.hint.copyWith(
+                          fontSize: 12,
+                          color: t.textMuted,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
-              if (entry.kind == NotebookKind.debt &&
+              if (kinds &&
+                  entry.kind == NotebookKind.debt &&
                   entry.creditId == null) ...[
                 const SizedBox(width: 8),
                 Flexible(

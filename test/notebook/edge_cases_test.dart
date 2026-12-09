@@ -451,9 +451,8 @@ void main() {
       await tester.enterText(find.byType(TextField), text);
       // ✓ turns on with the next frame.
       await tester.pump();
+      // Kinds are off: ✓ saves straight away, no sheet.
       await tester.tap(find.byIcon(Icons.check_rounded));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save').last);
       await tester.pumpAndSettle();
       await settle(tester);
     }

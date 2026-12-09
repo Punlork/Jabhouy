@@ -1364,4 +1364,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get notebookLoadFailed =>
       'Couldn\'t open the notebook. Tap to try again.';
+
+  @override
+  String get notebookNotSaved => 'Not saved yet';
+
+  @override
+  String get notebookNotSavedHint =>
+      'The shop didn\'t take this note. Check you can still write here, then try again.';
+
+  @override
+  String get notebookRetry => 'Try again';
+
+  @override
+  String notebookChangedBy(String name) {
+    return 'Changed by $name';
+  }
+
+  @override
+  String get notebookEditTitle => 'Edit note';
 }

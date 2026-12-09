@@ -77,16 +77,12 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: Scaffold(
-          body: BlocProvider.value(
-            value: cubit,
-            child: const NotebookView(),
-          ),
+          body: BlocProvider.value(value: cubit, child: const NotebookView()),
         ),
       ),
     );
@@ -158,16 +154,13 @@ void main() {
     expect(rowOf(tester, 'note 6').height, before);
   });
 
-  testWidgets('write, pick a kind in the save sheet, see it on the page', (
+  testWidgets('write, tick, see it on the page (one tap, no sheet)', (
     tester,
   ) async {
     await pumpView(tester, locale: const Locale('km'));
     await tester.enterText(find.byType(TextField), 'ទិញអង្ករ 5kg');
     await wait(tester, 300);
     await tester.tap(find.byIcon(Icons.check_rounded).first);
-    await wait(tester, 900);
-    // The save sheet: its filled Save button.
-    await tester.tap(find.byType(FilledButton).last);
     await wait(tester, 1200);
 
     expect(tester.takeException(), isNull);

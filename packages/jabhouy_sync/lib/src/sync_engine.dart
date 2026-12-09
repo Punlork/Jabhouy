@@ -497,6 +497,21 @@ class SyncEngine {
         .write(OutboxEntriesCompanion(nextAttemptAt: Value(now)));
   }
 
+  /// Sends [localId]'s queued [type] job again now, whether it is backing
+  /// off or parked as rejected: the Retry a person taps on one row.
+  /// False when nothing is queued for it.
+  Future<bool> retryJob(SyncEntityType type, String localId) async {
+    final released = await (_db.update(_db.outboxEntries)
+          ..where(
+            (t) => t.entityType.equalsValue(type) & t.localId.equals(localId),
+          ))
+        .write(OutboxEntriesCompanion(nextAttemptAt: Value(_clock())));
+    if (released == 0) return false;
+    _diagnostics.log('retry by hand', data: {'localId': localId});
+    requestSync();
+    return true;
+  }
+
   /// Makes every rejected job due once more. The app calls this at launch,
   /// so a build that fixes how a body is made gets to send it.
   Future<void> releaseRejected() async {

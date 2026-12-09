@@ -18,12 +18,21 @@ Map<String, Object?> _entryBody(NotebookEntry e) => {
   'creditId': e.creditId,
 };
 
+/// As other Shop writes, except a role refusal: other features drop it and
+/// show the server's copy, but a new note has no server copy, so dropping
+/// it would leave a note only this phone has. It stays queued and parked
+/// instead, the row shows "Not saved", and Retry sends it again.
 Future<SyncPushOutcome> _send(
   String shopId,
   Future<Result<void>> Function() call,
 ) async => switch (await call()) {
   Ok() => const SyncPushSucceeded(),
-  Err(:final error) => outcomeForShopWrite(error, shopId),
+  Err(:final error) => switch (outcomeForShopWrite(error, shopId)) {
+    SyncPushDropped(reason: SyncDropReason.forbiddenRole) => SyncPushRejected(
+      error.message,
+    ),
+    final other => other,
+  },
 };
 
 /// `PUT` or `DELETE /shops/:id/notebook/:entryId`.

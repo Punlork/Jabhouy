@@ -106,10 +106,16 @@ class NotebookCubit extends Cubit<NotebookState> {
     writtenAt: writtenAt,
   );
 
+  Future<Result<void>> edit(String id, String body) =>
+      _repository.edit(id, body);
+
   Future<Result<void>> delete(String id) => _repository.delete(id);
 
   /// Undo of [delete].
   Future<Result<void>> restore(String id) => _repository.restore(id);
+
+  /// The Try again on a "Not saved yet" entry.
+  Future<Result<void>> retrySave(String id) => _repository.retry(id);
 
   /// Pull to refresh.
   Future<void> refresh() => _repository.pullLatest();
