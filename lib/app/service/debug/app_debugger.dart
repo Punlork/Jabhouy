@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Widget;
 import 'package:flutter_runtime_debugger/flutter_runtime_debugger.dart';
 import 'package:jabhouy/app/constant/app_flavor.dart';
 import 'package:jabhouy/app/injection/dependency_injection.dart';
@@ -19,11 +20,18 @@ import 'package:package_info_plus/package_info_plus.dart';
 /// Production builds intentionally initialize nothing: no buffers are
 /// allocated and no overlay ships. The development flavor also runs in
 /// release (the CI dev APK is one), where the plain [DebuggerConfig] would
-/// disable itself, so it takes a gate that starts unlocked.
+/// disable itself, so it takes a gate that starts locked and opens with a
+/// secret gesture (7 taps on a widget wrapped by [secretTrigger]).
 class AppDebugger {
   const AppDebugger._();
 
   static AppFlavor _flavor = AppFlavor.production;
+
+  static SecretGestureGate? _gate;
+
+  /// Wraps [child] so 7 taps on it unlock the dev release debug bubble.
+  /// Returns [child] untouched when no gate exists (production, debug mode).
+  static Widget secretTrigger(Widget child) => _gate?.wrap(child) ?? child;
 
   static bool get isEnabled => DebuggerController.instance.enabled;
 
@@ -56,11 +64,14 @@ class AppDebugger {
     // lives in [initialize]. Only the development flavor gets here.
     final version = await _appVersion();
     if (!kReleaseMode) return DebuggerConfig(appVersion: version);
-    // shortcut: the gate starts unlocked, so every dev release shows the
-    // bubble; the dev backend holds no real data. Use a tap gate (the
-    // version label) before sharing a dev build outside the team.
+    // The gate starts locked: the bubble captures request bodies (note text,
+    // passwords) and the database, so a dev APK in the wrong hands must not
+    // show it. The team unlocks it with 7 taps on the widget wrapped by
+    // [secretTrigger]. The unlock is not persisted; it lasts until restart.
+    final gate = SecretGestureGate();
+    _gate = gate;
     return DebuggerConfig.gated(
-      gate: SecretGestureGate(initiallyUnlocked: true),
+      gate: gate,
       captureNetworkBodies: true,
       captureStorage: true,
       appVersion: version,

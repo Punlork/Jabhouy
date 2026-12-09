@@ -120,8 +120,21 @@ void main() {
           ),
         );
 
+    await db
+        .into(db.outboxEntries)
+        .insert(
+          OutboxEntriesCompanion.insert(
+            entityType: SyncEntityType.notebookEntry,
+            localId: 'note-1',
+            operation: SyncOperation.delete,
+            idempotencyKey: 'fp-note-1',
+          ),
+        );
+
     await db.clearUserData();
 
+    // A queued job of the last account must not run under the next one.
+    expect(await db.select(db.outboxEntries).get(), isEmpty);
     expect(await db.select(db.itemTable).get(), isEmpty);
     expect(await db.select(db.creditTable).get(), isEmpty);
     expect(await db.select(db.customers).get(), isEmpty);

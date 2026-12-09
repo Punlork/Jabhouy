@@ -1,13 +1,23 @@
+import 'dart:developer' as developer;
+
 import 'package:drift/drift.dart';
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 
 /// Drift queries for the Notebook. Every read is scoped to one Shop and
-/// skips deleted rows.
+/// skips deleted rows; every update names the Shop in its WHERE, so an id
+/// from another Shop changes nothing.
 class NotebookDao {
-  NotebookDao(this._db);
+  NotebookDao(this._db, {void Function(String message)? log})
+    : _log = log ?? _developerLog;
 
   final AppDatabase _db;
+
+  /// Where a skipped server row is reported. Never given the row's body.
+  final void Function(String message) _log;
+
+  static void _developerLog(String message) =>
+      developer.log(message, name: 'notebook');
 
   /// Live entries oldest first, with the writer's name when the phone
   /// knows the Member.
@@ -51,30 +61,75 @@ class NotebookDao {
     NotebookEntry entry, {
     required DateTime now,
     String? userId,
-  }) => _db
-      .into(_db.notebookEntryTable)
-      .insertOnConflictUpdate(
-        NotebookEntryTableCompanion.insert(
-          id: entry.id,
-          shopId: shopId,
-          kind: entry.kind.name,
-          body: entry.body,
-          writtenAt: entry.writtenAt.toUtc(),
-          createdBy: Value(entry.createdBy ?? userId),
-          pinned: Value(entry.pinned),
-          creditId: Value(entry.creditId),
-          updatedAt: Value(now),
-          updatedBy: Value(userId),
-          deletedAt: const Value(null),
-        ),
-      );
+  }) {
+    final row = NotebookEntryTableCompanion.insert(
+      id: entry.id,
+      shopId: shopId,
+      kind: entry.kind.name,
+      body: entry.body,
+      writtenAt: entry.writtenAt.toUtc(),
+      createdBy: Value(entry.createdBy ?? userId),
+      pinned: Value(entry.pinned),
+      creditId: Value(entry.creditId),
+      updatedAt: Value(now),
+      updatedBy: Value(userId),
+      deletedAt: const Value(null),
+    );
+    return _upsert(shopId, row);
+  }
 
-  Future<void> markEntryDeleted(String id, DateTime now, String? userId) =>
-      (_db.update(_db.notebookEntryTable)..where((e) => e.id.equals(id))).write(
-        NotebookEntryTableCompanion(
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-          updatedBy: Value(userId),
+  /// Marks the Shop's live entry deleted; the number of rows changed, 0
+  /// when [id] is unknown, already deleted, or another Shop's.
+  Future<int> markEntryDeleted(
+    String shopId,
+    String id,
+    DateTime now,
+    String? userId,
+  ) =>
+      (_db.update(_db.notebookEntryTable)..where(
+            (e) =>
+                e.id.equals(id) &
+                e.shopId.equals(shopId) &
+                e.deletedAt.isNull(),
+          ))
+          .write(
+            NotebookEntryTableCompanion(
+              deletedAt: Value(now),
+              updatedAt: Value(now),
+              updatedBy: Value(userId),
+            ),
+          );
+
+  /// Undo of [markEntryDeleted]; 0 when [id] is not a deleted entry of
+  /// [shopId].
+  Future<int> restoreEntry(
+    String shopId,
+    String id,
+    DateTime now,
+    String? userId,
+  ) =>
+      (_db.update(_db.notebookEntryTable)..where(
+            (e) =>
+                e.id.equals(id) &
+                e.shopId.equals(shopId) &
+                e.deletedAt.isNotNull(),
+          ))
+          .write(
+            NotebookEntryTableCompanion(
+              deletedAt: const Value(null),
+              updatedAt: Value(now),
+              updatedBy: Value(userId),
+            ),
+          );
+
+  /// Insert, or update only when the existing row is the same Shop's.
+  Future<void> _upsert(String shopId, NotebookEntryTableCompanion row) => _db
+      .into(_db.notebookEntryTable)
+      .insert(
+        row,
+        onConflict: DoUpdate(
+          (_) => row,
+          where: (old) => old.shopId.equals(shopId),
         ),
       );
 
@@ -87,54 +142,114 @@ class NotebookDao {
           .getSingleOrNull();
 
   /// Writes what `/changes` returned; rows in [skip] still have a local
-  /// change queued, which is newer than the server's copy.
+  /// change queued, which is newer than the server's copy. A row that does
+  /// not parse is skipped and logged (id and reason only), so one bad row
+  /// cannot block every later pull.
   Future<void> applyEntries(
     String shopId,
     List<Map<String, Object?>> rows,
     Set<String> skip,
   ) => _db.transaction(() async {
     for (final row in rows) {
-      final id = row['id']! as String;
-      if (skip.contains(id)) continue;
-      final at = _time(row['updatedAt']);
-      final by = row['updatedBy'] as String?;
-      final seq = (row['seq'] as int?) ?? 0;
-      if (row['deletedAt'] != null) {
-        await (_db.update(
-          _db.notebookEntryTable,
-        )..where((e) => e.id.equals(id))).write(
-          NotebookEntryTableCompanion(
-            deletedAt: Value(_time(row['deletedAt'])),
-            updatedAt: Value(at),
-            updatedBy: Value(by),
-            seq: Value(seq),
-          ),
-        );
+      final id = row['id'];
+      final parsed = _parse(shopId, row);
+      if (parsed.reason case final reason?) {
+        _log('skipped notebook row ${id is String ? id : '?'}: $reason');
         continue;
       }
-      await _db
-          .into(_db.notebookEntryTable)
-          .insertOnConflictUpdate(
-            NotebookEntryTableCompanion.insert(
-              id: id,
-              shopId: shopId,
-              kind: row['kind']! as String,
-              body: row['body']! as String,
-              writtenAt: _time(row['writtenAt'])!,
-              createdBy: Value(row['userId'] as String?),
-              pinned: Value((row['pinned'] as bool?) ?? false),
-              creditId: Value(row['creditId'] as String?),
-              updatedAt: Value(at),
-              updatedBy: Value(by),
-              deletedAt: const Value(null),
-              seq: Value(seq),
-            ),
-          );
+      if (skip.contains(id)) continue;
+      if (parsed.tombstone case final tombstone?) {
+        await (_db.update(_db.notebookEntryTable)..where(
+              (e) => e.id.equals(id! as String) & e.shopId.equals(shopId),
+            ))
+            .write(tombstone);
+      } else if (parsed.live case final live?) {
+        await _upsert(shopId, live);
+      }
     }
   });
 
-  static DateTime? _time(Object? v) =>
-      v == null ? null : DateTime.parse(v as String);
+  /// A server row as a tombstone update or a live upsert, or the reason it
+  /// cannot be read. Checks types instead of casting, so nothing throws.
+  static ({
+    NotebookEntryTableCompanion? tombstone,
+    NotebookEntryTableCompanion? live,
+    String? reason,
+  })
+  _parse(String shopId, Map<String, Object?> row) {
+    ({
+      NotebookEntryTableCompanion? tombstone,
+      NotebookEntryTableCompanion? live,
+      String? reason,
+    })
+    bad(String reason) => (tombstone: null, live: null, reason: reason);
+
+    final id = row['id'];
+    if (id is! String || id.isEmpty) return bad('no id');
+    final updatedBy = row['updatedBy'];
+    if (updatedBy != null && updatedBy is! String) return bad('bad updatedBy');
+    final seq = row['seq'];
+    if (seq != null && seq is! int) return bad('bad seq');
+    final (at, atOk) = _optionalTime(row['updatedAt']);
+    if (!atOk) return bad('bad updatedAt');
+
+    if (row['deletedAt'] != null) {
+      final (deletedAt, ok) = _optionalTime(row['deletedAt']);
+      if (!ok) return bad('bad deletedAt');
+      return (
+        tombstone: NotebookEntryTableCompanion(
+          deletedAt: Value(deletedAt),
+          updatedAt: Value(at),
+          updatedBy: Value(updatedBy as String?),
+          seq: Value((seq as int?) ?? 0),
+        ),
+        live: null,
+        reason: null,
+      );
+    }
+
+    final kind = row['kind'];
+    if (kind is! String) return bad('no kind');
+    final body = row['body'];
+    if (body is! String) return bad('no body');
+    final (writtenAt, writtenOk) = _optionalTime(row['writtenAt']);
+    if (!writtenOk || writtenAt == null) return bad('bad writtenAt');
+    final userId = row['userId'];
+    if (userId != null && userId is! String) return bad('bad userId');
+    final pinned = row['pinned'];
+    if (pinned != null && pinned is! bool) return bad('bad pinned');
+    final creditId = row['creditId'];
+    if (creditId != null && creditId is! String) return bad('bad creditId');
+
+    return (
+      tombstone: null,
+      live: NotebookEntryTableCompanion.insert(
+        id: id,
+        shopId: shopId,
+        kind: kind,
+        body: body,
+        writtenAt: writtenAt,
+        createdBy: Value(userId as String?),
+        pinned: Value((pinned as bool?) ?? false),
+        creditId: Value(creditId as String?),
+        updatedAt: Value(at),
+        updatedBy: Value(updatedBy as String?),
+        deletedAt: const Value(null),
+        seq: Value((seq as int?) ?? 0),
+      ),
+      reason: null,
+    );
+  }
+
+  /// A null or ISO time, and whether it read; false for anything else.
+  static (DateTime?, bool) _optionalTime(Object? v) => switch (v) {
+    null => (null, true),
+    final String s => switch (DateTime.tryParse(s)) {
+      final t? => (t, true),
+      null => (null, false),
+    },
+    _ => (null, false),
+  };
 
   static NotebookEntry _entry(NotebookEntryRow r, String? authorName) =>
       NotebookEntry(

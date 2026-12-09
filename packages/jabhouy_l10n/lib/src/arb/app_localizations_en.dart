@@ -657,6 +657,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncFailed => 'Not saved to the server';
 
   @override
+  String signOutUnsentChanges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count changes have not been sent yet. Signing out deletes them from this phone.',
+      one: '1 change has not been sent yet. Signing out deletes it from this phone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get continueWithGoogle => 'Continue with Google';
 
   @override
@@ -1339,4 +1351,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String notebookPage(int number) {
     return 'Page $number';
   }
+
+  @override
+  String get notebookDeleteConfirm => 'Delete this note?';
+
+  @override
+  String get notebookDeleted => 'Note deleted';
+
+  @override
+  String get notebookUndo => 'Undo';
+
+  @override
+  String get notebookLoadFailed =>
+      'Couldn\'t open the notebook. Tap to try again.';
 }

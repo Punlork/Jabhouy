@@ -813,6 +813,7 @@
   "failedChangesTitle": "ការផ្លាស់ប្តូរដែលមិនទាន់រក្សាទុកលើម៉ាស៊ីនមេ",
   "waitingToSync": "កំពុងរង់ចាំធ្វើសមកាលកម្ម",
   "syncFailed": "មិនទាន់រក្សាទុកលើម៉ាស៊ីនមេ",
+  "signOutUnsentChanges": "{count} ការផ្លាស់ប្តូរ មិនទាន់រក្សាទុកលើម៉ាស៊ីនមេ។ បើចាកចេញ វានឹងត្រូវលុបចេញពីទូរស័ព្ទនេះ។",
   "continueWithGoogle": "បន្តជាមួយ Google",
   "googleSignInFailed": "មិនអាចចូលជាមួយ Google បានទេ។ សូមព្យាយាមម្តងទៀត។",
   "credit": "ជំពាក់",
@@ -1670,5 +1671,9 @@
         "type": "int"
       }
     }
-  }
+  },
+  "notebookDeleteConfirm": "លុបកំណត់ចំណាំនេះ?",
+  "notebookDeleted": "បានលុបកំណត់ចំណាំ",
+  "notebookUndo": "ត្រឡប់វិញ",
+  "notebookLoadFailed": "មិនអាចបើកកត់ត្រាបានទេ។ ចុចដើម្បីព្យាយាមម្តងទៀត។"
 }

@@ -17,6 +17,8 @@ abstract class _$NotebookStateCWProxy {
 
   NotebookState canWrite(bool canWrite);
 
+  NotebookState failed(bool failed);
+
   /// Creates a new instance with the provided field values.
   /// Omitted fields keep their values; explicit `null` clears nullable fields.
   /// The public API rejects `null` for non-nullable fields. To update a single field use `NotebookState(...).copyWith.fieldName(value)`.
@@ -31,6 +33,7 @@ abstract class _$NotebookStateCWProxy {
     NotebookKind? kind,
     String query,
     bool canWrite,
+    bool failed,
   });
 }
 
@@ -56,6 +59,9 @@ class _$NotebookStateCWProxyImpl implements _$NotebookStateCWProxy {
   @override
   NotebookState canWrite(bool canWrite) => call(canWrite: canWrite);
 
+  @override
+  NotebookState failed(bool failed) => call(failed: failed);
+
   /// Creates a new instance with the provided field values.
   /// Omitted fields keep their values; explicit `null` clears nullable fields.
   /// The public API rejects `null` for non-nullable fields. To update a single field use `NotebookState(...).copyWith.fieldName(value)`.
@@ -71,6 +77,7 @@ class _$NotebookStateCWProxyImpl implements _$NotebookStateCWProxy {
     Object? kind = const $CopyWithPlaceholder(),
     Object? query = const $CopyWithPlaceholder(),
     Object? canWrite = const $CopyWithPlaceholder(),
+    Object? failed = const $CopyWithPlaceholder(),
   }) {
     return NotebookState(
       loading: loading == const $CopyWithPlaceholder() || loading == null
@@ -93,6 +100,10 @@ class _$NotebookStateCWProxyImpl implements _$NotebookStateCWProxy {
           ? _value.canWrite
           // ignore: cast_nullable_to_non_nullable
           : canWrite as bool,
+      failed: failed == const $CopyWithPlaceholder() || failed == null
+          ? _value.failed
+          // ignore: cast_nullable_to_non_nullable
+          : failed as bool,
     );
   }
 }

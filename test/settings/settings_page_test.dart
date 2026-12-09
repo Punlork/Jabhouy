@@ -9,6 +9,7 @@ import 'package:jabhouy/settings/settings.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_shop/jabhouy_shop.dart';
+import 'package:jabhouy_sync/jabhouy_sync.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -31,6 +32,8 @@ class _MockAuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {
 class _MockSignoutBloc extends MockBloc<SignoutEvent, SignoutState>
     implements SignoutBloc {}
 
+class _MockSyncEngine extends Mock implements SyncEngine {}
+
 class _MockPriceSettings extends MockCubit<PriceSettings?>
     implements PriceSettingsCubit {}
 
@@ -40,6 +43,7 @@ class _MockCategories extends MockCubit<List<ItemCategory>?>
 void main() {
   late _MockAppBloc app;
   late _MockSignoutBloc signout;
+  late _MockSyncEngine engine;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -53,9 +57,12 @@ void main() {
     await getIt.reset();
     final shop = CurrentShop(const FakeMeApi());
     await shop.load('u1');
+    engine = _MockSyncEngine();
+    when(engine.unsentCount).thenAnswer((_) async => 0);
     getIt
       ..registerSingleton<FeatureFlags>(const FixedFeatureFlags({}))
-      ..registerSingleton(shop);
+      ..registerSingleton(shop)
+      ..registerSingleton<SyncEngine>(engine);
     app = _MockAppBloc();
     when(() => app.state).thenReturn(
       const AppState(
@@ -140,6 +147,61 @@ void main() {
     await tester.tap(find.text('ចាកចេញ').last);
     await tester.pumpAndSettle();
     verify(() => signout.add(const SignoutSubmitted())).called(1);
+  });
+
+  group('sign out with changes not yet sent', () {
+    setUp(() {
+      when(engine.unsentCount).thenAnswer((_) async => 3);
+    });
+
+    testWidgets('warns that they will be deleted from this phone', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+
+      await tester.tap(find.text('ចាកចេញ'));
+      await tester.pumpAndSettle();
+
+      final l10n = lookupAppLocalizations(const Locale('km'));
+      expect(find.text(l10n.signOutUnsentChanges(3)), findsOneWidget);
+      expect(find.text('តើអ្នកប្រាកដថាចង់ចាកចេញទេ?'), findsNothing);
+    });
+
+    testWidgets('cancel keeps the account signed in', (tester) async {
+      await pumpPage(tester);
+
+      await tester.tap(find.text('ចាកចេញ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('បោះបង់'));
+      await tester.pumpAndSettle();
+
+      verifyNever(() => signout.add(const SignoutSubmitted()));
+    });
+
+    testWidgets('sign out still signs out', (tester) async {
+      await pumpPage(tester);
+
+      await tester.tap(find.text('ចាកចេញ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ចាកចេញ').last);
+      await tester.pumpAndSettle();
+
+      verify(() => signout.add(const SignoutSubmitted())).called(1);
+    });
+
+    test('the English warning counts one and many', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(
+        l10n.signOutUnsentChanges(3),
+        '3 changes have not been sent yet. '
+        'Signing out deletes them from this phone.',
+      );
+      expect(
+        l10n.signOutUnsentChanges(1),
+        '1 change has not been sent yet. '
+        'Signing out deletes it from this phone.',
+      );
+    });
   });
 
   group('with server shops', () {

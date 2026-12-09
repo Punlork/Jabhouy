@@ -137,7 +137,7 @@ abstract final class AppSizes {
   static const inputHeight = 50.0;
   static const buttonHeight = 54.0;
   static const chipHeight = 40.0;
-  static const minTapTarget = 44.0;
+  static const minTapTarget = 48.0;
 
   static const screenPadding = 16.0;
   static const sectionGap = 24.0;

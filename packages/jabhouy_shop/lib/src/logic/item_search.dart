@@ -17,10 +17,16 @@ class SearchHit {
 
 final _zeroWidth = RegExp('[​‌‍﻿]');
 
-/// Drops zero-width spaces (Khmer keyboards insert them), trims, and
-/// lowercases Latin.
-String normalizeSearch(String text) =>
-    text.replaceAll(_zeroWidth, '').trim().toLowerCase();
+final _whitespaceRun = RegExp(r'\s+');
+
+/// Drops zero-width spaces (Khmer keyboards insert them), turns each run of
+/// whitespace (newlines too) into one space, trims, and lowercases Latin.
+/// Both sides of a match go through it, so `rice 5kg` finds `rice\n5kg`.
+String normalizeSearch(String text) => text
+    .replaceAll(_zeroWidth, '')
+    .replaceAll(_whitespaceRun, ' ')
+    .trim()
+    .toLowerCase();
 
 /// The [items] matching [query], best rank first, then by name. Fuzzy
 /// allows one changed, missing or extra character, for queries of 4+.

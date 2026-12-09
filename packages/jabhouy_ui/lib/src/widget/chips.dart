@@ -29,8 +29,12 @@ class FilterChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final visible = items.where((i) => i.warningCount != 0).toList();
+    // Scales with text size so large text is not clipped by the row.
+    final rowHeight = MediaQuery.textScalerOf(context)
+        .scale(AppSizes.minTapTarget)
+        .clamp(AppSizes.minTapTarget, double.infinity);
     return SizedBox(
-      height: AppSizes.minTapTarget,
+      height: rowHeight,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSizes.screenPadding),
@@ -123,7 +127,7 @@ class SortMenu<T> extends StatelessWidget {
           ),
       ],
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(minHeight: AppSizes.minTapTarget),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
@@ -266,7 +270,7 @@ class PickChip extends StatelessWidget {
           child: Center(
             widthFactor: 1,
             child: Container(
-              height: AppSizes.chipHeight,
+              constraints: const BoxConstraints(minHeight: AppSizes.chipHeight),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
                 color: selected ? t.textPrimary : t.surface,
@@ -319,7 +323,7 @@ class _Chip extends StatelessWidget {
       (false, true) => (t.warningBg, t.warningText),
       (false, false) => (t.surfaceMuted, t.textPrimary),
     };
-    // The chip is 40 tall; the surrounding 44 is the tap target.
+    // The chip is at least 40 tall; the surrounding 48 is the tap target.
     return Semantics(
       button: true,
       selected: selected,
@@ -334,7 +338,7 @@ class _Chip extends StatelessWidget {
           child: Center(
             widthFactor: 1,
             child: Container(
-              height: AppSizes.chipHeight,
+              constraints: const BoxConstraints(minHeight: AppSizes.chipHeight),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
                 color: bg,
