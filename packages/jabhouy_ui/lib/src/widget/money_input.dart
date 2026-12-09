@@ -197,7 +197,7 @@ class _Segment extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      // A 36 px square to see, a 44 px square to tap.
+      // A 36 px square to see, a 48 px square to tap.
       child: SizedBox.square(
         dimension: AppSizes.minTapTarget,
         child: Center(

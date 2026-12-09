@@ -327,10 +327,14 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 12),
               FutureBuilder<String>(
                 future: _appVersionFuture,
-                builder: (context, snapshot) => Text(
-                  l10n.appVersion(snapshot.data ?? '--'),
-                  textAlign: TextAlign.center,
-                  style: AppTextTheme.hint.copyWith(color: t.textMuted),
+                // 7 taps unlock the debug bubble in dev release builds;
+                // elsewhere this is the plain label.
+                builder: (context, snapshot) => AppDebugger.secretTrigger(
+                  Text(
+                    l10n.appVersion(snapshot.data ?? '--'),
+                    textAlign: TextAlign.center,
+                    style: AppTextTheme.hint.copyWith(color: t.textMuted),
+                  ),
                 ),
               ),
             ],
