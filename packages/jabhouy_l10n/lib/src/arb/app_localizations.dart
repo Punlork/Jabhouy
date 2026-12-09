@@ -2593,6 +2593,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t open the notebook. Tap to try again.'**
   String get notebookLoadFailed;
+
+  /// Under a note the shop has not accepted (refused or still failing).
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved yet'**
+  String get notebookNotSaved;
+
+  /// In a note's sheet when it is not saved.
+  ///
+  /// In en, this message translates to:
+  /// **'The shop didn\'t take this note. Check you can still write here, then try again.'**
+  String get notebookNotSavedHint;
+
+  /// Button that sends a not-saved note again.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get notebookRetry;
+
+  /// Who last changed a note someone else wrote.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed by {name}'**
+  String notebookChangedBy(String name);
 }
 
 class _AppLocalizationsDelegate

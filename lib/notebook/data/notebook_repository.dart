@@ -140,6 +140,15 @@ class NotebookRepository {
     return const Ok(null);
   }
 
+  /// Sends a "Not saved yet" entry again now. Err for a viewer, or when
+  /// nothing is waiting for it.
+  Future<Result<void>> retry(String id) async {
+    if (!canWrite) return const Err(_viewerCannotWrite);
+    if (!_scope.syncs) return const Ok(null);
+    final queued = await _engine.retryJob(SyncEntityType.notebookEntry, id);
+    return queued ? const Ok(null) : const Err(_notFound);
+  }
+
   /// Pull to refresh: sends queued changes, then reads the Shop's
   /// `/changes` from where this phone left off.
   Future<void> pullLatest() async {

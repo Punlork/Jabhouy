@@ -166,6 +166,58 @@ void main() {
     expect((await repo.watchEntries().first).single.authorName, 'ម៉ាក់');
   });
 
+  group('who changed it last', () {
+    Future<void> member(String id, String name) => db
+        .into(db.memberTable)
+        .insert(
+          MemberTableCompanion.insert(
+            shopId: 's1',
+            userId: id,
+            role: 'editor',
+            displayName: Value(name),
+          ),
+        );
+
+    Map<String, Object?> row({required String updatedBy}) => {
+      'id': 'n1',
+      'kind': 'note',
+      'body': 'rice 5kg',
+      'writtenAt': '2026-12-08T02:00:00.000Z',
+      'pinned': false,
+      'creditId': null,
+      'userId': 'u1',
+      'updatedBy': updatedBy,
+      'updatedAt': '2026-12-08T05:30:00.000Z',
+      'deletedAt': null,
+      'seq': 1,
+    };
+
+    test('another member changed it: their name and when', () async {
+      await member('u1', 'ម៉ាក់');
+      await member('u2', 'Dara');
+      await NotebookDao(db).applyEntries('s1', [row(updatedBy: 'u2')], {});
+      final note = (await repo.watchEntries().first).single;
+      expect(note.authorName, 'ម៉ាក់');
+      expect(note.changedByOther, isTrue);
+      expect(note.editorName, 'Dara');
+      expect(note.updatedAt, DateTime.utc(2026, 12, 8, 5, 30).toLocal());
+    });
+
+    test('the writer changed it: nothing extra to show', () async {
+      await member('u1', 'ម៉ាក់');
+      await NotebookDao(db).applyEntries('s1', [row(updatedBy: 'u1')], {});
+      final note = (await repo.watchEntries().first).single;
+      expect(note.changedByOther, isFalse);
+    });
+
+    test('a member the phone does not know: no name, still marked', () async {
+      await NotebookDao(db).applyEntries('s1', [row(updatedBy: 'u9')], {});
+      final note = (await repo.watchEntries().first).single;
+      expect(note.changedByOther, isTrue);
+      expect(note.editorName, isNull);
+    });
+  });
+
   test('a write and a delete each queue one job for a synced Shop', () async {
     final synced = build(MemberRole.owner, syncs: true);
     final entry = _value(

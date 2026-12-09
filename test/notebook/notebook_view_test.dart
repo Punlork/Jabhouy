@@ -175,6 +175,106 @@ void main() {
     });
   });
 
+  group('not saved yet', () {
+    Future<String> failedNote(NotebookRepository repo) async {
+      final made = await repo.write(body: 'refused', kind: NotebookKind.note);
+      final id = (made as Ok<NotebookEntry>).value.id;
+      await db
+          .into(db.outboxEntries)
+          .insert(
+            OutboxEntriesCompanion.insert(
+              entityType: SyncEntityType.notebookEntry,
+              localId: id,
+              operation: SyncOperation.update,
+              idempotencyKey: 'k',
+              lastError: const Value('forbidden_role'),
+            ),
+          );
+      return id;
+    }
+
+    testWidgets('the row says Not saved yet', (tester) async {
+      final repo = build(MemberRole.owner);
+      await tester.runAsync(() => failedNote(repo));
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+      expect(find.text('refused'), findsOneWidget);
+      expect(find.text('Not saved yet'), findsOneWidget);
+    });
+
+    testWidgets('its sheet explains and Try again closes it', (tester) async {
+      final repo = build(MemberRole.owner);
+      await tester.runAsync(() => failedNote(repo));
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+
+      await tester.tap(find.text('refused'));
+      await tester.pumpAndSettle();
+      expect(find.text('Not saved yet'), findsWidgets);
+      expect(
+        find.textContaining("The shop didn't take this note"),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsNothing, reason: 'sheet closed');
+    });
+
+    testWidgets('a saved note shows neither', (tester) async {
+      final repo = build(MemberRole.owner);
+      await repo.write(body: 'fine', kind: NotebookKind.note);
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+      expect(find.text('Not saved yet'), findsNothing);
+      await tester.tap(find.text('fine'));
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsNothing);
+    });
+  });
+
+  testWidgets("the sheet says who changed someone else's note", (tester) async {
+    final repo = build(MemberRole.owner);
+    await tester.runAsync(() async {
+      for (final (id, name) in [('u1', 'Mom'), ('u2', 'Dara')]) {
+        await db
+            .into(db.memberTable)
+            .insert(
+              MemberTableCompanion.insert(
+                shopId: 's1',
+                userId: id,
+                role: 'editor',
+                displayName: Value(name),
+              ),
+            );
+      }
+      await NotebookDao(db).applyEntries('s1', [
+        {
+          'id': 'n1',
+          'kind': 'note',
+          'body': 'ice 3 bags',
+          'writtenAt': now.toUtc().toIso8601String(),
+          'pinned': false,
+          'creditId': null,
+          'userId': 'u1',
+          'updatedBy': 'u2',
+          'updatedAt': now.toUtc().toIso8601String(),
+          'deletedAt': null,
+          'seq': 1,
+        },
+      ], {});
+    });
+    final cubit = NotebookCubit(repo)..start();
+    addTearDown(cubit.close);
+    await pumpView(tester, cubit);
+
+    await tester.tap(find.text('ice 3 bags'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Changed by Dara'), findsOneWidget);
+  });
+
   group('voice into the note field', () {
     testWidgets('dictate, confirm, then tick saves it', (tester) async {
       final repo = build(MemberRole.owner);

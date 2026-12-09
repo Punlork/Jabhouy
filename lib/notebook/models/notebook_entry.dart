@@ -21,6 +21,10 @@ class NotebookEntry {
     this.authorName,
     this.pinned = false,
     this.creditId,
+    this.updatedBy,
+    this.updatedAt,
+    this.editorName,
+    this.failed = false,
   });
 
   final String id;
@@ -42,6 +46,24 @@ class NotebookEntry {
   /// The Credit this Debt entry became, once tracked.
   final String? creditId;
 
+  /// Who changed it last (wrote, deleted or restored it): the Member's
+  /// user id, as the server stamps it.
+  final String? updatedBy;
+
+  /// When it was changed last.
+  final DateTime? updatedAt;
+
+  /// [updatedBy]'s display name, when the phone knows the Member.
+  final String? editorName;
+
+  /// The server refused or has not taken its last change: shown as
+  /// "Not saved yet", with Retry.
+  final bool failed;
+
+  /// Someone other than the writer changed it last.
+  bool get changedByOther =>
+      updatedBy != null && createdBy != null && updatedBy != createdBy;
+
   NotebookEntry copyWith({
     NotebookKind? kind,
     String? body,
@@ -56,5 +78,9 @@ class NotebookEntry {
     authorName: authorName,
     pinned: pinned ?? this.pinned,
     creditId: creditId,
+    updatedBy: updatedBy,
+    updatedAt: updatedAt,
+    editorName: editorName,
+    failed: failed,
   );
 }

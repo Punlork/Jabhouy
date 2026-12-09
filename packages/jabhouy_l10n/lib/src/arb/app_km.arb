@@ -1675,5 +1675,9 @@
   "notebookDeleteConfirm": "លុបកំណត់ចំណាំនេះ?",
   "notebookDeleted": "បានលុបកំណត់ចំណាំ",
   "notebookUndo": "ត្រឡប់វិញ",
-  "notebookLoadFailed": "មិនអាចបើកកត់ត្រាបានទេ។ ចុចដើម្បីព្យាយាមម្តងទៀត។"
+  "notebookLoadFailed": "មិនអាចបើកកត់ត្រាបានទេ។ ចុចដើម្បីព្យាយាមម្តងទៀត។",
+  "notebookNotSaved": "មិនទាន់បានរក្សាទុក",
+  "notebookNotSavedHint": "ហាងមិនទាន់ទទួលកំណត់ចំណាំនេះទេ។ សូមពិនិត្យថាអ្នកនៅតែអាចសរសេរនៅទីនេះបាន រួចព្យាយាមម្តងទៀត។",
+  "notebookRetry": "ព្យាយាមម្តងទៀត",
+  "notebookChangedBy": "កែប្រែដោយ {name}"
 }

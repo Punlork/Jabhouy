@@ -549,7 +549,18 @@ class _EntryRow extends StatelessWidget {
                         height: 1.5,
                       ),
                     ),
-                    if (kinds || (writer != null && writer.isNotEmpty))
+                    if (entry.failed)
+                      Text(
+                        l10n.notebookNotSaved,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextTheme.hint.copyWith(
+                          fontSize: 12,
+                          color: t.dangerText,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      )
+                    else if (kinds || (writer != null && writer.isNotEmpty))
                       Text(
                         [
                           if (kinds) notebookKindLabel(l10n, entry.kind),

@@ -1342,4 +1342,19 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get notebookLoadFailed =>
       'មិនអាចបើកកត់ត្រាបានទេ។ ចុចដើម្បីព្យាយាមម្តងទៀត។';
+
+  @override
+  String get notebookNotSaved => 'មិនទាន់បានរក្សាទុក';
+
+  @override
+  String get notebookNotSavedHint =>
+      'ហាងមិនទាន់ទទួលកំណត់ចំណាំនេះទេ។ សូមពិនិត្យថាអ្នកនៅតែអាចសរសេរនៅទីនេះបាន រួចព្យាយាមម្តងទៀត។';
+
+  @override
+  String get notebookRetry => 'ព្យាយាមម្តងទៀត';
+
+  @override
+  String notebookChangedBy(String name) {
+    return 'កែប្រែដោយ $name';
+  }
 }

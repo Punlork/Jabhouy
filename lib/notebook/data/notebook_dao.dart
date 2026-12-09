@@ -24,12 +24,26 @@ class NotebookDao {
   Stream<List<NotebookEntry>> watchEntries(String shopId) {
     final entries = _db.notebookEntryTable;
     final members = _db.memberTable;
+    final editors = _db.alias(_db.memberTable, 'editor');
+    final outbox = _db.outboxEntries;
     final query =
         _db.select(entries).join([
             leftOuterJoin(
               members,
               members.shopId.equalsExp(entries.shopId) &
                   members.userId.equalsExp(entries.createdBy),
+            ),
+            leftOuterJoin(
+              editors,
+              editors.shopId.equalsExp(entries.shopId) &
+                  editors.userId.equalsExp(entries.updatedBy),
+            ),
+            // A queued job with an error: the server has not taken it.
+            leftOuterJoin(
+              outbox,
+              outbox.entityType.equalsValue(SyncEntityType.notebookEntry) &
+                  outbox.localId.equalsExp(entries.id) &
+                  outbox.lastError.isNotNull(),
             ),
           ])
           ..where(entries.shopId.equals(shopId) & entries.deletedAt.isNull())
@@ -43,6 +57,8 @@ class NotebookDao {
           _entry(
             row.readTable(entries),
             row.readTableOrNull(members)?.displayName,
+            editorName: row.readTableOrNull(editors)?.displayName,
+            failed: row.readTableOrNull(outbox) != null,
           ),
       ],
     );
@@ -251,15 +267,23 @@ class NotebookDao {
     _ => (null, false),
   };
 
-  static NotebookEntry _entry(NotebookEntryRow r, String? authorName) =>
-      NotebookEntry(
-        id: r.id,
-        kind: NotebookKind.fromName(r.kind),
-        body: r.body,
-        writtenAt: r.writtenAt.toLocal(),
-        createdBy: r.createdBy,
-        authorName: authorName,
-        pinned: r.pinned,
-        creditId: r.creditId,
-      );
+  static NotebookEntry _entry(
+    NotebookEntryRow r,
+    String? authorName, {
+    String? editorName,
+    bool failed = false,
+  }) => NotebookEntry(
+    id: r.id,
+    kind: NotebookKind.fromName(r.kind),
+    body: r.body,
+    writtenAt: r.writtenAt.toLocal(),
+    createdBy: r.createdBy,
+    authorName: authorName,
+    pinned: r.pinned,
+    creditId: r.creditId,
+    updatedBy: r.updatedBy,
+    updatedAt: r.updatedAt?.toLocal(),
+    editorName: editorName,
+    failed: failed,
+  );
 }

@@ -150,52 +150,72 @@ void main() {
   });
 
   group('the server refuses a write', () {
-    test('demoted to viewer: the user is told, nothing is retried', () async {
-      final notices = <SyncNotice>[];
-      final sub = a.engine.notices.listen(notices.add);
-      addTearDown(sub.cancel);
-
-      await a.repo.write(
-        body: 'written before the demotion',
-        kind: NotebookKind.note,
+    test('refused (demoted to viewer): the note is kept and marked Not saved, '
+        'not retried by itself', () async {
+      final id = _id(
+        await a.repo.write(body: 'refused note', kind: NotebookKind.note),
       );
       server.failures.add(ShopApiException.forbiddenRole);
       await a.sync();
-      await Future<void>.delayed(Duration.zero);
 
-      expect(
-        notices,
-        contains(SyncNotice.noPermission),
-        reason: 'the home page shows "no permission"',
-      );
-      expect(await a.engine.unsentCount(), 0, reason: 'not retried forever');
-      expect(await a.engine.failedJobs(), isEmpty);
-      expect(server.writes, isEmpty, reason: 'the server kept nothing');
+      final mine = (await a.notes()).single;
+      expect(mine.id, id);
+      expect(mine.failed, isTrue, reason: 'the row says Not saved yet');
+      expect(await a.engine.unsentCount(), 1, reason: 'kept, not dropped');
+      expect(server.writes, isEmpty);
+
+      // Draining again does not resend it: it waits for Try again.
+      await a.engine.drain();
+      expect(server.writes, isEmpty);
+      await b.sync();
+      expect(await b.notes(), isEmpty);
     });
 
     test(
-      'demoted to viewer: what happens to the refused note on the phone',
+      'Try again after the role is back: sent, and Not saved clears',
       () async {
-        await a.repo.write(body: 'refused note', kind: NotebookKind.note);
+        final id = _id(
+          await a.repo.write(body: 'refused note', kind: NotebookKind.note),
+        );
         server.failures.add(ShopApiException.forbiddenRole);
         await a.sync();
-        await a.engine.pullShop('s1');
+        expect((await a.notes()).single.failed, isTrue);
 
-        // Documents today's behaviour. The server never had the note, so the
-        // re-pull has nothing to replace it with: it stays on this phone only.
-        final left = (await a.notes()).map((e) => e.body).toList();
-        printOnFailure('notes left on the phone: $left');
-        expect(
-          left,
-          ['refused note'],
-          reason:
-              'KNOWN GAP: a refused new note stays on this phone only, '
-              'never reaches other phones and is never retried',
-        );
+        expect(await a.repo.retry(id), isA<Ok<void>>());
+        await a.sync();
+        expect((await a.notes()).single.failed, isFalse);
+        expect(await a.engine.unsentCount(), 0);
         await b.sync();
-        expect(await b.notes(), isEmpty);
+        expect((await b.notes()).map((e) => e.body), ['refused note']);
       },
     );
+
+    test('Try again while still refused: stays Not saved', () async {
+      final id = _id(
+        await a.repo.write(body: 'still refused', kind: NotebookKind.note),
+      );
+      server.failures.add(ShopApiException.forbiddenRole);
+      await a.sync();
+      server.failures.add(ShopApiException.forbiddenRole);
+      await a.repo.retry(id);
+      await a.sync();
+      expect((await a.notes()).single.failed, isTrue);
+      expect(await a.engine.unsentCount(), 1);
+    });
+
+    test('a note still failing (server error) also shows Not saved', () async {
+      await a.repo.write(body: 'flaky', kind: NotebookKind.note);
+      server.failures.add(const AppException('Server error', statusCode: 500));
+      a.online = true;
+      await a.engine.drain();
+      expect((await a.notes()).single.failed, isTrue);
+    });
+
+    test('Try again with nothing waiting is an error, not a crash', () async {
+      final id = _id(await a.repo.write(body: 'sent', kind: NotebookKind.note));
+      await a.sync();
+      expect(await a.repo.retry(id), isA<Err<void>>());
+    });
 
     test('removed from the shop: its notes leave the phone', () async {
       await a.repo.write(body: 'shop secret', kind: NotebookKind.note);

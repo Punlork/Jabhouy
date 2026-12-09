@@ -1784,5 +1784,26 @@
   "notebookLoadFailed": "Couldn't open the notebook. Tap to try again.",
   "@notebookLoadFailed": {
     "description": "Shown on the Notebook tab when its entries could not be read; tapping retries"
+  },
+  "notebookNotSaved": "Not saved yet",
+  "@notebookNotSaved": {
+    "description": "Under a note the shop has not accepted (refused or still failing)."
+  },
+  "notebookNotSavedHint": "The shop didn't take this note. Check you can still write here, then try again.",
+  "@notebookNotSavedHint": {
+    "description": "In a note's sheet when it is not saved."
+  },
+  "notebookRetry": "Try again",
+  "@notebookRetry": {
+    "description": "Button that sends a not-saved note again."
+  },
+  "notebookChangedBy": "Changed by {name}",
+  "@notebookChangedBy": {
+    "description": "Who last changed a note someone else wrote.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

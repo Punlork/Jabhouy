@@ -383,6 +383,10 @@ Future<void> showNotebookEntry(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (entry.failed) ...[
+            _NotSaved(entry: entry, cubit: cubit, sheet: sheet),
+            const SizedBox(height: 12),
+          ],
           SelectableText(entry.body, style: AppTextTheme.body),
           const SizedBox(height: 12),
           Text(
@@ -392,11 +396,91 @@ Future<void> showNotebookEntry(
             ].join(' · '),
             style: AppTextTheme.hint.copyWith(color: t.textMuted),
           ),
+          // A record of who changed someone else's note.
+          if (entry.changedByOther && entry.updatedAt != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                [
+                  l10n.notebookChangedBy(
+                    entry.editorName ?? l10n.notebookKindNote,
+                  ),
+                  '${l10n.formatDate(entry.updatedAt!)} ${l10n.formatTime(entry.updatedAt!)}',
+                ].join(' · '),
+                style: AppTextTheme.hint.copyWith(color: t.textMuted),
+              ),
+            ),
           const SizedBox(height: 8),
         ],
       ),
     ),
   );
+}
+
+/// "Not saved yet", why, and Try again (closes the sheet; the row turns
+/// back to normal once the shop takes it).
+class _NotSaved extends StatelessWidget {
+  const _NotSaved({
+    required this.entry,
+    required this.cubit,
+    required this.sheet,
+  });
+
+  final NotebookEntry entry;
+  final NotebookCubit cubit;
+  final BuildContext sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final t = context.tokens;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: t.surfaceMuted,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+        child: Row(
+          children: [
+            Icon(Icons.error_outline_rounded, color: t.dangerText, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.notebookNotSaved,
+                    style: AppTextTheme.body.copyWith(
+                      color: t.dangerText,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    l10n.notebookNotSavedHint,
+                    style: AppTextTheme.hint.copyWith(color: t.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            if (cubit.state.canWrite)
+              TextButton(
+                onPressed: () async {
+                  final result = await cubit.retrySave(entry.id);
+                  if (!sheet.mounted) return;
+                  if (result case Err(:final error)) {
+                    showErrorSnackBar(sheet, error.message);
+                    return;
+                  }
+                  Navigator.pop(sheet);
+                },
+                child: Text(l10n.notebookRetry),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// "Delete this note?" with Cancel and Delete; true only for Delete.
