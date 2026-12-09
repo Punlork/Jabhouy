@@ -1304,6 +1304,12 @@ abstract class AppLocalizations {
   /// **'Not saved to the server'**
   String get syncFailed;
 
+  /// Sign-out confirmation when changes are still waiting to sync; signing out deletes them
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 change has not been sent yet. Signing out deletes it from this phone.} other{{count} changes have not been sent yet. Signing out deletes them from this phone.}}'**
+  String signOutUnsentChanges(int count);
+
   /// Button on the sign-in and sign-up pages that signs in with a Google account
   ///
   /// In en, this message translates to:
@@ -2449,6 +2455,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove {name}? This shop\'s data will be deleted from their phone.'**
   String memberRemoveConfirm(Object name);
+
+  /// Notebook tab and title
+  ///
+  /// In en, this message translates to:
+  /// **'Notebook'**
+  String get notebook;
+
+  /// Kind of a Notebook entry: a plain note
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get notebookKindNote;
+
+  /// Kind of a Notebook entry: someone took goods on credit
+  ///
+  /// In en, this message translates to:
+  /// **'Debt'**
+  String get notebookKindDebt;
+
+  /// Kind of a Notebook entry: a receipt or bill
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt'**
+  String get notebookKindReceipt;
+
+  /// Kind of a Notebook entry: about a supplier
+  ///
+  /// In en, this message translates to:
+  /// **'Supplier'**
+  String get notebookKindSupplier;
+
+  /// Search box hint on the Notebook tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Search notes…'**
+  String get notebookSearchHint;
+
+  /// On the empty page when the search or a kind chip finds nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes found'**
+  String get notebookNoMatches;
+
+  /// Hint in the Notebook write bar
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note…'**
+  String get notebookWriteHint;
+
+  /// Title of the sheet that saves a Notebook entry
+  ///
+  /// In en, this message translates to:
+  /// **'Save entry'**
+  String get notebookSaveTitle;
+
+  /// Label above the kind chips in the save sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Kind'**
+  String get notebookKind;
+
+  /// Switch in the save sheet that pins the entry
+  ///
+  /// In en, this message translates to:
+  /// **'Put on pinned pages'**
+  String get notebookPinToggle;
+
+  /// The entry time is now
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get notebookNow;
+
+  /// Button to change the entry time
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get notebookChangeTime;
+
+  /// Badge on a Debt entry that has no Credit yet
+  ///
+  /// In en, this message translates to:
+  /// **'Not in Credit yet'**
+  String get notebookNotTracked;
+
+  /// Shown instead of the write bar to a viewer
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers can read the notebook but not write in it.'**
+  String get notebookViewerReadOnly;
+
+  /// Button to the older page
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get notebookPreviousPage;
+
+  /// Button to the newer page
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get notebookNextPage;
+
+  /// Shown on the blank first page
+  ///
+  /// In en, this message translates to:
+  /// **'Write your first note'**
+  String get notebookEmpty;
+
+  /// Page number at the top of a Notebook page
+  ///
+  /// In en, this message translates to:
+  /// **'Page {number}'**
+  String notebookPage(int number);
+
+  /// Title of the dialog before a Notebook entry is deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this note?'**
+  String get notebookDeleteConfirm;
+
+  /// Snack bar after a Notebook entry is deleted, with Undo
+  ///
+  /// In en, this message translates to:
+  /// **'Note deleted'**
+  String get notebookDeleted;
+
+  /// Snack bar action that brings a deleted Notebook entry back
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get notebookUndo;
+
+  /// Shown on the Notebook tab when its entries could not be read; tapping retries
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the notebook. Tap to try again.'**
+  String get notebookLoadFailed;
+
+  /// Under a note the shop has not accepted (refused or still failing).
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved yet'**
+  String get notebookNotSaved;
+
+  /// In a note's sheet when it is not saved.
+  ///
+  /// In en, this message translates to:
+  /// **'The shop didn\'t take this note. Check you can still write here, then try again.'**
+  String get notebookNotSavedHint;
+
+  /// Button that sends a not-saved note again.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get notebookRetry;
+
+  /// Who last changed a note someone else wrote.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed by {name}'**
+  String notebookChangedBy(String name);
+
+  /// Title of the window that changes a note's words.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit note'**
+  String get notebookEditTitle;
 }
 
 class _AppLocalizationsDelegate

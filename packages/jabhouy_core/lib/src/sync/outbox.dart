@@ -25,6 +25,12 @@ enum SyncEntityType {
 
   /// Redesign Credit with its items; `loaner` is the old table's.
   credit,
+
+  /// One line of the Shop's Notebook (schema 12).
+  notebookEntry,
+
+  /// The Shop's Members, for writer names. Pulled only, never queued.
+  shopMember,
 }
 
 /// What an outbox job will do to the server.

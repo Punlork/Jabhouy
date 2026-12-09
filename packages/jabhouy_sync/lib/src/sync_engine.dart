@@ -311,7 +311,8 @@ class SyncEngine {
   /// Repeats because clearing a job makes anything that depended on it
   /// eligible: a category leaving the queue releases its shop items in the
   /// same drain rather than the next one. Each pass that clears nothing
-  /// ends the loop, and jobs only ever leave the queue, so it terminates.
+  /// ends the loop, and jobs only ever leave the queue or are replaced by a
+  /// write folded in mid-push, which is finite, so it terminates.
   Future<int> _drainOnce() async {
     var total = 0;
     while (true) {
@@ -468,6 +469,15 @@ class SyncEngine {
         ..orderBy([(t) => OrderingTerm.asc(t.id)]))
       .get();
 
+  /// Jobs the server has not accepted yet, failing ones included: what
+  /// signing out would throw away, since it clears the outbox.
+  Future<int> unsentCount() async {
+    final count = _db.outboxEntries.id.count();
+    final row = await (_db.selectOnly(_db.outboxEntries)..addColumns([count]))
+        .getSingle();
+    return row.read(count) ?? 0;
+  }
+
   /// Makes every job that is waiting out a backoff due now.
   ///
   /// The app calls this when the connection returns. Wifi without internet
@@ -487,6 +497,21 @@ class SyncEngine {
         .write(OutboxEntriesCompanion(nextAttemptAt: Value(now)));
   }
 
+  /// Sends [localId]'s queued [type] job again now, whether it is backing
+  /// off or parked as rejected: the Retry a person taps on one row.
+  /// False when nothing is queued for it.
+  Future<bool> retryJob(SyncEntityType type, String localId) async {
+    final released = await (_db.update(_db.outboxEntries)
+          ..where(
+            (t) => t.entityType.equalsValue(type) & t.localId.equals(localId),
+          ))
+        .write(OutboxEntriesCompanion(nextAttemptAt: Value(_clock())));
+    if (released == 0) return false;
+    _diagnostics.log('retry by hand', data: {'localId': localId});
+    requestSync();
+    return true;
+  }
+
   /// Makes every rejected job due once more. The app calls this at launch,
   /// so a build that fixes how a body is made gets to send it.
   Future<void> releaseRejected() async {
@@ -498,7 +523,9 @@ class SyncEngine {
     }
   }
 
-  /// Returns true when the job left the queue.
+  /// Returns true when the job left the queue, or when a newer write folded
+  /// into its row while it was on the wire took its place: either way the
+  /// drain made progress and should look again.
   Future<bool> _push(OutboxEntry entry) async {
     if (_recentlySynced.contains(entry.idempotencyKey)) {
       // Already delivered under this key; replaying is pointless.
@@ -523,8 +550,8 @@ class SyncEngine {
       case SyncPushRetryable(:final error):
         // The delete result is checked like any other. The old code
         // hardcoded ApiResponse(success: true) and lost the row.
-        await _reschedule(entry, error);
-        return false;
+        // True only when a newer write took the row meanwhile.
+        return _reschedule(entry, error);
 
       case SyncPushDropped(:final reason, :final shopId):
         // Decision 11: drop it, show the server's copy, never retry. The
@@ -549,18 +576,36 @@ class SyncEngine {
       case SyncPushRejected(:final error):
         // Keep the job and its reason rather than dropping it, and park it:
         // the same bytes would be refused again on every drain.
-        await _recordRejection(entry, error);
-        return false;
+        return _recordRejection(entry, error);
     }
   }
 
-  Future<void> _delete(OutboxEntry entry) =>
-      (_db.delete(_db.outboxEntries)..where((t) => t.id.equals(entry.id))).go();
+  /// Matches [entry]'s row only while it still holds the job that was
+  /// pushed.
+  ///
+  /// `enqueue` folds a new write into the waiting row and keeps its id, so
+  /// a delete queued while an update is on the wire lands in the same row
+  /// under a new idempotency key. Matching on the id alone would let the
+  /// update's outcome delete that delete, or hand it the update's backoff
+  /// and error; the server would keep the row and the next pull restore it.
+  Expression<bool> _sameJob($OutboxEntriesTable t, OutboxEntry entry) =>
+      t.id.equals(entry.id) & t.idempotencyKey.equals(entry.idempotencyKey);
 
-  Future<void> _reschedule(OutboxEntry entry, String error) async {
+  /// Removes [entry]'s job, unless a newer write has been folded into its
+  /// row since it was read; that one stays queued for the next pass.
+  Future<void> _delete(OutboxEntry entry) async {
+    final removed = await (_db.delete(_db.outboxEntries)
+          ..where((t) => _sameJob(t, entry)))
+        .go();
+    if (removed == 0) _logSuperseded(entry);
+  }
+
+  /// Returns true when the row held a newer job and was left alone.
+  Future<bool> _reschedule(OutboxEntry entry, String error) async {
     final attempts = entry.attemptCount + 1;
     final next = _clock().add(backoff.delayFor(attempts));
-    await (_db.update(_db.outboxEntries)..where((t) => t.id.equals(entry.id)))
+    final written = await (_db.update(_db.outboxEntries)
+          ..where((t) => _sameJob(t, entry)))
         .write(
       OutboxEntriesCompanion(
         attemptCount: Value(attempts),
@@ -568,14 +613,21 @@ class SyncEngine {
         lastError: Value(error),
       ),
     );
+    if (written == 0) {
+      _logSuperseded(entry);
+      return true;
+    }
     _diagnostics.log(
       'retry scheduled',
       data: {'id': entry.id, 'attempt': attempts, 'error': error},
     );
+    return false;
   }
 
-  Future<void> _recordRejection(OutboxEntry entry, String error) async {
-    await (_db.update(_db.outboxEntries)..where((t) => t.id.equals(entry.id)))
+  /// Returns true when the row held a newer job and was left alone.
+  Future<bool> _recordRejection(OutboxEntry entry, String error) async {
+    final written = await (_db.update(_db.outboxEntries)
+          ..where((t) => _sameJob(t, entry)))
         .write(
       OutboxEntriesCompanion(
         attemptCount: Value(entry.attemptCount + 1),
@@ -583,8 +635,18 @@ class SyncEngine {
         nextAttemptAt: Value(_parked),
       ),
     );
+    if (written == 0) {
+      _logSuperseded(entry);
+      return true;
+    }
     _diagnostics.log('rejected', data: {'id': entry.id, 'error': error});
+    return false;
   }
+
+  void _logSuperseded(OutboxEntry entry) => _diagnostics.log(
+        'superseded while in flight',
+        data: {'id': entry.id, 'localId': entry.localId},
+      );
 
   void _remember(String key) {
     _recentlySynced

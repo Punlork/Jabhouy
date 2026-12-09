@@ -19,4 +19,23 @@ void main() {
     expect(tabs, [HomeTab.shop, HomeTab.credit, HomeTab.income]);
     expect(HomeTab.income.index, 2);
   });
+
+  test('notebook on comes after income, in its own slot', () {
+    final tabs = visibleHomeTabs(
+      const FixedFeatureFlags({Feature.income, Feature.notebook}),
+    );
+
+    expect(tabs, [
+      HomeTab.shop,
+      HomeTab.credit,
+      HomeTab.income,
+      HomeTab.notebook,
+    ]);
+    expect(HomeTab.notebook.index, 3);
+    expect(visibleHomeTabs(const FixedFeatureFlags({Feature.notebook})), [
+      HomeTab.shop,
+      HomeTab.credit,
+      HomeTab.notebook,
+    ]);
+  });
 }

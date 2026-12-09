@@ -37,6 +37,15 @@ enum Feature {
   /// routes instead of the in-memory stand-in, and nothing is pulled. For
   /// running the app against a local API before `/shops/:id/…` exists.
   userScopedApi,
+
+  /// The Notebook tab: paper pages, quick capture, kinds (layout ច,
+  /// capture ឃ). Local only until jabhouy-api has a notebook route.
+  notebook,
+
+  /// Note kinds in the Notebook: the kind chips, the save sheet and the
+  /// kind under each note. Off: one tap saves a plain note now, and every
+  /// note shows as a note. The data keeps its kind either way.
+  notebookKinds,
 }
 
 /// Answers whether a [Feature] is on.
@@ -75,6 +84,9 @@ final class BuildTimeFeatureFlags implements FeatureFlags {
           const bool.fromEnvironment('FEATURE_VOICE_INPUT'),
         Feature.userScopedApi =>
           const bool.fromEnvironment('FEATURE_USER_SCOPED_API'),
+        Feature.notebook => const bool.fromEnvironment('FEATURE_NOTEBOOK'),
+        Feature.notebookKinds =>
+          const bool.fromEnvironment('FEATURE_NOTEBOOK_KINDS'),
       };
 }
 

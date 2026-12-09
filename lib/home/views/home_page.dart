@@ -10,6 +10,7 @@ import 'package:jabhouy/credit/credit.dart';
 import 'package:jabhouy/home/home_tabs.dart';
 import 'package:jabhouy/income/income.dart';
 import 'package:jabhouy/membership/membership.dart';
+import 'package:jabhouy/notebook/notebook.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_net/jabhouy_net.dart';
@@ -89,6 +90,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
       chromeVisible: _chromeVisible,
     ),
     HomeTab.income => const IncomeView(),
+    HomeTab.notebook => NotebookView(kinds: getIt<FeatureFlags>().isEnabled(Feature.notebookKinds)),
   };
 
   void _onItemTapped(int index) {
@@ -110,6 +112,8 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
         context.read<CreditListCubit>().search(value ?? '');
       case HomeTab.income:
         context.read<IncomeBloc>().add(LoadIncomeDashboard(searchQuery: value));
+      case HomeTab.notebook:
+        context.read<NotebookCubit>().search(value ?? '');
     }
   }
 
@@ -134,6 +138,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           ),
         );
       case HomeTab.credit:
+      case HomeTab.notebook:
         break;
       case HomeTab.income:
         showModalBottomSheet<void>(
@@ -223,8 +228,11 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     );
   }
 
+  /// Null: the tab has no add button (the Notebook writes in its own bar).
   _BottomActionConfig? _buildBottomActionConfig(AppState appState) {
     switch (_selectedTab) {
+      case HomeTab.notebook:
+        return null;
       case HomeTab.shop:
         return _BottomActionConfig(label: context.l10n.itemAdd, onPressed: _openItemForm);
       case HomeTab.credit:
@@ -270,6 +278,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     context.read<ShopBloc>().add(ShopGetItemsEvent());
     context.read<ItemListCubit>().start();
     context.read<CreditListCubit>().start();
+    if (_tabs.contains(HomeTab.notebook)) context.read<NotebookCubit>().start();
     _syncNotices ??= getIt<SyncEngine>().notices.listen((notice) {
       // A removed Member's data is already gone; /me picks the Shop to
       // show instead. A refused write may mean a new role: /me has it.
@@ -319,6 +328,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           getIt<SyncCoordinator>().stop();
           context.read<ItemListCubit>().stop();
           context.read<CreditListCubit>().stop();
+          if (_tabs.contains(HomeTab.notebook)) context.read<NotebookCubit>().stop();
         }
       },
       child: BlocBuilder<AuthBloc, AuthState>(
@@ -343,6 +353,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
           HomeTab.shop => AppNavTab(icon: Icons.storefront_outlined, label: context.l10n.shop),
           HomeTab.credit => AppNavTab(icon: Icons.menu_book_outlined, label: context.l10n.credit),
           HomeTab.income => AppNavTab(icon: Icons.account_balance_wallet_outlined, label: context.l10n.income),
+          HomeTab.notebook => AppNavTab(icon: Icons.edit_note_rounded, label: context.l10n.notebook),
         },
     ];
 
@@ -383,8 +394,8 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
         // The list scrolls behind the nav bar's floating button.
         extendBody: !isTablet,
         // Tablet: the add button floats bottom-right over the content.
-        floatingActionButton: isTablet
-            ? AppAddButton(label: bottomAction?.label ?? '', onPressed: bottomAction?.onPressed)
+        floatingActionButton: isTablet && bottomAction != null
+            ? AppAddButton(label: bottomAction.label, onPressed: bottomAction.onPressed)
             : null,
         body: _withTabletRail(
           isTablet: isTablet,
@@ -430,6 +441,10 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
                           ),
                           HomeTab.credit => buildShopHeader(
                             searchHintText: context.l10n.searchCustomers,
+                            withFilter: false,
+                          ),
+                          HomeTab.notebook => buildShopHeader(
+                            searchHintText: context.l10n.notebookSearchHint,
                             withFilter: false,
                           ),
                           HomeTab.income => BlocBuilder<IncomeBloc, IncomeState>(
@@ -479,7 +494,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
                 tabs: navTabs,
                 selectedIndex: _selectedIndex,
                 onTabChanged: onTabChanged,
-                actionLabel: bottomAction?.label ?? '',
+                actionLabel: bottomAction?.label,
                 onAction: bottomAction?.onPressed,
               ),
       ),

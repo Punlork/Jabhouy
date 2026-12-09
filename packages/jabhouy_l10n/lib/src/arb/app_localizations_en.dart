@@ -657,6 +657,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncFailed => 'Not saved to the server';
 
   @override
+  String signOutUnsentChanges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count changes have not been sent yet. Signing out deletes them from this phone.',
+      one: '1 change has not been sent yet. Signing out deletes it from this phone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get continueWithGoogle => 'Continue with Google';
 
   @override
@@ -1279,4 +1291,95 @@ class AppLocalizationsEn extends AppLocalizations {
   String memberRemoveConfirm(Object name) {
     return 'Remove $name? This shop\'s data will be deleted from their phone.';
   }
+
+  @override
+  String get notebook => 'Notebook';
+
+  @override
+  String get notebookKindNote => 'Note';
+
+  @override
+  String get notebookKindDebt => 'Debt';
+
+  @override
+  String get notebookKindReceipt => 'Receipt';
+
+  @override
+  String get notebookKindSupplier => 'Supplier';
+
+  @override
+  String get notebookSearchHint => 'Search notes…';
+
+  @override
+  String get notebookNoMatches => 'No notes found';
+
+  @override
+  String get notebookWriteHint => 'Write a note…';
+
+  @override
+  String get notebookSaveTitle => 'Save entry';
+
+  @override
+  String get notebookKind => 'Kind';
+
+  @override
+  String get notebookPinToggle => 'Put on pinned pages';
+
+  @override
+  String get notebookNow => 'Now';
+
+  @override
+  String get notebookChangeTime => 'Change';
+
+  @override
+  String get notebookNotTracked => 'Not in Credit yet';
+
+  @override
+  String get notebookViewerReadOnly =>
+      'Viewers can read the notebook but not write in it.';
+
+  @override
+  String get notebookPreviousPage => 'Previous page';
+
+  @override
+  String get notebookNextPage => 'Next page';
+
+  @override
+  String get notebookEmpty => 'Write your first note';
+
+  @override
+  String notebookPage(int number) {
+    return 'Page $number';
+  }
+
+  @override
+  String get notebookDeleteConfirm => 'Delete this note?';
+
+  @override
+  String get notebookDeleted => 'Note deleted';
+
+  @override
+  String get notebookUndo => 'Undo';
+
+  @override
+  String get notebookLoadFailed =>
+      'Couldn\'t open the notebook. Tap to try again.';
+
+  @override
+  String get notebookNotSaved => 'Not saved yet';
+
+  @override
+  String get notebookNotSavedHint =>
+      'The shop didn\'t take this note. Check you can still write here, then try again.';
+
+  @override
+  String get notebookRetry => 'Try again';
+
+  @override
+  String notebookChangedBy(String name) {
+    return 'Changed by $name';
+  }
+
+  @override
+  String get notebookEditTitle => 'Edit note';
 }

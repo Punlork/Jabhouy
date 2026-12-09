@@ -6,6 +6,7 @@ import 'package:jabhouy/auth/auth.dart';
 import 'package:jabhouy/credit/credit.dart';
 import 'package:jabhouy/income/income.dart';
 import 'package:jabhouy/membership/membership.dart';
+import 'package:jabhouy/notebook/notebook.dart';
 import 'package:jabhouy/profile/profile.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_net/jabhouy_net.dart';
@@ -48,9 +49,7 @@ Future<void> setupDependencies() async {
     )
     ..registerLazySingleton(NotificationTrackingBridge.new)
     ..registerLazySingleton(
-      () => NotificationDiagnosticsService(
-        getIt<NotificationTrackingBridge>(),
-      ),
+      () => NotificationDiagnosticsService(getIt<NotificationTrackingBridge>()),
     )
     ..registerLazySingleton(
       () => FcmService(
@@ -73,6 +72,7 @@ Future<void> setupDependencies() async {
     ..registerLazySingleton(() => IncomeDao(getIt<AppDatabase>()))
     ..registerLazySingleton(() => IncomeApi(getIt<ApiService>()))
     ..registerLazySingleton(() => CreditDao(getIt<AppDatabase>()))
+    ..registerLazySingleton(() => NotebookDao(getIt<AppDatabase>()))
     // The server for Shop-scoped data. To go live (jabhouy-api #3–#8),
     // register an HTTP `ShopSyncApi` here instead; nothing else changes.
     ..registerLazySingleton<ShopSyncApi>(
@@ -87,8 +87,10 @@ Future<void> setupDependencies() async {
     // a shop item after its category only works if both drain together.
     ..registerLazySingleton(() {
       final shop = ShopSyncAdapter(getIt<ShopDao>(), getIt<ShopApi>());
-      final category =
-          CategorySyncAdapter(getIt<CategoryDao>(), getIt<CategoryApi>());
+      final category = CategorySyncAdapter(
+        getIt<CategoryDao>(),
+        getIt<CategoryApi>(),
+      );
       final items = getIt<ItemDao>();
       final credits = getIt<CreditDao>();
       final shopSync = getIt<ShopSyncApi>();
@@ -103,6 +105,7 @@ Future<void> setupDependencies() async {
           ShopSettingsSyncAdapter(items, shopSync),
           CreditCustomerSyncAdapter(credits, shopSync, shopId),
           CreditSyncAdapter(credits, shopSync, shopId),
+          NotebookEntrySyncAdapter(getIt<NotebookDao>(), shopSync, shopId),
           // Registered even when Feature.income is off: a job queued
           // before the flag flipped would otherwise be rejected for good.
           IncomeSyncAdapter(
@@ -124,7 +127,9 @@ Future<void> setupDependencies() async {
           CreditCustomerChangeApplier(credits),
           ItemChangeApplier(items),
           CreditChangeApplier(credits),
+          NotebookEntryChangeApplier(getIt<NotebookDao>()),
           ShopSettingsChangeApplier(items),
+          MemberChangeApplier(MemberDao(getIt<AppDatabase>())),
         ],
       );
     })
@@ -141,6 +146,14 @@ Future<void> setupDependencies() async {
     ..registerLazySingleton(
       () => CreditRepository(
         getIt<CreditDao>(),
+        getIt<CurrentShop>(),
+        getIt<SyncEngine>(),
+        getIt<ConnectivityService>(),
+      ),
+    )
+    ..registerLazySingleton(
+      () => NotebookRepository(
+        getIt<NotebookDao>(),
         getIt<CurrentShop>(),
         getIt<SyncEngine>(),
         getIt<ConnectivityService>(),
@@ -225,10 +238,7 @@ Future<void> setupDependencies() async {
       )..add(AuthCheckRequested()),
     )
     ..registerFactory(
-      () => ProfileBloc(
-        getIt<UploadBloc>(),
-        getIt<ProfileService>(),
-      ),
+      () => ProfileBloc(getIt<UploadBloc>(), getIt<ProfileService>()),
     )
     ..registerFactory(
       () => ShopBloc(
@@ -247,10 +257,7 @@ Future<void> setupDependencies() async {
     ..registerFactory(() => SigninBloc(getIt<AuthService>()))
     ..registerFactory(() => SignoutBloc(getIt<AuthService>()))
     ..registerFactory(
-      () => IncomeBloc(
-        getIt<IncomeService>(),
-        getIt<FcmService>(),
-      ),
+      () => IncomeBloc(getIt<IncomeService>(), getIt<FcmService>()),
     );
 
   logger.i('Dependencies setup successfully');

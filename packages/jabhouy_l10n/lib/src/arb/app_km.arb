@@ -813,6 +813,7 @@
   "failedChangesTitle": "ការផ្លាស់ប្តូរដែលមិនទាន់រក្សាទុកលើម៉ាស៊ីនមេ",
   "waitingToSync": "កំពុងរង់ចាំធ្វើសមកាលកម្ម",
   "syncFailed": "មិនទាន់រក្សាទុកលើម៉ាស៊ីនមេ",
+  "signOutUnsentChanges": "{count} ការផ្លាស់ប្តូរ មិនទាន់រក្សាទុកលើម៉ាស៊ីនមេ។ បើចាកចេញ វានឹងត្រូវលុបចេញពីទូរស័ព្ទនេះ។",
   "continueWithGoogle": "បន្តជាមួយ Google",
   "googleSignInFailed": "មិនអាចចូលជាមួយ Google បានទេ។ សូមព្យាយាមម្តងទៀត។",
   "credit": "ជំពាក់",
@@ -1638,5 +1639,46 @@
     "placeholders": {
       "name": {}
     }
-  }
+  },
+  "notebook": "កត់ត្រា",
+  "notebookKindNote": "កំណត់ចំណាំ",
+  "notebookKindDebt": "ជំពាក់",
+  "notebookKindReceipt": "វិក្កយបត្រ",
+  "notebookKindSupplier": "អ្នកផ្គត់ផ្គង់",
+  "notebookSearchHint": "ស្វែងរកកំណត់ត្រា…",
+  "@notebookSearchHint": {
+    "description": "Search box hint on the Notebook tab."
+  },
+  "notebookNoMatches": "រកមិនឃើញកំណត់ត្រា",
+  "@notebookNoMatches": {
+    "description": "On the empty page when the search or a kind chip finds nothing."
+  },
+  "notebookWriteHint": "សរសេរកំណត់ចំណាំ…",
+  "notebookSaveTitle": "រក្សាទុកកំណត់ត្រា",
+  "notebookKind": "ប្រភេទ",
+  "notebookPinToggle": "ដាក់ក្នុងទំព័រខ្ទាស់",
+  "notebookNow": "ឥឡូវ",
+  "notebookChangeTime": "ប្តូរ",
+  "notebookNotTracked": "មិនទាន់កត់ជំពាក់",
+  "notebookViewerReadOnly": "អ្នកមើលអាចអានកត់ត្រា តែមិនអាចសរសេរបានទេ។",
+  "notebookPreviousPage": "ទំព័រមុន",
+  "notebookNextPage": "ទំព័របន្ទាប់",
+  "notebookEmpty": "សរសេរកំណត់ចំណាំដំបូង",
+  "notebookPage": "ទំព័រ {number}",
+  "@notebookPage": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "notebookDeleteConfirm": "លុបកំណត់ចំណាំនេះ?",
+  "notebookDeleted": "បានលុបកំណត់ចំណាំ",
+  "notebookUndo": "ត្រឡប់វិញ",
+  "notebookLoadFailed": "មិនអាចបើកកត់ត្រាបានទេ។ ចុចដើម្បីព្យាយាមម្តងទៀត។",
+  "notebookNotSaved": "មិនទាន់បានរក្សាទុក",
+  "notebookNotSavedHint": "ហាងមិនទាន់ទទួលកំណត់ចំណាំនេះទេ។ សូមពិនិត្យថាអ្នកនៅតែអាចសរសេរនៅទីនេះបាន រួចព្យាយាមម្តងទៀត។",
+  "notebookRetry": "ព្យាយាមម្តងទៀត",
+  "notebookChangedBy": "កែប្រែដោយ {name}",
+  "notebookEditTitle": "កែកំណត់ចំណាំ"
 }
