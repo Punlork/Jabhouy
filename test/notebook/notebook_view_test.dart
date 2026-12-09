@@ -12,6 +12,24 @@ import 'package:mocktail/mocktail.dart';
 
 class _Connectivity extends Mock implements ConnectivityService {}
 
+class _FakeSpeech implements SpeechService {
+  void Function(String)? say;
+
+  @override
+  Future<bool> start({
+    required String localeId,
+    required void Function(String text) onText,
+    required void Function(double level) onLevel,
+    required void Function() onStopped,
+  }) async {
+    say = onText;
+    return true;
+  }
+
+  @override
+  Future<void> stop() async {}
+}
+
 class _Scope implements ShopScope {
   _Scope(this.role);
 
@@ -51,19 +69,25 @@ void main() {
     }
   }
 
-  Future<void> pumpView(WidgetTester tester, NotebookCubit cubit) async {
+  Future<void> pumpView(
+    WidgetTester tester,
+    NotebookCubit cubit, {
+    bool kinds = false,
+    SpeechService? speech,
+  }) async {
+    Widget view = BlocProvider.value(
+      value: cubit,
+      child: NotebookView(clock: () => now, kinds: kinds),
+    );
+    // The app adds a VoiceScope only when Feature.voiceInput is on.
+    if (speech != null) view = VoiceScope(service: speech, child: view);
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: BlocProvider.value(
-            value: cubit,
-            child: NotebookView(clock: () => now),
-          ),
-        ),
+        home: Scaffold(body: view),
       ),
     );
     await settle(tester);
@@ -72,13 +96,13 @@ void main() {
   setUp(() => db = AppDatabase(NativeDatabase.memory()));
   tearDown(() => db.close());
 
-  testWidgets('writing: type, tick, pick Debt, save, and the line shows', (
+  testWidgets('kinds on: type, tick, pick Debt, save, and the line shows', (
     tester,
   ) async {
     final repo = build(MemberRole.owner);
     final cubit = NotebookCubit(repo)..start();
     addTearDown(cubit.close);
-    await pumpView(tester, cubit);
+    await pumpView(tester, cubit, kinds: true);
 
     await tester.enterText(find.byType(TextField), 'Bol took 2 cases');
     // ✓ turns on with the next frame.
@@ -105,6 +129,110 @@ void main() {
     final entries = await tester.runAsync(() => repo.watchEntries().first);
     expect(entries, hasLength(1));
     expect(entries!.single.kind, NotebookKind.debt);
+  });
+
+  group('kinds off (Feature.notebookKinds)', () {
+    testWidgets('type, tick: saved as a plain note now, in one tap', (
+      tester,
+    ) async {
+      final repo = build(MemberRole.owner);
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+
+      await tester.enterText(find.byType(TextField), 'buy ice');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.check_rounded));
+      await tester.pumpAndSettle();
+      await settle(tester);
+
+      expect(find.byType(BottomSheet), findsNothing, reason: 'no save sheet');
+      expect(find.text('buy ice'), findsOneWidget);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, isEmpty, reason: 'ready for the next');
+      final saved = await tester.runAsync(() => repo.watchEntries().first);
+      expect(saved!.single.kind, NotebookKind.note);
+      expect(saved.single.writtenAt, now);
+      expect(saved.single.pinned, isFalse);
+    });
+
+    testWidgets('no kind chips, and no kind under a note', (tester) async {
+      final repo = build(MemberRole.owner);
+      await repo.write(body: 'old debt note', kind: NotebookKind.debt);
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+
+      expect(find.text('old debt note'), findsOneWidget);
+      expect(find.text('All'), findsNothing, reason: 'no filter chips');
+      expect(find.text('Debt'), findsNothing);
+      expect(find.text('Not in Credit yet'), findsNothing);
+
+      await tester.tap(find.text('old debt note'));
+      await tester.pumpAndSettle();
+      expect(find.text('Note'), findsOneWidget, reason: 'sheet title');
+      expect(find.text('Debt'), findsNothing);
+    });
+  });
+
+  group('voice into the note field', () {
+    testWidgets('dictate, confirm, then tick saves it', (tester) async {
+      final repo = build(MemberRole.owner);
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      final speech = _FakeSpeech();
+      await pumpView(tester, cubit, speech: speech);
+
+      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      await tester.pumpAndSettle();
+      speech.say!('ពូ បុល យកទឹក ២ កេស');
+      await tester.pump();
+      await tester.tap(find.text('Use this text'));
+      await tester.pumpAndSettle();
+
+      // The voice sheet writes Khmer digits as 0-9, like everywhere else.
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, 'ពូ បុល យកទឹក 2 កេស');
+      expect(cubit.draft, 'ពូ បុល យកទឹក 2 កេស', reason: 'kept as the draft');
+
+      await tester.tap(find.byIcon(Icons.check_rounded));
+      await tester.pumpAndSettle();
+      await settle(tester);
+      final saved = await tester.runAsync(() => repo.watchEntries().first);
+      expect(saved!.single.body, 'ពូ បុល យកទឹក 2 កេស');
+    });
+
+    testWidgets('dictation adds to what was typed', (tester) async {
+      final cubit = NotebookCubit(build(MemberRole.owner))..start();
+      addTearDown(cubit.close);
+      final speech = _FakeSpeech();
+      await pumpView(tester, cubit, speech: speech);
+
+      await tester.enterText(find.byType(TextField), 'rice');
+      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      await tester.pumpAndSettle();
+      speech.say!('5kg');
+      await tester.pump();
+      await tester.tap(find.text('Use this text'));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, 'rice 5kg');
+    });
+
+    testWidgets('no mic when voice input is off', (tester) async {
+      final cubit = NotebookCubit(build(MemberRole.owner))..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+      expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
+    });
+
+    testWidgets('a viewer gets no mic either', (tester) async {
+      final cubit = NotebookCubit(build(MemberRole.viewer))..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit, speech: _FakeSpeech());
+      expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
+    });
   });
 
   testWidgets('with semantics on (TalkBack), the empty page draws its hint', (

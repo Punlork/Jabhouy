@@ -90,7 +90,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
       chromeVisible: _chromeVisible,
     ),
     HomeTab.income => const IncomeView(),
-    HomeTab.notebook => const NotebookView(),
+    HomeTab.notebook => NotebookView(kinds: getIt<FeatureFlags>().isEnabled(Feature.notebookKinds)),
   };
 
   void _onItemTapped(int index) {

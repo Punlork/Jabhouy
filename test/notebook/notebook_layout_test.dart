@@ -61,29 +61,33 @@ void main() {
     }
   }
 
-  Widget app(NotebookCubit cubit, {ThemeMode mode = ThemeMode.light}) =>
-      MaterialApp(
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: mode,
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: BlocProvider.value(
-            value: cubit,
-            child: NotebookView(clock: () => now),
-          ),
-        ),
-      );
+  Widget app(
+    NotebookCubit cubit, {
+    ThemeMode mode = ThemeMode.light,
+    bool kinds = false,
+  }) => MaterialApp(
+    theme: AppTheme.lightTheme,
+    darkTheme: AppTheme.darkTheme,
+    themeMode: mode,
+    locale: const Locale('en'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(
+      body: BlocProvider.value(
+        value: cubit,
+        child: NotebookView(clock: () => now, kinds: kinds),
+      ),
+    ),
+  );
 
   Future<NotebookCubit> pumpView(
     WidgetTester tester, {
     ThemeMode mode = ThemeMode.light,
+    bool kinds = false,
   }) async {
     final cubit = NotebookCubit(repo)..start();
     addTearDown(cubit.close);
-    await tester.pumpWidget(app(cubit, mode: mode));
+    await tester.pumpWidget(app(cubit, mode: mode, kinds: kinds));
     await settle(tester);
     return cubit;
   }
@@ -153,7 +157,7 @@ void main() {
 
   testWidgets('in dark mode the paper keeps dark ink', (tester) async {
     await repo.write(body: 'rice', kind: NotebookKind.debt);
-    await pumpView(tester, mode: ThemeMode.dark);
+    await pumpView(tester, mode: ThemeMode.dark, kinds: true);
 
     // The words, the day, the kind line (muted) and the page number.
     for (final text in ['rice', 'Today', 'Debt', 'Page 1']) {
