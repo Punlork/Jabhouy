@@ -1759,5 +1759,21 @@
         "type": "int"
       }
     }
+  },
+  "notebookDeleteConfirm": "Delete this note?",
+  "@notebookDeleteConfirm": {
+    "description": "Title of the dialog before a Notebook entry is deleted"
+  },
+  "notebookDeleted": "Note deleted",
+  "@notebookDeleted": {
+    "description": "Snack bar after a Notebook entry is deleted, with Undo"
+  },
+  "notebookUndo": "Undo",
+  "@notebookUndo": {
+    "description": "Snack bar action that brings a deleted Notebook entry back"
+  },
+  "notebookLoadFailed": "Couldn't open the notebook. Tap to try again.",
+  "@notebookLoadFailed": {
+    "description": "Shown on the Notebook tab when its entries could not be read; tapping retries"
   }
 }

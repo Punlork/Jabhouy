@@ -81,6 +81,8 @@ void main() {
     await pumpView(tester, cubit);
 
     await tester.enterText(find.byType(TextField), 'Bol took 2 cases');
+    // ✓ turns on with the next frame.
+    await tester.pump();
     await tester.tap(find.byIcon(Icons.check_rounded));
     await tester.pumpAndSettle();
 

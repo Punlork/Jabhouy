@@ -2563,6 +2563,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Page {number}'**
   String notebookPage(int number);
+
+  /// Title of the dialog before a Notebook entry is deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this note?'**
+  String get notebookDeleteConfirm;
+
+  /// Snack bar after a Notebook entry is deleted, with Undo
+  ///
+  /// In en, this message translates to:
+  /// **'Note deleted'**
+  String get notebookDeleted;
+
+  /// Snack bar action that brings a deleted Notebook entry back
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get notebookUndo;
+
+  /// Shown on the Notebook tab when its entries could not be read; tapping retries
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the notebook. Tap to try again.'**
+  String get notebookLoadFailed;
 }
 
 class _AppLocalizationsDelegate

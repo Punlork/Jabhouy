@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:jabhouy/notebook/logic/notebook_pages.dart';
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
@@ -13,6 +15,15 @@ const _headRule = Color(0xFFDCDAD2);
 const _margin = Color(0xFFE8C4BC);
 const _dayTint = Color(0xFFF3F1EA);
 const _marginWidth = 52.0;
+
+/// A ruled line's height at text scale 1. Fixed, not a share of the space:
+/// the keyboard and the save sheet change the space, and the lines must
+/// not jump. Large text makes the lines taller and the page scrolls.
+const _lineHeight = 52.0;
+
+/// Paper is light in dark mode too, so it is drawn with the light theme:
+/// dark-theme ink on this paper would be close to invisible.
+final ThemeData _paperTheme = AppTheme.lightTheme;
 
 /// The kind as the shop says it.
 String notebookKindLabel(AppLocalizations l10n, NotebookKind kind) =>
@@ -69,84 +80,221 @@ class NotebookPaper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: _paper,
-        border: Border.all(color: _edge),
-        borderRadius: BorderRadius.circular(18),
-        // The older pages stacked behind, at the left edge.
-        boxShadow: const [
-          BoxShadow(color: Color(0xFFEEEDE7), offset: Offset(-3, 0)),
-          BoxShadow(color: _edge, offset: Offset(-6, 0)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(17),
-        child: Column(
-          children: [
-            _Header(page: page, today: today, onPickDay: onPickDay),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final height = (constraints.maxHeight / notebookLinesPerPage)
-                      .clamp(44.0, 60.0);
-                  final rows = <Widget>[
-                    for (final line in page.lines)
-                      switch (line) {
-                        DayLine(:final day) => _DayRow(day: day, today: today),
-                        EntryLine(:final entry) => _EntryRow(
-                          entry: entry,
-                          onTap: () => onOpenEntry(entry),
-                        ),
-                      },
-                  ];
-                  final blanks = notebookLinesPerPage - rows.length;
-                  for (var i = 0; i < blanks; i++) {
-                    rows.add(
-                      _Ruled(
-                        child: page.lines.isEmpty && i == 0
-                            ? Text(
-                                narrowed
-                                    ? context.l10n.notebookNoMatches
-                                    : context.l10n.notebookEmpty,
-                                style: AppTextTheme.body.copyWith(
-                                  color: context.tokens.placeholder,
-                                ),
-                              )
-                            : null,
-                      ),
-                    );
-                  }
-                  // Lines stop at 60 tall, so a tall phone leaves paper
-                  // below them: minHeight 0 lets the box be shorter than
-                  // the space (a min above the max throws in layout).
-                  return ClipRect(
-                    child: OverflowBox(
-                      alignment: Alignment.topCenter,
-                      minHeight: 0,
-                      maxHeight: height * notebookLinesPerPage,
-                      child: Column(
-                        children: [
-                          for (final row in rows)
-                            SizedBox(height: height, child: row),
-                        ],
-                      ),
+    return Theme(
+      data: _paperTheme,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: AppTokens.light.textPrimary),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: _paper,
+            border: Border.all(color: _edge),
+            borderRadius: BorderRadius.circular(18),
+            // The older pages stacked behind, at the left edge.
+            boxShadow: const [
+              BoxShadow(color: Color(0xFFEEEDE7), offset: Offset(-3, 0)),
+              BoxShadow(color: _edge, offset: Offset(-6, 0)),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(17),
+            // Ink for the rows' taps, drawn above the paper colour.
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                children: [
+                  _Header(page: page, today: today, onPickDay: onPickDay),
+                  Expanded(
+                    child: _Lines(
+                      page: page,
+                      today: today,
+                      narrowed: narrowed,
+                      onOpenEntry: onOpenEntry,
                     ),
-                  );
-                },
+                  ),
+                  // With the keyboard up a small phone has no room for it,
+                  // and swiping still turns the page.
+                  _HiddenWhileTyping(
+                    child: _Footer(
+                      page: page,
+                      pageCount: pageCount,
+                      onPrevious: onPrevious,
+                      onNext: onNext,
+                    ),
+                  ),
+                ],
               ),
             ),
-            _Footer(
-              page: page,
-              pageCount: pageCount,
-              onPrevious: onPrevious,
-              onNext: onNext,
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// The [notebookLinesPerPage] ruled lines, each [_lineHeight] tall (scaled
+/// with the text). They scroll inside the paper when the space is shorter,
+/// and keep the newest line in view: it opens there, and stays there when
+/// the keyboard takes space away.
+class _Lines extends StatefulWidget {
+  const _Lines({
+    required this.page,
+    required this.today,
+    required this.narrowed,
+    required this.onOpenEntry,
+  });
+
+  final NotebookPage page;
+  final DateTime today;
+  final bool narrowed;
+  final ValueChanged<NotebookEntry> onOpenEntry;
+
+  @override
+  State<_Lines> createState() => _LinesState();
+}
+
+class _LinesState extends State<_Lines> {
+  final _scroll = ScrollController();
+
+  /// What the last layout used; a change in any brings the newest back.
+  double? _viewport;
+  double? _rowHeight;
+  int? _filled;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// The row height for the text size: the fixed line, or taller when the
+  /// two lines of an entry need it (Android's non-linear text scale grows
+  /// small text faster than large).
+  double _heightFor(TextScaler scaler) => math.max(
+    scaler.scale(_lineHeight),
+    // Body 15 and kind 12, both at line height 1.5, and a little air.
+    (scaler.scale(15) + scaler.scale(12)) * 1.5 + 10,
+  );
+
+  /// Scrolls just enough to show the bottom of the newest line.
+  void _showNewest() {
+    if (!mounted || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    final newestBottom = _filled! * _rowHeight!;
+    if (newestBottom <= position.pixels + position.viewportDimension + 0.5) {
+      return;
+    }
+    _scroll.jumpTo(
+      (newestBottom - position.viewportDimension).clamp(
+        0.0,
+        position.maxScrollExtent,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = widget.page;
+    final rowHeight = _heightFor(MediaQuery.textScalerOf(context));
+    final rows = <Widget>[
+      for (final line in page.lines)
+        switch (line) {
+          DayLine(:final day) => _DayRow(day: day, today: widget.today),
+          EntryLine(:final entry) => _EntryRow(
+            entry: entry,
+            onTap: () => widget.onOpenEntry(entry),
+          ),
+        },
+    ];
+    final blanks = notebookLinesPerPage - rows.length;
+    for (var i = 0; i < blanks; i++) {
+      rows.add(
+        _Ruled(
+          child: page.lines.isEmpty && i == 0
+              ? Text(
+                  widget.narrowed
+                      ? context.l10n.notebookNoMatches
+                      : context.l10n.notebookEmpty,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextTheme.body.copyWith(
+                    color: context.tokens.placeholder,
+                  ),
+                )
+              : null,
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewport = constraints.maxHeight;
+        // The empty-page hint counts as the newest line.
+        final filled = math.max(page.lines.length, 1);
+        if (viewport != _viewport ||
+            rowHeight != _rowHeight ||
+            filled != _filled) {
+          _viewport = viewport;
+          _rowHeight = rowHeight;
+          _filled = filled;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _showNewest());
+        }
+        return Scrollbar(
+          controller: _scroll,
+          // Shown whenever the lines scroll, so it is clear there is more.
+          thumbVisibility: true,
+          child: SingleChildScrollView(
+            controller: _scroll,
+            child: ConstrainedBox(
+              // Lines from the top; plain paper below them on a tall phone.
+              constraints: BoxConstraints(minHeight: viewport),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final row in rows)
+                    SizedBox(height: rowHeight, child: row),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Hides [child] while the on-screen keyboard is up. The Scaffold takes the
+/// keyboard out of the body's MediaQuery, so this asks the view itself.
+class _HiddenWhileTyping extends StatefulWidget {
+  const _HiddenWhileTyping({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_HiddenWhileTyping> createState() => _HiddenWhileTypingState();
+}
+
+class _HiddenWhileTypingState extends State<_HiddenWhileTyping>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) => View.of(context).viewInsets.bottom > 0
+      ? const SizedBox.shrink()
+      : widget.child;
 }
 
 /// The date button (opens the calendar) and the page number.
@@ -177,53 +325,72 @@ class _Header extends StatelessWidget {
     final t = context.tokens;
     final l10n = context.l10n;
     return Container(
-      height: 56,
+      constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsetsDirectional.only(start: 8, end: 18),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: _headRule)),
       ),
       child: Row(
         children: [
-          // 48 to tap, a 40 pill to look at.
-          InkWell(
-            onTap: onPickDay,
-            borderRadius: BorderRadius.circular(24),
-            child: SizedBox(
-              height: 48,
-              child: Center(
-                widthFactor: 1,
-                child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: t.surfaceMuted,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.calendar_today_outlined,
-                        size: 16,
-                        color: t.textPrimary,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        _range(l10n),
-                        style: AppTextTheme.label.copyWith(
-                          fontWeight: FontWeight.w700,
+          // 48 to tap, a 40 pill to look at; both grow with the text.
+          // Two thirds of the row at most, so the page number still fits.
+          Expanded(
+            flex: 2,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                hint: l10n.creditPickDate,
+                child: InkWell(
+                  onTap: onPickDay,
+                  borderRadius: BorderRadius.circular(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: t.surfaceMuted,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.calendar_today_outlined,
+                              size: 16,
+                              color: t.textPrimary,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                _range(l10n),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextTheme.label.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-          const Spacer(),
-          Text(
-            l10n.notebookPage(page.number),
-            style: AppTextTheme.hint.copyWith(color: t.textMuted),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              l10n.notebookPage(page.number),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: AppTextTheme.hint.copyWith(color: t.textMuted),
+            ),
           ),
         ],
       ),
@@ -285,19 +452,27 @@ class _DayRow extends StatelessWidget {
       color: _dayTint,
       child: Row(
         children: [
-          Text(
-            label,
-            style: AppTextTheme.label.copyWith(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextTheme.label.copyWith(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           if (named) ...[
             const SizedBox(width: 10),
-            Text(
-              l10n.formatDate(day),
-              style: AppTextTheme.hint.copyWith(
-                color: context.tokens.textMuted,
+            Flexible(
+              child: Text(
+                l10n.formatDate(day),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextTheme.hint.copyWith(
+                  color: context.tokens.textMuted,
+                ),
               ),
             ),
           ],
@@ -319,71 +494,91 @@ class _EntryRow extends StatelessWidget {
     final t = context.tokens;
     final l10n = context.l10n;
     final writer = entry.authorName;
-    return InkWell(
-      onTap: onTap,
-      child: _Ruled(
-        margin: Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: Text(
-            _hhmm(entry.writtenAt),
-            textAlign: TextAlign.center,
-            style: AppTextTheme.hint.copyWith(
-              fontSize: 12.5,
-              color: t.textMuted,
-              fontFeatures: const [FontFeature.tabularFigures()],
+    // One announcement: time, words, kind and writer.
+    return MergeSemantics(
+      child: InkWell(
+        onTap: onTap,
+        child: _Ruled(
+          margin: Padding(
+            padding: const EdgeInsets.only(top: 10, left: 2, right: 2),
+            child: Align(
+              alignment: Alignment.topCenter,
+              // Large text shrinks the time to the margin, not past it.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _hhmm(entry.writtenAt),
+                  textAlign: TextAlign.center,
+                  style: AppTextTheme.hint.copyWith(
+                    fontSize: 12.5,
+                    color: t.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    entry.body,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextTheme.body.copyWith(
-                      fontSize: 15,
-                      height: 1.35,
+          child: Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.body,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextTheme.body.copyWith(
+                        fontSize: 15,
+                        // Room for Khmer vowels above and subscripts below.
+                        height: 1.5,
+                      ),
                     ),
-                  ),
-                  Text(
-                    [
-                      notebookKindLabel(l10n, entry.kind),
-                      if (writer != null && writer.isNotEmpty) writer,
-                    ].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextTheme.hint.copyWith(
-                      fontSize: 12,
-                      color: t.textMuted,
+                    Text(
+                      [
+                        notebookKindLabel(l10n, entry.kind),
+                        if (writer != null && writer.isNotEmpty) writer,
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextTheme.hint.copyWith(
+                        fontSize: 12,
+                        color: t.textMuted,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            if (entry.kind == NotebookKind.debt && entry.creditId == null) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: t.surfaceMuted,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  l10n.notebookNotTracked,
-                  style: AppTextTheme.hint.copyWith(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: t.textSecondary,
-                  ),
+                  ],
                 ),
               ),
+              if (entry.kind == NotebookKind.debt &&
+                  entry.creditId == null) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: t.surfaceMuted,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      l10n.notebookNotTracked,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextTheme.hint.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: t.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -420,9 +615,18 @@ class _Footer extends StatelessWidget {
             tooltip: l10n.notebookPreviousPage,
             onTap: onPrevious,
           ),
-          Text(
-            '${page.number} / $pageCount',
-            style: AppTextTheme.label.copyWith(fontWeight: FontWeight.w600),
+          Flexible(
+            child: Semantics(
+              // "Page 3", not "3 slash 9".
+              label: l10n.notebookPage(page.number),
+              excludeSemantics: true,
+              child: Text(
+                '${page.number} / $pageCount',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextTheme.label.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
           ),
           _Arrow(
             icon: Icons.chevron_right_rounded,

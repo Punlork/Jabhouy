@@ -74,4 +74,13 @@ void main() {
     final items = [_item('a'), _item('b')];
     expect(_names(items, ' ​ '), ['a', 'b']);
   });
+
+  test(
+    'normalizeSearch turns whitespace runs, newlines too, into one space',
+    () {
+      expect(normalizeSearch('  Rice\n\t 5kg  '), 'rice 5kg');
+      expect(normalizeSearch('ទឹក\u200Bត្រជាក់'), 'ទឹកត្រជាក់');
+      expect(_names([_item('Coca  Cola')], 'coca cola'), ['Coca  Cola']);
+    },
+  );
 }

@@ -1339,4 +1339,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String notebookPage(int number) {
     return 'Page $number';
   }
+
+  @override
+  String get notebookDeleteConfirm => 'Delete this note?';
+
+  @override
+  String get notebookDeleted => 'Note deleted';
+
+  @override
+  String get notebookUndo => 'Undo';
+
+  @override
+  String get notebookLoadFailed =>
+      'Couldn\'t open the notebook. Tap to try again.';
 }
