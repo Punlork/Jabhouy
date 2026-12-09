@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -86,8 +88,22 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _confirmSignOut(AppLocalizations l10n) async {
-    // Signing out clears the outbox, so say so when it still holds jobs.
-    final unsent = await getIt<SyncEngine>().unsentCount();
+    // Signing out clears the outbox: send what is queued first, then warn
+    // about what is still left (offline, or rejected by the server).
+    final engine = getIt<SyncEngine>();
+    var unsent = await engine.unsentCount();
+    if (unsent > 0 && mounted) {
+      LoadingOverlay.show(context);
+      try {
+        await engine.retryNow();
+        await engine.drain().timeout(const Duration(seconds: 20));
+      } on TimeoutException {
+        // The drain keeps going in the background; count what is left now.
+      } finally {
+        LoadingOverlay.hide();
+      }
+      unsent = await engine.unsentCount();
+    }
     if (!mounted) {
       return;
     }
