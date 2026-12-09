@@ -31,7 +31,7 @@ void testBothThemes(
   }
 }
 
-/// Every tap target is at least 44 × 44 and text meets contrast.
+/// Every tap target is at least 48 × 48 and text meets contrast.
 Future<void> expectAccessible(WidgetTester tester) async {
   await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
   await expectLater(tester, meetsGuideline(textContrastGuideline));
