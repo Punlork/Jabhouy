@@ -59,6 +59,8 @@ void main() {
     await shop.load('u1');
     engine = _MockSyncEngine();
     when(engine.unsentCount).thenAnswer((_) async => 0);
+    when(engine.retryNow).thenAnswer((_) async {});
+    when(engine.drain).thenAnswer((_) async => 0);
     getIt
       ..registerSingleton<FeatureFlags>(const FixedFeatureFlags({}))
       ..registerSingleton(shop)
@@ -165,6 +167,26 @@ void main() {
       final l10n = lookupAppLocalizations(const Locale('km'));
       expect(find.text(l10n.signOutUnsentChanges(3)), findsOneWidget);
       expect(find.text('តើអ្នកប្រាកដថាចង់ចាកចេញទេ?'), findsNothing);
+    });
+
+    testWidgets('sends the queue before asking', (tester) async {
+      await pumpPage(tester);
+
+      await tester.tap(find.text('ចាកចេញ'));
+      await tester.pumpAndSettle();
+
+      verifyInOrder([engine.retryNow, engine.drain]);
+    });
+
+    testWidgets('no warning when the queue empties', (tester) async {
+      var calls = 0;
+      when(engine.unsentCount).thenAnswer((_) async => calls++ == 0 ? 3 : 0);
+      await pumpPage(tester);
+
+      await tester.tap(find.text('ចាកចេញ'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('តើអ្នកប្រាកដថាចង់ចាកចេញទេ?'), findsOneWidget);
     });
 
     testWidgets('cancel keeps the account signed in', (tester) async {
