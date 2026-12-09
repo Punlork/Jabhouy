@@ -1671,5 +1671,9 @@
         "type": "int"
       }
     }
-  }
+  },
+  "notebookDeleteConfirm": "លុបកំណត់ចំណាំនេះ?",
+  "notebookDeleted": "បានលុបកំណត់ចំណាំ",
+  "notebookUndo": "ត្រឡប់វិញ",
+  "notebookLoadFailed": "មិនអាចបើកកត់ត្រាបានទេ។ ចុចដើម្បីព្យាយាមម្តងទៀត។"
 }

@@ -8,9 +8,13 @@ class NotebookState extends Equatable {
     this.kind,
     this.query = '',
     this.canWrite = false,
+    this.failed = false,
   });
 
   final bool loading;
+
+  /// The entries could not be read; the tab offers to try again.
+  final bool failed;
 
   /// Never empty once loaded; the last is the newest.
   final List<NotebookPage> pages;
@@ -26,5 +30,5 @@ class NotebookState extends Equatable {
   bool get narrowed => kind != null || query.isNotEmpty;
 
   @override
-  List<Object?> get props => [loading, pages, kind, query, canWrite];
+  List<Object?> get props => [loading, failed, pages, kind, query, canWrite];
 }

@@ -6,15 +6,37 @@ import 'package:jabhouy_shop/jabhouy_shop.dart' show normalizeSearch;
 import 'package:jabhouy_sync/jabhouy_sync.dart';
 
 const _viewerCannotWrite = AppException('Viewers cannot write in the Notebook');
+const _notFound = AppException('That note is not in this shop');
+
+/// The longest note, in UTF-16 code units (Dart and JavaScript `.length`),
+/// after trimming. The write field counts the same way. There is no
+/// notebook API route yet; the future one is to count with JS `.length`.
+const notebookMaxLength = 4000;
+
+/// Bidi overrides and isolates (they can reorder what others read) and
+/// control characters other than newline and tab.
+final _unsafe = RegExp(
+  r'[\u0000-\u0008\u000B-\u001F\u007F-\u009F'
+  r'\u202A-\u202E\u2066-\u2069]',
+);
+
+/// What a note may not consist of alone. U+200B stays in saved text:
+/// Khmer typists put it between words.
+final _invisible = RegExp(r'[\u200B-\u200D\uFEFF\s]');
+
+/// [body] without [_unsafe] characters, trimmed; what [NotebookRepository]
+/// saves.
+String cleanNotebookText(String body) => body.replaceAll(_unsafe, '').trim();
+
+/// True when [body] would save as a line nobody can see.
+bool isBlankNotebookText(String body) =>
+    cleanNotebookText(body).replaceAll(_invisible, '').isEmpty;
 
 /// The Current Shop's Notebook. Writes go to Drift first, then the outbox,
 /// then a sync is requested when online, as for Credits. The stand-in Shop
 /// (`ShopScope.syncs` false) queues nothing.
 ///
 /// Owner and editor write; a viewer reads.
-/// The longest note the API takes, after trimming.
-const notebookMaxLength = 4000;
-
 class NotebookRepository {
   NotebookRepository(
     this._dao,
@@ -35,6 +57,9 @@ class NotebookRepository {
 
   /// Viewers read the Notebook but do not write in it.
   bool get canWrite => _scope.role != MemberRole.viewer;
+
+  /// The Current Shop, null before sign-in.
+  String? get shopId => _scope.shopId;
 
   String get _shopId => _scope.shopId!;
 
@@ -65,9 +90,11 @@ class NotebookRepository {
     DateTime? writtenAt,
   }) async {
     if (!canWrite) return const Err(_viewerCannotWrite);
-    final text = body.trim();
-    if (text.isEmpty) return const Err(AppException('Write something first'));
-    // The API refuses longer; refusing here keeps a job from failing forever.
+    final text = cleanNotebookText(body);
+    if (isBlankNotebookText(text)) {
+      return const Err(AppException('Write something first'));
+    }
+    // UTF-16 units, as the field counts and the future API will.
     if (text.length > notebookMaxLength) {
       return const Err(
         AppException('Too long: keep a note under 4000 letters'),
@@ -87,11 +114,29 @@ class NotebookRepository {
     return Ok(entry);
   }
 
+  /// Deletes a live entry of the Current Shop; Err for any other id.
   Future<Result<void>> delete(String id) async {
     if (!canWrite) return const Err(_viewerCannotWrite);
     final now = _clock();
-    await _dao.markEntryDeleted(id, now, _scope.userId);
+    final changed = await _dao.markEntryDeleted(
+      _shopId,
+      id,
+      now,
+      _scope.userId,
+    );
+    if (changed == 0) return const Err(_notFound);
     await _queue(id, SyncOperation.delete, now);
+    return const Ok(null);
+  }
+
+  /// Undo of [delete]: the entry comes back and a put is queued, which
+  /// folds into the delete job when that has not gone yet.
+  Future<Result<void>> restore(String id) async {
+    if (!canWrite) return const Err(_viewerCannotWrite);
+    final now = _clock();
+    final changed = await _dao.restoreEntry(_shopId, id, now, _scope.userId);
+    if (changed == 0) return const Err(_notFound);
+    await _queue(id, SyncOperation.update, now);
     return const Ok(null);
   }
 

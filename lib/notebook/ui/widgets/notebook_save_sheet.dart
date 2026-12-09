@@ -7,21 +7,31 @@ import 'package:jabhouy_ui/jabhouy_ui.dart';
 /// What the save sheet returns; null when closed without saving.
 typedef NotebookDraft = ({NotebookKind kind, bool pinned, DateTime writtenAt});
 
-/// Capture ឃ: after ✓, ask the kind (default Note), a pin, and the time.
+/// Capture ឃ: after ✓, ask the kind (default Note) and the time, and the
+/// pin once [canPin].
+///
+/// [canPin] stays false until pinned pages are built: a pin nothing shows
+/// would only confuse. The draft still carries `pinned` (false) for then.
 Future<NotebookDraft?> showNotebookSaveSheet(
   BuildContext context, {
   required String text,
   required DateTime now,
+  bool canPin = false,
 }) => showFitSheet<NotebookDraft>(
   context,
-  builder: (_) => _SaveSheet(text: text, now: now),
+  builder: (_) => _SaveSheet(text: text, now: now, canPin: canPin),
 );
 
 class _SaveSheet extends StatefulWidget {
-  const _SaveSheet({required this.text, required this.now});
+  const _SaveSheet({
+    required this.text,
+    required this.now,
+    required this.canPin,
+  });
 
   final String text;
   final DateTime now;
+  final bool canPin;
 
   @override
   State<_SaveSheet> createState() => _SaveSheetState();
@@ -101,26 +111,37 @@ class _SaveSheetState extends State<_SaveSheet> {
             style: AppTextTheme.label.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final kind in NotebookKind.values)
-                PickChip(
-                  label: notebookKindLabel(l10n, kind),
-                  selected: kind == _kind,
-                  onTap: () => setState(() => _kind = kind),
-                ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) => Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final kind in NotebookKind.values)
+                  // A chip wider than the sheet (Khmer at large text on a
+                  // small phone) shrinks to fit instead of overflowing.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: PickChip(
+                        label: notebookKindLabel(l10n, kind),
+                        selected: kind == _kind,
+                        onTap: () => setState(() => _kind = kind),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.push_pin_outlined),
-            title: Text(l10n.notebookPinToggle, style: AppTextTheme.body),
-            value: _pinned,
-            onChanged: (v) => setState(() => _pinned = v),
-          ),
+          if (widget.canPin)
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.push_pin_outlined),
+              title: Text(l10n.notebookPinToggle, style: AppTextTheme.body),
+              value: _pinned,
+              onChanged: (v) => setState(() => _pinned = v),
+            ),
           Row(
             children: [
               Icon(Icons.schedule_rounded, size: 18, color: t.textMuted),

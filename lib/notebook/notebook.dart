@@ -7,3 +7,4 @@ export 'ui/bloc/notebook_cubit.dart';
 export 'ui/views/notebook_view.dart';
 export 'ui/widgets/notebook_paper.dart';
 export 'ui/widgets/notebook_save_sheet.dart';
+export 'ui/widgets/utf16_length_formatter.dart';

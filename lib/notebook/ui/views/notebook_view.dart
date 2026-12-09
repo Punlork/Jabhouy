@@ -6,6 +6,7 @@ import 'package:jabhouy/notebook/models/notebook_entry.dart';
 import 'package:jabhouy/notebook/ui/bloc/notebook_cubit.dart';
 import 'package:jabhouy/notebook/ui/widgets/notebook_paper.dart';
 import 'package:jabhouy/notebook/ui/widgets/notebook_save_sheet.dart';
+import 'package:jabhouy/notebook/ui/widgets/utf16_length_formatter.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
@@ -24,10 +25,25 @@ class NotebookView extends StatelessWidget {
     final l10n = context.l10n;
     return BlocBuilder<NotebookCubit, NotebookState>(
       builder: (context, state) {
+        final cubit = context.read<NotebookCubit>();
+        if (state.failed) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: TextButton.icon(
+                onPressed: cubit.retry,
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text(
+                  l10n.notebookLoadFailed,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          );
+        }
         if (state.loading) {
           return const Center(child: CircularProgressIndicator());
         }
-        final cubit = context.read<NotebookCubit>();
         return Padding(
           // The tab sits behind the floating bottom bar.
           padding: EdgeInsets.only(
@@ -168,7 +184,8 @@ class _PagesState extends State<_Pages> {
   }
 }
 
-/// Type, tap ✓, then the save sheet asks the kind (capture ឃ).
+/// Type, tap ✓, then the save sheet asks the kind (capture ឃ). What is
+/// typed lives in the cubit too, so leaving the tab does not lose it.
 class _WriteBar extends StatefulWidget {
   const _WriteBar({required this.clock});
 
@@ -179,39 +196,57 @@ class _WriteBar extends StatefulWidget {
 }
 
 class _WriteBarState extends State<_WriteBar> {
-  final _text = TextEditingController();
+  late final NotebookCubit _cubit = context.read<NotebookCubit>();
+  late final _text = TextEditingController(text: _cubit.draft);
+  final _focus = FocusNode();
   bool _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    _text.addListener(_keepDraft);
+  }
+
+  @override
   void dispose() {
-    _text.dispose();
+    _text
+      ..removeListener(_keepDraft)
+      ..dispose();
+    _focus.dispose();
     super.dispose();
   }
 
+  void _keepDraft() => _cubit.draft = _text.text;
+
   Future<void> _save() async {
     final text = _text.text.trim();
+    // Set before the sheet opens, so a second tap cannot open another.
     if (text.isEmpty || _saving) return;
-    final cubit = context.read<NotebookCubit>();
-    final draft = await showNotebookSaveSheet(
-      context,
-      text: text,
-      now: widget.clock(),
-    );
-    if (draft == null || !mounted) return;
     setState(() => _saving = true);
-    final result = await cubit.write(
-      body: text,
-      kind: draft.kind,
-      pinned: draft.pinned,
-      writtenAt: draft.writtenAt,
-    );
-    if (!mounted) return;
-    setState(() => _saving = false);
-    switch (result) {
-      case Ok():
-        _text.clear();
-      case Err(:final error):
-        showErrorSnackBar(context, error.message);
+    // Closed now, the keyboard does not come back when the sheet closes.
+    _focus.unfocus();
+    try {
+      final draft = await showNotebookSaveSheet(
+        context,
+        text: text,
+        now: widget.clock(),
+      );
+      if (draft == null || !mounted) return;
+      final result = await _cubit.write(
+        body: text,
+        kind: draft.kind,
+        pinned: draft.pinned,
+        writtenAt: draft.writtenAt,
+      );
+      if (!mounted) return;
+      switch (result) {
+        case Ok():
+          _text.clear();
+        case Err(:final error):
+          showErrorSnackBar(context, error.message);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -225,55 +260,67 @@ class _WriteBarState extends State<_WriteBar> {
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _text,
-                minLines: 1,
-                maxLines: 4,
-                maxLength: notebookMaxLength,
-                // Count only near the limit; Flutter would show it always.
-                buildCounter:
-                    (
-                      _, {
-                      required currentLength,
-                      required isFocused,
-                      maxLength,
-                    }) => currentLength > notebookMaxLength - 200
-                    ? Text('$currentLength/$maxLength')
-                    : null,
-                textInputAction: TextInputAction.newline,
-                style: AppTextTheme.body,
-                decoration: InputDecoration(
-                  hintText: context.l10n.notebookWriteHint,
-                  filled: true,
-                  fillColor: t.bg,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 13,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _text,
+          builder: (context, value, _) {
+            final empty = value.text.trim().isEmpty;
+            final length = value.text.length;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _text,
+                    focusNode: _focus,
+                    minLines: 1,
+                    maxLines: 4,
+                    // UTF-16 units, as the repository counts (not
+                    // maxLength, which counts letters).
+                    inputFormatters: const [
+                      Utf16LengthLimitingFormatter(notebookMaxLength),
+                    ],
+                    // Count only near the limit, in the same units.
+                    buildCounter:
+                        (
+                          _, {
+                          required currentLength,
+                          required isFocused,
+                          maxLength,
+                        }) => length > notebookMaxLength - 200
+                        ? Text('$length/$notebookMaxLength')
+                        : null,
+                    textInputAction: TextInputAction.newline,
+                    style: AppTextTheme.body,
+                    decoration: InputDecoration(
+                      hintText: context.l10n.notebookWriteHint,
+                      filled: true,
+                      fillColor: t.bg,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 13,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              onPressed: _saving ? null : _save,
-              tooltip: context.l10n.save,
-              icon: const Icon(Icons.check_rounded),
-              style: IconButton.styleFrom(
-                fixedSize: const Size.square(48),
-                backgroundColor: t.textPrimary,
-                foregroundColor: t.onPrimary,
-              ),
-            ),
-          ],
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: _saving || empty ? null : _save,
+                  tooltip: context.l10n.save,
+                  icon: const Icon(Icons.check_rounded),
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size.square(48),
+                    backgroundColor: t.textPrimary,
+                    foregroundColor: t.onPrimary,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -296,8 +343,10 @@ Future<void> showNotebookEntry(BuildContext context, NotebookEntry entry) {
               height: AppSizes.buttonHeight,
               child: OutlinedButton.icon(
                 onPressed: () async {
+                  if (!await _confirmDelete(sheet)) return;
+                  if (!sheet.mounted || !context.mounted) return;
                   Navigator.pop(sheet);
-                  await cubit.delete(entry.id);
+                  await _deleteWithUndo(context, cubit, entry.id);
                 },
                 icon: Icon(Icons.delete_outline_rounded, color: t.dangerText),
                 label: Text(l10n.delete, style: TextStyle(color: t.dangerText)),
@@ -321,4 +370,65 @@ Future<void> showNotebookEntry(BuildContext context, NotebookEntry entry) {
       ),
     ),
   );
+}
+
+/// "Delete this note?" with Cancel and Delete; true only for Delete.
+Future<bool> _confirmDelete(BuildContext context) async {
+  final l10n = context.l10n;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: Text(l10n.notebookDeleteConfirm),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialog, false),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(dialog, true),
+          child: Text(
+            l10n.delete,
+            style: TextStyle(color: dialog.tokens.dangerText),
+          ),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
+}
+
+/// Deletes, then offers Undo for a while; either failing says so.
+Future<void> _deleteWithUndo(
+  BuildContext context,
+  NotebookCubit cubit,
+  String id,
+) async {
+  final l10n = context.l10n;
+  final messenger = ScaffoldMessenger.of(context);
+  final result = await cubit.delete(id);
+  if (!context.mounted) return;
+  if (result case Err(:final error)) {
+    showErrorSnackBar(context, error.message);
+    return;
+  }
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(l10n.notebookDeleted),
+        behavior: SnackBarBehavior.floating,
+        // Longer than the default: time to read it and reach Undo.
+        duration: const Duration(seconds: 8),
+        persist: false,
+        action: SnackBarAction(
+          label: l10n.notebookUndo,
+          onPressed: () async {
+            final undone = await cubit.restore(id);
+            if (undone case Err(:final error) when context.mounted) {
+              showErrorSnackBar(context, error.message);
+            }
+          },
+        ),
+      ),
+    );
 }

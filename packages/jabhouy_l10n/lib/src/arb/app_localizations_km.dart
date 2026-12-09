@@ -1329,4 +1329,17 @@ class AppLocalizationsKm extends AppLocalizations {
   String notebookPage(int number) {
     return 'ទំព័រ $number';
   }
+
+  @override
+  String get notebookDeleteConfirm => 'លុបកំណត់ចំណាំនេះ?';
+
+  @override
+  String get notebookDeleted => 'បានលុបកំណត់ចំណាំ';
+
+  @override
+  String get notebookUndo => 'ត្រឡប់វិញ';
+
+  @override
+  String get notebookLoadFailed =>
+      'មិនអាចបើកកត់ត្រាបានទេ។ ចុចដើម្បីព្យាយាមម្តងទៀត។';
 }

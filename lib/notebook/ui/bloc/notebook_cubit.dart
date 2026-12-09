@@ -22,29 +22,77 @@ class NotebookCubit extends Cubit<NotebookState> {
   StreamSubscription<List<NotebookEntry>>? _subscription;
   List<NotebookEntry> _all = const [];
 
-  /// Starts reading once the Current Shop is known (after sign-in).
+  /// The Shop [_subscription] reads.
+  String? _shopId;
+
+  /// What the write bar holds but has not saved. Kept here, not in the
+  /// bar, because home's PageView drops a tab it is not showing.
+  String draft = '';
+
+  /// Starts reading once the Current Shop is known (after sign-in), and
+  /// reads again when the Current Shop has changed since.
   void start() {
-    if (!_repository.ready || _subscription != null) return;
-    _subscription = _repository.watchEntries().listen((entries) {
-      _all = entries;
-      emit(
-        _derive(state.copyWith(loading: false, canWrite: _repository.canWrite)),
-      );
-    });
+    if (isClosed || !_repository.ready) return;
+    final shopId = _repository.shopId;
+    if (_subscription != null && shopId == _shopId) return;
+    if (_subscription != null) {
+      // Another Shop: its lines and its draft do not belong here.
+      unawaited(_subscription!.cancel());
+      _all = const [];
+      draft = '';
+      emit(const NotebookState());
+    }
+    _shopId = shopId;
+    _subscription = _repository.watchEntries().listen(
+      (entries) {
+        if (isClosed) return;
+        _all = entries;
+        emit(
+          _derive(
+            state.copyWith(
+              loading: false,
+              failed: false,
+              canWrite: _repository.canWrite,
+            ),
+          ),
+        );
+      },
+      onError: (Object _) {
+        if (isClosed) return;
+        emit(state.copyWith(loading: false, failed: true));
+      },
+    );
+  }
+
+  /// After a read failed: drops the broken stream and reads again.
+  Future<void> retry() async {
+    await _subscription?.cancel();
+    _subscription = null;
+    if (isClosed) return;
+    emit(state.copyWith(loading: true, failed: false));
+    start();
   }
 
   /// On sign-out: drops the Shop's data; [start] reads again later.
   Future<void> stop() async {
     await _subscription?.cancel();
     _subscription = null;
+    _shopId = null;
     _all = const [];
-    emit(const NotebookState());
+    draft = '';
+    if (!isClosed) emit(const NotebookState());
   }
 
-  void search(String query) => emit(_derive(state.copyWith(query: query)));
+  void search(String query) {
+    if (isClosed) return;
+    emit(_derive(state.copyWith(query: query)));
+  }
 
   /// The kind chip; null is all.
-  void filter(NotebookKind? kind) => emit(_derive(state.copyWith(kind: kind)));
+  void filter(NotebookKind? kind) {
+    if (isClosed) return;
+    emit(_derive(state.copyWith(kind: kind)));
+  }
 
   Future<Result<NotebookEntry>> write({
     required String body,
@@ -59,6 +107,9 @@ class NotebookCubit extends Cubit<NotebookState> {
   );
 
   Future<Result<void>> delete(String id) => _repository.delete(id);
+
+  /// Undo of [delete].
+  Future<Result<void>> restore(String id) => _repository.restore(id);
 
   /// Pull to refresh.
   Future<void> refresh() => _repository.pullLatest();

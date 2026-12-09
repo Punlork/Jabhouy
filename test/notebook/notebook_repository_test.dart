@@ -186,4 +186,80 @@ void main() {
     await repo.write(body: 'x', kind: NotebookKind.note);
     expect(await jobs(), isEmpty);
   });
+
+  test('restore brings a deleted entry back and queues a put', () async {
+    final synced = build(MemberRole.owner, syncs: true);
+    final entry = _value(
+      await synced.write(body: 'x', kind: NotebookKind.note),
+    );
+    now = now.add(const Duration(minutes: 1));
+    await synced.delete(entry.id);
+    expect(await synced.watchEntries().first, isEmpty);
+
+    now = now.add(const Duration(minutes: 1));
+    expect(await synced.restore(entry.id), isA<Ok<void>>());
+    expect(
+      [for (final e in await synced.watchEntries().first) e.id],
+      [entry.id],
+    );
+    // The delete job folds into the put.
+    expect((await jobs()).single.operation, SyncOperation.update);
+  });
+
+  test('restore refuses a live, unknown or other-Shop entry', () async {
+    final entry = _value(await repo.write(body: 'x', kind: NotebookKind.note));
+    expect(await repo.restore(entry.id), isA<Err<void>>());
+    expect(await repo.restore('nope'), isA<Err<void>>());
+    await repo.delete(entry.id);
+    final other = build(MemberRole.owner, shopId: 's2', syncs: true);
+    expect(await other.restore(entry.id), isA<Err<void>>());
+    expect(await repo.watchEntries().first, isEmpty);
+    expect(await jobs(), isEmpty);
+  });
+
+  test(
+    'delete refuses an unknown or other-Shop id and queues nothing',
+    () async {
+      final entry = _value(
+        await repo.write(body: 'x', kind: NotebookKind.note),
+      );
+      final other = build(MemberRole.owner, shopId: 's2', syncs: true);
+      expect(await other.delete(entry.id), isA<Err<void>>());
+      expect(await other.delete('nope'), isA<Err<void>>());
+      expect(await repo.watchEntries().first, hasLength(1));
+      expect(await jobs(), isEmpty);
+    },
+  );
+
+  test('bidi overrides and control characters are stripped', () async {
+    final entry = _value(
+      await repo.write(
+        body: 'a\u202Eb\u2066c\u0007d\te\r\nf\u0085g',
+        kind: NotebookKind.note,
+      ),
+    );
+    expect(entry.body, 'abcd\te\nfg');
+  });
+
+  test('U+200B between Khmer words is kept', () async {
+    final entry = _value(
+      await repo.write(body: 'ទឹក\u200Bត្រជាក់', kind: NotebookKind.note),
+    );
+    expect(entry.body, 'ទឹក\u200Bត្រជាក់');
+  });
+
+  test('a note of only invisible characters is refused', () async {
+    for (final body in [
+      '\u200B\u200C\u200D\uFEFF',
+      ' \u202E\u200B\n',
+      '\u0007',
+    ]) {
+      expect(
+        await repo.write(body: body, kind: NotebookKind.note),
+        isA<Err<NotebookEntry>>(),
+        reason: body.codeUnits.toString(),
+      );
+    }
+    expect(await repo.watchEntries().first, isEmpty);
+  });
 }
