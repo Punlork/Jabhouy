@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -31,28 +33,25 @@ abstract interface class SpeechService {
 }
 
 /// The phone's own speech engine.
+///
+/// Android needs care to listen again after a pause (device test, 10 Dec:
+/// talking on after a pause needed Stop and the mic again). The engine
+/// reports `notListening` first and `done` only once its last words are
+/// in; starting again before that is refused as busy, often silently. So a
+/// listen counts as over at `done` (or shortly after `notListening` if
+/// `done` never comes), each listen reports its stop once, and a new
+/// listen waits for the old one to be over.
 final class DeviceSpeechService implements SpeechService {
   final _speech = SpeechToText();
-  // initialize() keeps the first listeners only, so they call this field.
-  void Function()? _onStopped;
-  void Function()? _onLanguageMissing;
   bool? _ready;
 
+  /// The listen the plugin's events belong to; initialize() keeps its
+  /// first listeners only, so they go through this.
+  _Listen? _current;
+
   Future<bool> _init() async => _ready ??= await _speech.initialize(
-    onStatus: (status) {
-      if (status == SpeechToText.doneStatus ||
-          status == SpeechToText.notListeningStatus) {
-        _onStopped?.call();
-      }
-    },
-    onError: (error) {
-      // Android's codes for a language the engine has not got.
-      if (error.errorMsg == 'error_language_not_supported' ||
-          error.errorMsg == 'error_language_unavailable') {
-        _onLanguageMissing?.call();
-      }
-      _onStopped?.call();
-    },
+    onStatus: (status) => _current?.status(status),
+    onError: (error) => _current?.error(error.errorMsg),
   );
 
   @override
@@ -63,26 +62,94 @@ final class DeviceSpeechService implements SpeechService {
     required void Function() onStopped,
     void Function()? onLanguageMissing,
   }) async {
-    _onStopped = onStopped;
-    _onLanguageMissing = onLanguageMissing;
     if (!await _init()) return false;
-    await _speech.listen(
-      onResult: (result) => onText(result.recognizedWords),
-      // Android reports about -2 to 10, iOS other ranges; the wave only
-      // needs a rough 0 to 1.
-      onSoundLevelChange: (level) => onLevel(((level + 2) / 12).clamp(0, 1)),
-      listenOptions: SpeechListenOptions(
-        localeId: localeId,
-        listenMode: ListenMode.dictation,
-        // Shop talk has pauses between words and numbers; the default
-        // cuts in after a few seconds of quiet.
-        pauseFor: const Duration(seconds: 5),
-        listenFor: const Duration(minutes: 1),
-      ),
+    final previous = _current;
+    if (previous != null && !previous.over) {
+      // Give the last listen a moment to finish, then make it.
+      await previous.ended.future.timeout(
+        const Duration(milliseconds: 1500),
+        onTimeout: () async {
+          await _speech.cancel();
+          previous.end();
+        },
+      );
+    }
+    final listen = _current = _Listen(
+      onStopped: onStopped,
+      onLanguageMissing: onLanguageMissing,
     );
+    try {
+      await _speech.listen(
+        onResult: (result) {
+          if (identical(_current, listen)) onText(result.recognizedWords);
+        },
+        // Android reports about -2 to 10, iOS other ranges; the wave only
+        // needs a rough 0 to 1.
+        onSoundLevelChange: (level) {
+          if (identical(_current, listen)) {
+            onLevel(((level + 2) / 12).clamp(0, 1));
+          }
+        },
+        listenOptions: SpeechListenOptions(
+          localeId: localeId,
+          listenMode: ListenMode.dictation,
+          // Shop talk has pauses between words and numbers; the default
+          // cuts in after a few seconds of quiet.
+          pauseFor: const Duration(seconds: 5),
+          listenFor: const Duration(minutes: 1),
+        ),
+      );
+    } on Exception {
+      // Busy or refused: the session tries again.
+      listen.end(notify: false);
+      return false;
+    }
     return true;
   }
 
   @override
-  Future<void> stop() => _speech.stop();
+  Future<void> stop() async {
+    // The caller is done with this listen: no stop report for it.
+    _current?.end(notify: false);
+    await _speech.stop();
+  }
+}
+
+/// One listen of the plugin: reports its stop once.
+class _Listen {
+  _Listen({required this.onStopped, required this.onLanguageMissing});
+
+  final void Function() onStopped;
+  final void Function()? onLanguageMissing;
+  final ended = Completer<void>();
+  Timer? _late;
+
+  bool get over => ended.isCompleted;
+
+  void status(String status) {
+    if (status == SpeechToText.doneStatus) {
+      end();
+    } else if (status == SpeechToText.notListeningStatus) {
+      // `done` follows once the last words are in; if it never does, this
+      // listen is over anyway.
+      _late ??= Timer(const Duration(milliseconds: 1200), end);
+    }
+  }
+
+  void error(String message) {
+    // Android's codes for a language the engine has not got.
+    if (!over &&
+        (message == 'error_language_not_supported' ||
+            message == 'error_language_unavailable')) {
+      onLanguageMissing?.call();
+    }
+    end();
+  }
+
+  void end({bool notify = true}) {
+    _late?.cancel();
+    if (over) return;
+    ended.complete();
+    if (notify) onStopped();
+  }
 }
