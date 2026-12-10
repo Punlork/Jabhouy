@@ -19,7 +19,8 @@ enum DictationProblem {
 /// words appear live in [controller] at the cursor, tap to stop. The phone's
 /// engine stops on its own after a pause; this starts it again quietly and
 /// keeps adding, so a long note can be said in pieces. Words already heard
-/// are locked: only the phrase being said can still change.
+/// are locked: only the phrase being said can still change (except that a
+/// number said across a pause joins up into one).
 ///
 /// Ends on [stop], on [cancel] (puts the field back as it was), after
 /// [silenceLimit] with no new words, at [maxLength], when the person types,
@@ -60,6 +61,9 @@ class DictationSession extends ChangeNotifier {
   bool _listening = false;
   bool get listening => _listening;
 
+  /// How loud the microphone hears it now, 0 to 1, for the listening wave.
+  final ValueNotifier<double> level = ValueNotifier(0);
+
   late String _locale = language?.value ?? VoiceLanguage.khmer;
 
   /// `km-KH` or `en-US`, shown on the language tag while listening.
@@ -69,10 +73,10 @@ class DictationSession extends ChangeNotifier {
   /// go in at its cursor.
   TextEditingValue? _base;
 
-  /// Phrases the engine has finished: they no longer change.
+  /// Phrases the engine has finished, as heard: they no longer change.
   String _locked = '';
 
-  /// The phrase being said now: the engine may still correct it.
+  /// The phrase being said now, as heard: the engine may still correct it.
   String _current = '';
 
   /// What this session last wrote, to tell it apart from typing.
@@ -83,7 +87,11 @@ class DictationSession extends ChangeNotifier {
   /// Bumped on every start, so an old engine's late callbacks are ignored.
   int _round = 0;
 
-  String get _words => [_locked, _current].where((w) => w.isNotEmpty).join(' ');
+  /// Numbers are made into digits over all the words at once, so one said
+  /// across a pause still joins up (`ពីរម៉ឺន` … `ប្រាំពាន់` is 25000).
+  String get _words => normalizeSpokenNumbers(
+    [_locked, _current].where((w) => w.isNotEmpty).join(' '),
+  );
 
   Future<void> start() async {
     if (_listening) return;
@@ -106,7 +114,9 @@ class DictationSession extends ChangeNotifier {
       onText: (text) {
         if (round == _round) _heard(text);
       },
-      onLevel: (_) {},
+      onLevel: (value) {
+        if (round == _round) level.value = value;
+      },
       onStopped: () {
         if (round == _round) _engineStopped();
       },
@@ -119,7 +129,7 @@ class DictationSession extends ChangeNotifier {
 
   void _heard(String text) {
     if (!_listening) return;
-    final spoken = normalizeSpokenNumbers(text).trim();
+    final spoken = text.trim();
     if (spoken == _current) return;
     _current = spoken;
     _resetSilence();
@@ -161,7 +171,7 @@ class DictationSession extends ChangeNotifier {
   }
 
   void _lockCurrent() {
-    _locked = _words;
+    _locked = [_locked, _current].where((w) => w.isNotEmpty).join(' ');
     _current = '';
   }
 
@@ -206,6 +216,7 @@ class DictationSession extends ChangeNotifier {
     if (!_listening) return;
     _listening = false;
     _round++;
+    level.value = 0;
     _silence?.cancel();
     controller.removeListener(_onFieldChanged);
     final base = _base;
@@ -226,6 +237,7 @@ class DictationSession extends ChangeNotifier {
       controller.removeListener(_onFieldChanged);
       unawaited(service.stop());
     }
+    level.dispose();
     super.dispose();
   }
 }

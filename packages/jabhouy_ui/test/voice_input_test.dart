@@ -13,9 +13,11 @@ class _FakeSpeech implements SpeechService {
   int stops = 0;
   late void Function(String) _onText;
   late void Function() _onStopped;
+  late void Function(double) _onLevel;
   void Function()? _onMissing;
 
   void say(String text) => _onText(text);
+  void loud(double level) => _onLevel(level);
   void pause() => _onStopped();
   void languageMissing() => _onMissing!();
 
@@ -30,6 +32,7 @@ class _FakeSpeech implements SpeechService {
     locales.add(localeId);
     _onText = onText;
     _onStopped = onStopped;
+    _onLevel = onLevel;
     _onMissing = onLanguageMissing;
     return ok;
   }
@@ -95,6 +98,28 @@ void main() {
       // The engine correcting the new phrase never touches the locked one.
       speech.say('5 kilos');
       expect(field.text, 'rice 5 kilos');
+    });
+
+    test('a number said across a pause still joins up', () async {
+      final s = session();
+      await s.start();
+      speech
+        ..say('ទឹក ពីរម៉ឺន')
+        ..pause();
+      await Future<void>.delayed(Duration.zero);
+      expect(field.text, 'ទឹក 20000');
+      speech.say('ប្រាំពាន់ រៀល');
+      expect(field.text, 'ទឹក 25000 រៀល');
+      expect(s.listening, isTrue);
+    });
+
+    test('the loudness is passed on, and drops to 0 at stop', () async {
+      final s = session();
+      await s.start();
+      speech.loud(0.8);
+      expect(s.level.value, 0.8);
+      await s.stop();
+      expect(s.level.value, 0);
     });
 
     test('stop keeps the words; cancel puts the field back', () async {
@@ -204,6 +229,7 @@ void main() {
       bool big = false,
       bool compact = false,
       bool scoped = true,
+      bool still = false,
       double textScale = 1,
       Size? size,
     }) async {
@@ -233,7 +259,10 @@ void main() {
       }
       await tester.pumpWidget(
         MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          data: MediaQueryData(
+            textScaler: TextScaler.linear(textScale),
+            disableAnimations: still,
+          ),
           child: MaterialApp(
             theme: AppTheme.lightTheme,
             locale: const Locale('km'),
@@ -278,6 +307,43 @@ void main() {
       await tester.pump();
       expect(find.byIcon(Icons.mic_none_rounded), findsOneWidget);
       expect(field.text, 'កាហ្វេ ទឹកក្រូច');
+    });
+
+    testWidgets('listening: rings ripple out from the stop, with the voice', (
+      tester,
+    ) async {
+      final field = TextEditingController();
+      addTearDown(field.dispose);
+      final speech = await pump(tester, field: field);
+      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      await tester.pump();
+      final wave = find.ancestor(
+        of: find.byIcon(Icons.stop_rounded),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is CustomPaint && '${w.painter.runtimeType}' == '_WavePainter',
+        ),
+      );
+      expect(wave, findsOneWidget);
+      speech.loud(1);
+      // It keeps moving: frames are still scheduled.
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.tap(find.byIcon(Icons.stop_rounded));
+      await tester.pumpAndSettle();
+      expect(wave, findsNothing);
+    });
+
+    testWidgets('"Remove animations" on: one still ring, nothing moves', (
+      tester,
+    ) async {
+      final field = TextEditingController();
+      addTearDown(field.dispose);
+      await pump(tester, field: field, still: true);
+      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      // Settles: no endless animation.
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
     });
 
     testWidgets('✕ takes back this round', (tester) async {
