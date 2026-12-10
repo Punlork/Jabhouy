@@ -408,7 +408,7 @@ void main() {
       await pumpView(tester, cubit, speech: speech);
       await openWriter(tester);
 
-      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      await tester.tap(find.byIcon(Icons.mic_rounded));
       await tester.pumpAndSettle();
       speech.say!('ពូ បុល យកទឹក ២ កេស');
       await tester.pump();
@@ -435,7 +435,7 @@ void main() {
       await openWriter(tester);
 
       await tester.enterText(find.byType(TextField), 'rice');
-      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      await tester.tap(find.byIcon(Icons.mic_rounded));
       await tester.pumpAndSettle();
       speech.say!('5kg');
       await tester.pump();
@@ -451,7 +451,7 @@ void main() {
       addTearDown(cubit.close);
       await pumpView(tester, cubit);
       await openWriter(tester);
-      expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
+      expect(find.byIcon(Icons.mic_rounded), findsNothing);
     });
 
     testWidgets('a viewer gets no mic either', (tester) async {
@@ -643,7 +643,44 @@ void main() {
     });
   });
 
+  testWidgets('the page margin shows 12-hour time: 7:25 over PM', (
+    tester,
+  ) async {
+    final repo = build(MemberRole.owner);
+    await repo.write(
+      body: 'evening note',
+      kind: NotebookKind.note,
+      writtenAt: DateTime(2026, 12, 8, 19, 25),
+    );
+    await repo.write(
+      body: 'morning note',
+      kind: NotebookKind.note,
+      writtenAt: DateTime(2026, 12, 8, 9, 5),
+    );
+    final cubit = NotebookCubit(repo)..start();
+    addTearDown(cubit.close);
+    await pumpView(tester, cubit);
+    expect(find.text('7:25\nPM'), findsOneWidget);
+    expect(find.text('9:05\nAM'), findsOneWidget);
+    expect(find.textContaining('19:25'), findsNothing);
+  });
+
   group('write page', () {
+    testWidgets('the mic is big and easy to hit', (tester) async {
+      final cubit = NotebookCubit(build(MemberRole.owner))..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit, speech: _FakeSpeech());
+      await openWriter(tester);
+      final mic = tester.getSize(
+        find.ancestor(
+          of: find.byIcon(Icons.mic_rounded),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(mic.width, greaterThanOrEqualTo(56));
+      expect(mic.height, greaterThanOrEqualTo(56));
+    });
+
     testWidgets('the list has no write box any more', (tester) async {
       final cubit = NotebookCubit(build(MemberRole.owner))..start();
       addTearDown(cubit.close);

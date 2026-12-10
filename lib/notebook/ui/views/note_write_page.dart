@@ -218,7 +218,9 @@ class _NoteWritePageState extends State<NoteWritePage> {
                         MicButton(
                           fieldLabel: l10n.notebookWriteTitle,
                           controller: _text,
+                          big: true,
                         ),
+                        const SizedBox(width: 4),
                         CalculatorButton(
                           onPressed: _saving ? null : _calculate,
                         ),

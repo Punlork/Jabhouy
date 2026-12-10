@@ -35,12 +35,17 @@ class MicButton extends StatelessWidget {
     required this.fieldLabel,
     required this.controller,
     this.onChanged,
+    this.big = false,
     super.key,
   });
 
   final String fieldLabel;
   final TextEditingController controller;
   final ValueChanged<String>? onChanged;
+
+  /// A large dark round button, for a page where talking is a main way
+  /// to write (the Notebook's write page), and easy to hit for everyone.
+  final bool big;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +54,14 @@ class MicButton extends StatelessWidget {
     // Not a stop for the keyboard's Next key.
     return ExcludeFocus(
       child: IconButton(
+        tooltip: fieldLabel,
+        style: big
+            ? IconButton.styleFrom(
+                fixedSize: const Size.square(56),
+                backgroundColor: context.tokens.textPrimary,
+                foregroundColor: context.tokens.onPrimary,
+              )
+            : null,
         onPressed: () async {
           final text = await showVoiceSheet(
             context,
@@ -60,7 +73,9 @@ class MicButton extends StatelessWidget {
           controller.value = insertDictation(controller.value, text);
           onChanged?.call(controller.text);
         },
-        icon: Icon(Icons.mic_none_rounded, color: context.tokens.textMuted),
+        icon: big
+            ? const Icon(Icons.mic_rounded, size: 30)
+            : Icon(Icons.mic_none_rounded, color: context.tokens.textMuted),
       ),
     );
   }
