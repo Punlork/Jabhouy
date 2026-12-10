@@ -1,4 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+
+/// The language the voice sheet listens in. One for the whole app: the sheet
+/// opens in the last one picked, and the app saves it across restarts.
+class VoiceLanguage extends ValueNotifier<String> {
+  VoiceLanguage([String? saved]) : super(saved == english ? english : khmer);
+
+  static const khmer = 'km-KH';
+  static const english = 'en-US';
+}
 
 /// Turns speech into text. The voice sheet talks to this, never to the
 /// plugin, so tests give it a fake.
@@ -7,12 +17,14 @@ abstract interface class SpeechService {
   /// Starts listening; [onText] gets the transcript so far and [onLevel] the
   /// volume from 0 to 1. [onStopped] fires when the engine stops on its own
   /// (a pause, or an error). False when the phone has no speech engine or the
-  /// microphone was refused.
+  /// microphone was refused. [onLanguageMissing] fires when the engine
+  /// cannot listen in [localeId] (Khmer not installed on this phone).
   Future<bool> start({
     required String localeId,
     required void Function(String text) onText,
     required void Function(double level) onLevel,
     required void Function() onStopped,
+    void Function()? onLanguageMissing,
   });
 
   Future<void> stop();
@@ -23,6 +35,7 @@ final class DeviceSpeechService implements SpeechService {
   final _speech = SpeechToText();
   // initialize() keeps the first listeners only, so they call this field.
   void Function()? _onStopped;
+  void Function()? _onLanguageMissing;
   bool? _ready;
 
   Future<bool> _init() async => _ready ??= await _speech.initialize(
@@ -32,7 +45,14 @@ final class DeviceSpeechService implements SpeechService {
         _onStopped?.call();
       }
     },
-    onError: (_) => _onStopped?.call(),
+    onError: (error) {
+      // Android's codes for a language the engine has not got.
+      if (error.errorMsg == 'error_language_not_supported' ||
+          error.errorMsg == 'error_language_unavailable') {
+        _onLanguageMissing?.call();
+      }
+      _onStopped?.call();
+    },
   );
 
   @override
@@ -41,8 +61,10 @@ final class DeviceSpeechService implements SpeechService {
     required void Function(String text) onText,
     required void Function(double level) onLevel,
     required void Function() onStopped,
+    void Function()? onLanguageMissing,
   }) async {
     _onStopped = onStopped;
+    _onLanguageMissing = onLanguageMissing;
     if (!await _init()) return false;
     await _speech.listen(
       onResult: (result) => onText(result.recognizedWords),

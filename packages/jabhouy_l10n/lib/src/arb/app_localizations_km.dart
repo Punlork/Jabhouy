@@ -813,6 +813,10 @@ class AppLocalizationsKm extends AppLocalizations {
   String get voiceUnavailable => 'មិនអាចប្រើសំឡេងបានទេ';
 
   @override
+  String get voiceLanguageMissing =>
+      'ទូរស័ព្ទនេះមិនអាចស្តាប់ភាសានេះបានទេ។ ចុចប្តូរភាសា។';
+
+  @override
   String get voiceUse => 'ប្រើអត្ថបទនេះ';
 
   @override

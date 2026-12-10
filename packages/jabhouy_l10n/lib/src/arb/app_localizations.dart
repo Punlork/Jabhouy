@@ -1628,6 +1628,12 @@ abstract class AppLocalizations {
   /// **'Voice input is not available on this phone'**
   String get voiceUnavailable;
 
+  /// Voice input sheet: the phone's speech engine has not got the picked language (often Khmer)
+  ///
+  /// In en, this message translates to:
+  /// **'This phone can\'t listen in this language. Tap the other language.'**
+  String get voiceLanguageMissing;
+
   /// Confirms the voice transcript
   ///
   /// In en, this message translates to:
