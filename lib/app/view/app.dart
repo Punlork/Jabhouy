@@ -51,7 +51,11 @@ class _MyApp extends StatelessWidget {
               ],
             );
             return getIt<FeatureFlags>().isEnabled(Feature.voiceInput)
-                ? VoiceScope(service: DeviceSpeechService(), child: app)
+                ? VoiceScope(
+                    service: DeviceSpeechService(),
+                    language: getIt<VoiceLanguage>(),
+                    child: app,
+                  )
                 : app;
           },
           localizationsDelegates: AppLocalizations.localizationsDelegates,

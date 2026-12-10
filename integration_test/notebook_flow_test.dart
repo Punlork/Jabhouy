@@ -83,6 +83,16 @@ void main() {
         ),
         home: Scaffold(
           body: BlocProvider.value(value: cubit, child: const NotebookView()),
+          // The tab's add button, as the home page wires it.
+          floatingActionButton: BlocProvider.value(
+            value: cubit,
+            child: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => openNoteWritePage(context),
+                child: const Text('Add note'),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -100,78 +110,24 @@ void main() {
     }
   }
 
-  Rect rowOf(WidgetTester tester, String text) => tester.getRect(
-    find.ancestor(of: find.text(text), matching: find.byType(InkWell)).first,
-  );
-
-  Rect linesViewport(WidgetTester tester) =>
-      tester.getRect(find.byType(SingleChildScrollView).first);
-
-  testWidgets('the keyboard does not resize the listing (reported bug)', (
+  testWidgets('add, write, Save, see it on the page (no sheet)', (
     tester,
   ) async {
-    await seed(6);
-    await pumpView(tester);
-    final before = rowOf(tester, 'note 1').height;
-    expect(rowOf(tester, 'note 6').height, before);
-
-    // Let the platform's real keyboard show instead of the test one.
-    tester.testTextInput.unregister();
-    addTearDown(tester.testTextInput.register);
-    await tester.tap(find.byType(TextField));
-    var shown = false;
-    for (var i = 0; i < 60 && !shown; i++) {
-      await wait(tester, 100);
-      shown = tester.view.viewInsets.bottom > 0;
-    }
-    if (!shown) {
-      // iOS simulator with a hardware keyboard attached shows none.
-      debugPrint('No soft keyboard appeared: simulating a 300px one.');
-      tester.view.viewInsets = FakeViewPadding(
-        bottom: 300 * tester.view.devicePixelRatio,
-      );
-      addTearDown(tester.view.resetViewInsets);
-    }
+    final cubit = await pumpView(tester, locale: const Locale('km'));
+    await tester.tap(find.text('Add note'));
     await wait(tester, 800);
-
-    expect(tester.takeException(), isNull, reason: 'no overflow');
-    expect(rowOf(tester, 'note 1').height, before, reason: 'oldest row');
-    final newest = rowOf(tester, 'note 6');
-    expect(newest.height, before, reason: 'newest row');
-    final viewport = linesViewport(tester);
-    expect(
-      newest.bottom,
-      lessThanOrEqualTo(viewport.bottom + 1),
-      reason: 'the newest note stays in view above the keyboard',
-    );
-    expect(newest.top, greaterThanOrEqualTo(viewport.top - 1));
-
-    // Keyboard down again.
-    FocusManager.instance.primaryFocus?.unfocus();
-    if (!shown) tester.view.resetViewInsets();
-    await wait(tester, 1200);
-    expect(tester.takeException(), isNull);
-    expect(rowOf(tester, 'note 6').height, before);
-  });
-
-  testWidgets('write, tick, see it on the page (one tap, no sheet)', (
-    tester,
-  ) async {
-    await pumpView(tester, locale: const Locale('km'));
     await tester.enterText(find.byType(TextField), 'ទិញអង្ករ 5kg');
     await wait(tester, 300);
-    await tester.tap(find.byIcon(Icons.check_rounded).first);
+    await tester.tap(find.byType(FilledButton).first);
     await wait(tester, 1200);
 
     expect(tester.takeException(), isNull);
+    // Back on the list, which shows it; the draft is empty for the next.
+    expect(find.byType(TextField), findsNothing);
     expect(find.text('ទិញអង្ករ 5kg'), findsOneWidget);
     final saved = await repo.watchEntries().first;
     expect(saved.single.body, 'ទិញអង្ករ 5kg');
-    // The field is cleared for the next note.
-    expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text,
-      isEmpty,
-    );
+    expect(cubit.draft, isEmpty);
   });
 
   testWidgets('delete asks first, then Undo brings the note back', (

@@ -1628,6 +1628,42 @@ abstract class AppLocalizations {
   /// **'Voice input is not available on this phone'**
   String get voiceUnavailable;
 
+  /// Voice input sheet: the phone's speech engine has not got the picked language (often Khmer)
+  ///
+  /// In en, this message translates to:
+  /// **'This phone can\'t listen in this language. Tap the other language.'**
+  String get voiceLanguageMissing;
+
+  /// Notebook tab's add button; opens the write page
+  ///
+  /// In en, this message translates to:
+  /// **'Add note'**
+  String get notebookAdd;
+
+  /// Title of the full-screen page for writing a notebook note
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note'**
+  String get notebookWriteTitle;
+
+  /// Calculator button and sheet title (Add Debt amount, note page)
+  ///
+  /// In en, this message translates to:
+  /// **'Calculator'**
+  String get calculator;
+
+  /// Calculator sheet: puts the result into the field
+  ///
+  /// In en, this message translates to:
+  /// **'Use this number'**
+  String get calculatorUse;
+
+  /// Write page: button to pick the customer a note is about
+  ///
+  /// In en, this message translates to:
+  /// **'Customer (optional)'**
+  String get notebookCustomer;
+
   /// Confirms the voice transcript
   ///
   /// In en, this message translates to:

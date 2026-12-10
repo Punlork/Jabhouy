@@ -77,6 +77,17 @@ void main() {
         value: cubit,
         child: NotebookView(clock: () => now, kinds: kinds),
       ),
+      // The tab's add button, as the home page wires it.
+      floatingActionButton: BlocProvider.value(
+        value: cubit,
+        child: Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                openNoteWritePage(context, clock: () => now, kinds: kinds),
+            child: const Text('Add note'),
+          ),
+        ),
+      ),
     ),
   );
 
@@ -139,6 +150,101 @@ void main() {
       expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
     },
   );
+
+  group('a note shows its words, not one line', () {
+    Text bodyOf(WidgetTester tester, String start) => tester.widget<Text>(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            ((w.data ?? w.textSpan?.toPlainText())?.startsWith(start) ?? false),
+      ),
+    );
+
+    testWidgets('a 3-line note is 3 lines tall; a short one stays one', (
+      tester,
+    ) async {
+      await repo.write(body: 'short', kind: NotebookKind.note);
+      await repo.write(
+        body: 'Bol took 2 cases\npays Friday\nask about ice',
+        kind: NotebookKind.note,
+      );
+      await pumpView(tester);
+
+      final shortRow = tester.getSize(rowOf('short')).height;
+      final longRow = tester
+          .getSize(
+            find
+                .ancestor(
+                  of: find.textContaining('pays Friday'),
+                  matching: find.byType(InkWell),
+                )
+                .first,
+          )
+          .height;
+      expect(longRow, greaterThan(shortRow * 1.5));
+      expect(bodyOf(tester, 'Bol').maxLines, notebookRowMaxLines);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a very long note stops at $notebookRowMaxLines lines', (
+      tester,
+    ) async {
+      await repo.write(
+        body: List.generate(30, (i) => 'line $i').join('\n'),
+        kind: NotebookKind.note,
+      );
+      await pumpView(tester);
+      final text = bodyOf(tester, 'line 0');
+      expect(text.maxLines, notebookRowMaxLines);
+      expect(text.overflow, TextOverflow.ellipsis);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tall notes: the page still opens on the newest', (
+      tester,
+    ) async {
+      for (var i = 0; i < 6; i++) {
+        await repo.write(
+          body: 'note $i\nsecond line\nthird line',
+          kind: NotebookKind.note,
+          writtenAt: now.subtract(Duration(minutes: 10 - i)),
+        );
+      }
+      await pumpView(tester);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('note 5').hitTestable(),
+        findsOneWidget,
+        reason: 'the newest note is in view',
+      );
+    });
+
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('320x568, Khmer, text $scale: long notes lay out', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(320, 568) * 2;
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        for (var i = 0; i < 5; i++) {
+          await repo.write(
+            body: 'ពូ បុល យកទឹកត្រជាក់ ២ កេស ហើយនឹងបង់ថ្ងៃស្អែក ' * 4,
+            kind: NotebookKind.note,
+          );
+        }
+        final cubit = NotebookCubit(repo)..start();
+        addTearDown(cubit.close);
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: app(cubit),
+          ),
+        );
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 
   testWidgets('large text makes the lines taller, not clipped', (tester) async {
     await repo.write(body: 'rice', kind: NotebookKind.note);
@@ -226,41 +332,12 @@ void main() {
     expect(find.text('rice'), findsOneWidget);
   });
 
-  testWidgets('✓ is off until something is typed', (tester) async {
-    await pumpView(tester);
-    IconButton tick() => tester.widget<IconButton>(
-      find.ancestor(
-        of: find.byIcon(Icons.check_rounded),
-        matching: find.byType(IconButton),
-      ),
-    );
-    expect(tick().onPressed, isNull);
-    await tester.enterText(find.byType(TextField), '   ');
-    await tester.pump();
-    expect(tick().onPressed, isNull);
-    await tester.enterText(find.byType(TextField), 'rice');
-    await tester.pump();
-    expect(tick().onPressed, isNotNull);
-  });
-
-  testWidgets('the draft survives leaving the tab', (tester) async {
-    final cubit = await pumpView(tester);
-    await tester.enterText(find.byType(TextField), 'half a thought');
-    await tester.pump();
-
-    // Home's PageView drops a tab it is not showing.
-    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-    await tester.pumpWidget(app(cubit));
-    await settle(tester);
-
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.controller!.text, 'half a thought');
-  });
-
   testWidgets('the counter counts UTF-16 units, as the repository does', (
     tester,
   ) async {
     await pumpView(tester);
+    await tester.tap(find.text('Add note'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '😀' * 1950);
     await tester.pump();
     expect(find.text('3900/4000'), findsOneWidget);

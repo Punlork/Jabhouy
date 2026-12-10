@@ -1,0 +1,332 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jabhouy_ui/src/voice/speech_service.dart';
+import 'package:jabhouy_ui/src/voice/spoken_numbers.dart';
+import 'package:jabhouy_ui/src/voice/text_insert.dart';
+
+/// Why a dictation ended early, for the one-line message under the field.
+enum DictationProblem {
+  /// No speech engine, or the microphone was refused.
+  unavailable,
+
+  /// The engine cannot listen in the picked language (Khmer not installed).
+  languageMissing,
+}
+
+/// One round of talking into a field (voice plan, 10 Dec): tap to start,
+/// words appear live in [controller] at the cursor, tap to stop. The phone's
+/// engine stops on its own after a pause; this starts it again quietly and
+/// keeps adding, so a long note can be said in pieces. Words already heard
+/// are locked: only the phrase being said can still change (except that a
+/// number said across a pause joins up into one).
+///
+/// Ends on [stop], on [cancel] (puts the field back as it was), after
+/// [silenceLimit] with no new words, at [maxLength], when the person types,
+/// or on a [DictationProblem]. What was said is kept in every case but
+/// [cancel].
+class DictationSession extends ChangeNotifier {
+  DictationSession({
+    required this.service,
+    required this.controller,
+    this.language,
+    this.maxLength,
+    this.onChanged,
+    this.onProblem,
+    this.silenceLimit = const Duration(seconds: 30),
+    this.restartDelay = const Duration(milliseconds: 200),
+    this.deafLimit = const Duration(seconds: 4),
+    this.maxRetries = 5,
+  });
+
+  final SpeechService service;
+  final TextEditingController controller;
+
+  /// The app-wide language memory; without one it listens in Khmer.
+  final VoiceLanguage? language;
+
+  /// The field's limit in UTF-16 units, as the field counts.
+  final int? maxLength;
+
+  /// The field's new text after each change, as typing would report it.
+  final ValueChanged<String>? onChanged;
+
+  final ValueChanged<DictationProblem>? onProblem;
+
+  /// Stops when nothing new is heard for this long, keeping the words.
+  final Duration silenceLimit;
+
+  /// The pause before the engine is started again after it stopped itself.
+  final Duration restartDelay;
+
+  /// A started engine that sends no sound and no words for this long has
+  /// not really started (Android can refuse quietly): start it again.
+  final Duration deafLimit;
+
+  /// Failed starts in a row before giving up; the words stay.
+  final int maxRetries;
+
+  int _failures = 0;
+  Timer? _deaf;
+
+  bool _listening = false;
+  bool get listening => _listening;
+
+  /// How loud the microphone hears it now, 0 to 1, for the listening wave.
+  final ValueNotifier<double> level = ValueNotifier(0);
+
+  late String _locale = language?.value ?? VoiceLanguage.khmer;
+
+  /// `km-KH` or `en-US`, shown on the language tag while listening.
+  String get locale => _locale;
+
+  /// The field before this round: [cancel] goes back to it, and the words
+  /// go in at its cursor.
+  TextEditingValue? _base;
+
+  /// Phrases the engine has finished, as heard: they no longer change.
+  String _locked = '';
+
+  /// The phrase being said now, as heard: the engine may still correct it.
+  String _current = '';
+
+  /// The engine's text at its last phrase end in this listen; dropped if
+  /// the engine repeats it before the next phrase.
+  String _echo = '';
+
+  /// The engine's last text as it sent it, before [_echo] is dropped.
+  String _rawCurrent = '';
+
+  /// What this session last wrote, to tell it apart from typing.
+  TextEditingValue? _written;
+
+  Timer? _silence;
+
+  /// Bumped on every start, so an old engine's late callbacks are ignored.
+  int _round = 0;
+
+  /// Numbers are made into digits over all the words at once, so one said
+  /// across a pause still joins up (`ពីរម៉ឺន` … `ប្រាំពាន់` is 25000).
+  String get _words => normalizeSpokenNumbers(
+    [_locked, _current].where((w) => w.isNotEmpty).join(' '),
+  );
+
+  Future<void> start() async {
+    if (_listening) return;
+    _listening = true;
+    _base = controller.value;
+    _written = controller.value;
+    _locked = '';
+    _current = '';
+    _echo = '';
+    controller.addListener(_onFieldChanged);
+    _resetSilence();
+    unawaited(HapticFeedback.mediumImpact());
+    notifyListeners();
+    _failures = 0;
+    await _listen(first: true);
+  }
+
+  /// Starts the engine. The first start failing means no voice on this
+  /// phone; a later one (after a pause) is tried again quietly.
+  Future<void> _listen({bool first = false}) async {
+    final round = ++_round;
+    _echo = '';
+    _rawCurrent = '';
+    _deaf?.cancel();
+    // Sound or words from the engine: it really is listening.
+    var alive = false;
+    void heardSomething() {
+      alive = true;
+      _failures = 0;
+      _deaf?.cancel();
+    }
+
+    bool ok;
+    try {
+      ok = await service.start(
+        localeId: _locale,
+        onText: (text) {
+          if (round != _round) return;
+          heardSomething();
+          _heard(text);
+        },
+        onLevel: (value) {
+          if (round != _round) return;
+          heardSomething();
+          level.value = value;
+        },
+        onStopped: () {
+          if (round != _round) return;
+          // Stopped before a sound: a refused start, not a pause.
+          alive ? _engineStopped() : _retry();
+        },
+        onLanguageMissing: () {
+          if (round == _round) _problem(DictationProblem.languageMissing);
+        },
+        onPhraseDone: () {
+          if (round != _round || !_listening) return;
+          _echo = _rawCurrent;
+          _lockCurrent();
+        },
+      );
+    } on Exception {
+      ok = false;
+    }
+    if (round != _round || !_listening) return;
+    if (!ok) {
+      first ? _problem(DictationProblem.unavailable) : _retry();
+      return;
+    }
+    if (!alive) {
+      _deaf = Timer(deafLimit, () {
+        if (round != _round || !_listening || alive) return;
+        unawaited(service.stop());
+        _retry();
+      });
+    }
+  }
+
+  /// The engine did not start: try again a little later, a few times.
+  void _retry() {
+    if (!_listening) return;
+    _lockCurrent();
+    _failures++;
+    if (_failures > maxRetries) {
+      unawaited(stop());
+      return;
+    }
+    final round = ++_round;
+    Future<void>.delayed(restartDelay * (_failures + 1), () {
+      if (_listening && round == _round) unawaited(_listen());
+    });
+  }
+
+  void _heard(String text) {
+    if (!_listening) return;
+    var spoken = text.trim();
+    _rawCurrent = spoken;
+    // Some engines repeat the finished phrase at the start of the next:
+    // keep it once.
+    final echo = _echo;
+    // The finished phrase alone, straight after it ended: nothing new yet.
+    if (echo.isNotEmpty && _current.isEmpty && spoken == echo) return;
+    if (echo.isNotEmpty &&
+        spoken.length > echo.length &&
+        spoken.startsWith(echo)) {
+      spoken = spoken.substring(echo.length).trim();
+    }
+    if (spoken == _current) return;
+    _current = spoken;
+    _resetSilence();
+    _write();
+  }
+
+  void _write() {
+    final base = _base!;
+    var value = _words.isEmpty ? base : insertDictation(base, _words);
+    var full = false;
+    final limit = maxLength;
+    if (limit != null && value.text.length > limit) {
+      var cut = limit;
+      // Never split an emoji or other surrogate pair.
+      final unit = value.text.codeUnitAt(cut - 1);
+      if (unit >= 0xD800 && unit <= 0xDBFF) cut--;
+      final text = value.text.substring(0, cut);
+      value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+      full = true;
+    }
+    _written = value;
+    controller.value = value;
+    onChanged?.call(value.text);
+    if (full) unawaited(stop());
+  }
+
+  /// The engine stopped by itself after a pause: lock the phrase and listen
+  /// again, so a note can be said in pieces.
+  void _engineStopped() {
+    if (!_listening) return;
+    _lockCurrent();
+    final round = _round;
+    Future<void>.delayed(restartDelay, () {
+      if (_listening && round == _round) unawaited(_listen());
+    });
+  }
+
+  void _lockCurrent() {
+    _locked = [_locked, _current].where((w) => w.isNotEmpty).join(' ');
+    _current = '';
+  }
+
+  /// Typing (or anything else changing the field) ends the round; the
+  /// words stay and the typing wins.
+  void _onFieldChanged() {
+    if (_listening && controller.value != _written) unawaited(_finish());
+  }
+
+  void _resetSilence() {
+    _silence?.cancel();
+    _silence = Timer(silenceLimit, () => unawaited(stop()));
+  }
+
+  void _problem(DictationProblem problem) {
+    if (!_listening) return;
+    unawaited(_finish());
+    onProblem?.call(problem);
+  }
+
+  /// The ខ្មែរ / EN tag: the next words in the other language, the words so
+  /// far kept. Remembered for every field.
+  Future<void> switchLanguage(String locale) async {
+    _locale = locale;
+    language?.value = locale;
+    notifyListeners();
+    if (!_listening) return;
+    _lockCurrent();
+    // A new round first, so the old engine's stop is not taken as a pause.
+    _round++;
+    await service.stop();
+    if (_listening) await _listen();
+  }
+
+  /// 🔴: done, keep what was said.
+  Future<void> stop() => _finish();
+
+  /// ✕: throw away this round only; earlier text stays.
+  Future<void> cancel() => _finish(keep: false);
+
+  Future<void> _finish({bool keep = true}) async {
+    if (!_listening) return;
+    _listening = false;
+    _round++;
+    level.value = 0;
+    _silence?.cancel();
+    _deaf?.cancel();
+    controller.removeListener(_onFieldChanged);
+    final base = _base;
+    if (!keep && base != null && controller.value != base) {
+      controller.value = base;
+      onChanged?.call(base.text);
+    }
+    unawaited(HapticFeedback.mediumImpact());
+    notifyListeners();
+    await service.stop();
+  }
+
+  @override
+  void dispose() {
+    if (_listening) {
+      _listening = false;
+      _silence?.cancel();
+      _deaf?.cancel();
+      controller.removeListener(_onFieldChanged);
+      unawaited(service.stop());
+    }
+    level.dispose();
+    super.dispose();
+  }
+}

@@ -9677,6 +9677,17 @@ class $NotebookEntryTableTable extends NotebookEntryTable
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _customerIdMeta = const VerificationMeta(
+    'customerId',
+  );
+  @override
+  late final GeneratedColumn<String> customerId = GeneratedColumn<String>(
+    'customer_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     shopId,
@@ -9691,6 +9702,7 @@ class $NotebookEntryTableTable extends NotebookEntryTable
     createdBy,
     pinned,
     creditId,
+    customerId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -9783,6 +9795,12 @@ class $NotebookEntryTableTable extends NotebookEntryTable
         creditId.isAcceptableOrUnknown(data['credit_id']!, _creditIdMeta),
       );
     }
+    if (data.containsKey('customer_id')) {
+      context.handle(
+        _customerIdMeta,
+        customerId.isAcceptableOrUnknown(data['customer_id']!, _customerIdMeta),
+      );
+    }
     return context;
   }
 
@@ -9840,6 +9858,10 @@ class $NotebookEntryTableTable extends NotebookEntryTable
         DriftSqlType.string,
         data['${effectivePrefix}credit_id'],
       ),
+      customerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}customer_id'],
+      ),
     );
   }
 
@@ -9871,6 +9893,9 @@ class NotebookEntryRow extends DataClass
 
   /// The Credit this Debt entry became, once tracked.
   final String? creditId;
+
+  /// The customer the note is about, if any (a [CustomerTable] id).
+  final String? customerId;
   const NotebookEntryRow({
     required this.shopId,
     required this.seq,
@@ -9884,6 +9909,7 @@ class NotebookEntryRow extends DataClass
     this.createdBy,
     required this.pinned,
     this.creditId,
+    this.customerId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -9909,6 +9935,9 @@ class NotebookEntryRow extends DataClass
     map['pinned'] = Variable<bool>(pinned);
     if (!nullToAbsent || creditId != null) {
       map['credit_id'] = Variable<String>(creditId);
+    }
+    if (!nullToAbsent || customerId != null) {
+      map['customer_id'] = Variable<String>(customerId);
     }
     return map;
   }
@@ -9937,6 +9966,9 @@ class NotebookEntryRow extends DataClass
       creditId: creditId == null && nullToAbsent
           ? const Value.absent()
           : Value(creditId),
+      customerId: customerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customerId),
     );
   }
 
@@ -9958,6 +9990,7 @@ class NotebookEntryRow extends DataClass
       createdBy: serializer.fromJson<String?>(json['createdBy']),
       pinned: serializer.fromJson<bool>(json['pinned']),
       creditId: serializer.fromJson<String?>(json['creditId']),
+      customerId: serializer.fromJson<String?>(json['customerId']),
     );
   }
   @override
@@ -9976,6 +10009,7 @@ class NotebookEntryRow extends DataClass
       'createdBy': serializer.toJson<String?>(createdBy),
       'pinned': serializer.toJson<bool>(pinned),
       'creditId': serializer.toJson<String?>(creditId),
+      'customerId': serializer.toJson<String?>(customerId),
     };
   }
 
@@ -9992,6 +10026,7 @@ class NotebookEntryRow extends DataClass
     Value<String?> createdBy = const Value.absent(),
     bool? pinned,
     Value<String?> creditId = const Value.absent(),
+    Value<String?> customerId = const Value.absent(),
   }) => NotebookEntryRow(
     shopId: shopId ?? this.shopId,
     seq: seq ?? this.seq,
@@ -10005,6 +10040,7 @@ class NotebookEntryRow extends DataClass
     createdBy: createdBy.present ? createdBy.value : this.createdBy,
     pinned: pinned ?? this.pinned,
     creditId: creditId.present ? creditId.value : this.creditId,
+    customerId: customerId.present ? customerId.value : this.customerId,
   );
   NotebookEntryRow copyWithCompanion(NotebookEntryTableCompanion data) {
     return NotebookEntryRow(
@@ -10020,6 +10056,9 @@ class NotebookEntryRow extends DataClass
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
       pinned: data.pinned.present ? data.pinned.value : this.pinned,
       creditId: data.creditId.present ? data.creditId.value : this.creditId,
+      customerId: data.customerId.present
+          ? data.customerId.value
+          : this.customerId,
     );
   }
 
@@ -10037,7 +10076,8 @@ class NotebookEntryRow extends DataClass
           ..write('writtenAt: $writtenAt, ')
           ..write('createdBy: $createdBy, ')
           ..write('pinned: $pinned, ')
-          ..write('creditId: $creditId')
+          ..write('creditId: $creditId, ')
+          ..write('customerId: $customerId')
           ..write(')'))
         .toString();
   }
@@ -10056,6 +10096,7 @@ class NotebookEntryRow extends DataClass
     createdBy,
     pinned,
     creditId,
+    customerId,
   );
   @override
   bool operator ==(Object other) =>
@@ -10072,7 +10113,8 @@ class NotebookEntryRow extends DataClass
           other.writtenAt == this.writtenAt &&
           other.createdBy == this.createdBy &&
           other.pinned == this.pinned &&
-          other.creditId == this.creditId);
+          other.creditId == this.creditId &&
+          other.customerId == this.customerId);
 }
 
 class NotebookEntryTableCompanion extends UpdateCompanion<NotebookEntryRow> {
@@ -10088,6 +10130,7 @@ class NotebookEntryTableCompanion extends UpdateCompanion<NotebookEntryRow> {
   final Value<String?> createdBy;
   final Value<bool> pinned;
   final Value<String?> creditId;
+  final Value<String?> customerId;
   final Value<int> rowid;
   const NotebookEntryTableCompanion({
     this.shopId = const Value.absent(),
@@ -10102,6 +10145,7 @@ class NotebookEntryTableCompanion extends UpdateCompanion<NotebookEntryRow> {
     this.createdBy = const Value.absent(),
     this.pinned = const Value.absent(),
     this.creditId = const Value.absent(),
+    this.customerId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   NotebookEntryTableCompanion.insert({
@@ -10117,6 +10161,7 @@ class NotebookEntryTableCompanion extends UpdateCompanion<NotebookEntryRow> {
     this.createdBy = const Value.absent(),
     this.pinned = const Value.absent(),
     this.creditId = const Value.absent(),
+    this.customerId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : shopId = Value(shopId),
        id = Value(id),
@@ -10136,6 +10181,7 @@ class NotebookEntryTableCompanion extends UpdateCompanion<NotebookEntryRow> {
     Expression<String>? createdBy,
     Expression<bool>? pinned,
     Expression<String>? creditId,
+    Expression<String>? customerId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -10151,6 +10197,7 @@ class NotebookEntryTableCompanion extends UpdateCompanion<NotebookEntryRow> {
       if (createdBy != null) 'created_by': createdBy,
       if (pinned != null) 'pinned': pinned,
       if (creditId != null) 'credit_id': creditId,
+      if (customerId != null) 'customer_id': customerId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -10168,6 +10215,7 @@ class NotebookEntryTableCompanion extends UpdateCompanion<NotebookEntryRow> {
     Value<String?>? createdBy,
     Value<bool>? pinned,
     Value<String?>? creditId,
+    Value<String?>? customerId,
     Value<int>? rowid,
   }) {
     return NotebookEntryTableCompanion(
@@ -10183,6 +10231,7 @@ class NotebookEntryTableCompanion extends UpdateCompanion<NotebookEntryRow> {
       createdBy: createdBy ?? this.createdBy,
       pinned: pinned ?? this.pinned,
       creditId: creditId ?? this.creditId,
+      customerId: customerId ?? this.customerId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -10226,6 +10275,9 @@ class NotebookEntryTableCompanion extends UpdateCompanion<NotebookEntryRow> {
     if (creditId.present) {
       map['credit_id'] = Variable<String>(creditId.value);
     }
+    if (customerId.present) {
+      map['customer_id'] = Variable<String>(customerId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -10247,6 +10299,7 @@ class NotebookEntryTableCompanion extends UpdateCompanion<NotebookEntryRow> {
           ..write('createdBy: $createdBy, ')
           ..write('pinned: $pinned, ')
           ..write('creditId: $creditId, ')
+          ..write('customerId: $customerId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10317,24 +10370,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
 }
 
-typedef $$CustomersTableCreateCompanionBuilder =
-    CustomersCompanion Function({
-      Value<int> id,
-      required String name,
-      Value<DateTime?> createdAt,
-      Value<DateTime?> updatedAt,
-      Value<bool> isDeleted,
-      Value<SyncStatus> syncStatus,
-    });
-typedef $$CustomersTableUpdateCompanionBuilder =
-    CustomersCompanion Function({
-      Value<int> id,
-      Value<String> name,
-      Value<DateTime?> createdAt,
-      Value<DateTime?> updatedAt,
-      Value<bool> isDeleted,
-      Value<SyncStatus> syncStatus,
-    });
+typedef $$CustomersTableCreateCompanionBuilder = CustomersCompanion Function({
+  Value<int> id,
+  required String name,
+  Value<DateTime?> createdAt,
+  Value<DateTime?> updatedAt,
+  Value<bool> isDeleted,
+  Value<SyncStatus> syncStatus,
+});
+typedef $$CustomersTableUpdateCompanionBuilder = CustomersCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<DateTime?> createdAt,
+  Value<DateTime?> updatedAt,
+  Value<bool> isDeleted,
+  Value<SyncStatus> syncStatus,
+});
 
 final class $$CustomersTableReferences
     extends BaseReferences<_$AppDatabase, $CustomersTable, Customer> {
@@ -10632,20 +10683,18 @@ typedef $$CustomersTableProcessedTableManager =
       Customer,
       PrefetchHooks Function({bool loanersRefs})
     >;
-typedef $$CategoriesTableCreateCompanionBuilder =
-    CategoriesCompanion Function({
-      Value<int> id,
-      required String name,
-      Value<bool> isDeleted,
-      Value<SyncStatus> syncStatus,
-    });
-typedef $$CategoriesTableUpdateCompanionBuilder =
-    CategoriesCompanion Function({
-      Value<int> id,
-      Value<String> name,
-      Value<bool> isDeleted,
-      Value<SyncStatus> syncStatus,
-    });
+typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
+  Value<int> id,
+  required String name,
+  Value<bool> isDeleted,
+  Value<SyncStatus> syncStatus,
+});
+typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<bool> isDeleted,
+  Value<SyncStatus> syncStatus,
+});
 
 final class $$CategoriesTableReferences
     extends BaseReferences<_$AppDatabase, $CategoriesTable, Category> {
@@ -10912,36 +10961,34 @@ typedef $$CategoriesTableProcessedTableManager =
       Category,
       PrefetchHooks Function({bool shopItemsRefs})
     >;
-typedef $$ShopItemsTableCreateCompanionBuilder =
-    ShopItemsCompanion Function({
-      Value<int> id,
-      required String name,
-      Value<int?> defaultPrice,
-      Value<int?> customerPrice,
-      Value<int?> sellerPrice,
-      Value<String?> note,
-      Value<String?> imageUrl,
-      Value<int?> categoryId,
-      Value<DateTime?> createdAt,
-      Value<DateTime?> updatedAt,
-      Value<bool> isDeleted,
-      Value<SyncStatus> syncStatus,
-    });
-typedef $$ShopItemsTableUpdateCompanionBuilder =
-    ShopItemsCompanion Function({
-      Value<int> id,
-      Value<String> name,
-      Value<int?> defaultPrice,
-      Value<int?> customerPrice,
-      Value<int?> sellerPrice,
-      Value<String?> note,
-      Value<String?> imageUrl,
-      Value<int?> categoryId,
-      Value<DateTime?> createdAt,
-      Value<DateTime?> updatedAt,
-      Value<bool> isDeleted,
-      Value<SyncStatus> syncStatus,
-    });
+typedef $$ShopItemsTableCreateCompanionBuilder = ShopItemsCompanion Function({
+  Value<int> id,
+  required String name,
+  Value<int?> defaultPrice,
+  Value<int?> customerPrice,
+  Value<int?> sellerPrice,
+  Value<String?> note,
+  Value<String?> imageUrl,
+  Value<int?> categoryId,
+  Value<DateTime?> createdAt,
+  Value<DateTime?> updatedAt,
+  Value<bool> isDeleted,
+  Value<SyncStatus> syncStatus,
+});
+typedef $$ShopItemsTableUpdateCompanionBuilder = ShopItemsCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<int?> defaultPrice,
+  Value<int?> customerPrice,
+  Value<int?> sellerPrice,
+  Value<String?> note,
+  Value<String?> imageUrl,
+  Value<int?> categoryId,
+  Value<DateTime?> createdAt,
+  Value<DateTime?> updatedAt,
+  Value<bool> isDeleted,
+  Value<SyncStatus> syncStatus,
+});
 
 final class $$ShopItemsTableReferences
     extends BaseReferences<_$AppDatabase, $ShopItemsTable, ShopItem> {
@@ -11330,17 +11377,15 @@ class $$ShopItemsTableTableManager
                     >
                   >(state) {
                     if (categoryId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.categoryId,
-                                referencedTable: $$ShopItemsTableReferences
-                                    ._categoryIdTable(db),
-                                referencedColumn: $$ShopItemsTableReferences
-                                    ._categoryIdTable(db)
-                                    .id,
-                              )
-                              as T;
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.categoryId,
+                        referencedTable: $$ShopItemsTableReferences
+                            ._categoryIdTable(db),
+                        referencedColumn: $$ShopItemsTableReferences
+                            ._categoryIdTable(db)
+                            .id,
+                      ) as T;
                     }
 
                     return state;
@@ -11368,32 +11413,30 @@ typedef $$ShopItemsTableProcessedTableManager =
       ShopItem,
       PrefetchHooks Function({bool categoryId})
     >;
-typedef $$LoanersTableCreateCompanionBuilder =
-    LoanersCompanion Function({
-      Value<int> id,
-      required int amount,
-      Value<String?> note,
-      Value<int?> customerId,
-      Value<String?> customer,
-      Value<bool> isPaid,
-      required DateTime createdAt,
-      Value<DateTime?> updatedAt,
-      Value<bool> isDeleted,
-      Value<SyncStatus> syncStatus,
-    });
-typedef $$LoanersTableUpdateCompanionBuilder =
-    LoanersCompanion Function({
-      Value<int> id,
-      Value<int> amount,
-      Value<String?> note,
-      Value<int?> customerId,
-      Value<String?> customer,
-      Value<bool> isPaid,
-      Value<DateTime> createdAt,
-      Value<DateTime?> updatedAt,
-      Value<bool> isDeleted,
-      Value<SyncStatus> syncStatus,
-    });
+typedef $$LoanersTableCreateCompanionBuilder = LoanersCompanion Function({
+  Value<int> id,
+  required int amount,
+  Value<String?> note,
+  Value<int?> customerId,
+  Value<String?> customer,
+  Value<bool> isPaid,
+  required DateTime createdAt,
+  Value<DateTime?> updatedAt,
+  Value<bool> isDeleted,
+  Value<SyncStatus> syncStatus,
+});
+typedef $$LoanersTableUpdateCompanionBuilder = LoanersCompanion Function({
+  Value<int> id,
+  Value<int> amount,
+  Value<String?> note,
+  Value<int?> customerId,
+  Value<String?> customer,
+  Value<bool> isPaid,
+  Value<DateTime> createdAt,
+  Value<DateTime?> updatedAt,
+  Value<bool> isDeleted,
+  Value<SyncStatus> syncStatus,
+});
 
 final class $$LoanersTableReferences
     extends BaseReferences<_$AppDatabase, $LoanersTable, Loaner> {
@@ -11742,17 +11785,15 @@ class $$LoanersTableTableManager
                     >
                   >(state) {
                     if (customerId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.customerId,
-                                referencedTable: $$LoanersTableReferences
-                                    ._customerIdTable(db),
-                                referencedColumn: $$LoanersTableReferences
-                                    ._customerIdTable(db)
-                                    .id,
-                              )
-                              as T;
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.customerId,
+                        referencedTable: $$LoanersTableReferences
+                            ._customerIdTable(db),
+                        referencedColumn: $$LoanersTableReferences
+                            ._customerIdTable(db)
+                            .id,
+                      ) as T;
                     }
 
                     return state;
@@ -13699,36 +13740,34 @@ typedef $$CategoryUnitTableTableProcessedTableManager =
       CategoryUnitRow,
       PrefetchHooks Function()
     >;
-typedef $$ItemTableTableCreateCompanionBuilder =
-    ItemTableCompanion Function({
-      required String shopId,
-      Value<int> seq,
-      Value<DateTime?> updatedAt,
-      Value<String?> updatedBy,
-      Value<DateTime?> deletedAt,
-      required String id,
-      required String name,
-      Value<String> nicknames,
-      Value<String?> categoryId,
-      Value<String?> photoUrl,
-      Value<String?> note,
-      Value<int> rowid,
-    });
-typedef $$ItemTableTableUpdateCompanionBuilder =
-    ItemTableCompanion Function({
-      Value<String> shopId,
-      Value<int> seq,
-      Value<DateTime?> updatedAt,
-      Value<String?> updatedBy,
-      Value<DateTime?> deletedAt,
-      Value<String> id,
-      Value<String> name,
-      Value<String> nicknames,
-      Value<String?> categoryId,
-      Value<String?> photoUrl,
-      Value<String?> note,
-      Value<int> rowid,
-    });
+typedef $$ItemTableTableCreateCompanionBuilder = ItemTableCompanion Function({
+  required String shopId,
+  Value<int> seq,
+  Value<DateTime?> updatedAt,
+  Value<String?> updatedBy,
+  Value<DateTime?> deletedAt,
+  required String id,
+  required String name,
+  Value<String> nicknames,
+  Value<String?> categoryId,
+  Value<String?> photoUrl,
+  Value<String?> note,
+  Value<int> rowid,
+});
+typedef $$ItemTableTableUpdateCompanionBuilder = ItemTableCompanion Function({
+  Value<String> shopId,
+  Value<int> seq,
+  Value<DateTime?> updatedAt,
+  Value<String?> updatedBy,
+  Value<DateTime?> deletedAt,
+  Value<String> id,
+  Value<String> name,
+  Value<String> nicknames,
+  Value<String?> categoryId,
+  Value<String?> photoUrl,
+  Value<String?> note,
+  Value<int> rowid,
+});
 
 class $$ItemTableTableFilterComposer
     extends Composer<_$AppDatabase, $ItemTableTable> {
@@ -15576,6 +15615,7 @@ typedef $$NotebookEntryTableTableCreateCompanionBuilder =
       Value<String?> createdBy,
       Value<bool> pinned,
       Value<String?> creditId,
+      Value<String?> customerId,
       Value<int> rowid,
     });
 typedef $$NotebookEntryTableTableUpdateCompanionBuilder =
@@ -15592,6 +15632,7 @@ typedef $$NotebookEntryTableTableUpdateCompanionBuilder =
       Value<String?> createdBy,
       Value<bool> pinned,
       Value<String?> creditId,
+      Value<String?> customerId,
       Value<int> rowid,
     });
 
@@ -15661,6 +15702,11 @@ class $$NotebookEntryTableTableFilterComposer
 
   ColumnFilters<String> get creditId => $composableBuilder(
     column: $table.creditId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get customerId => $composableBuilder(
+    column: $table.customerId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -15733,6 +15779,11 @@ class $$NotebookEntryTableTableOrderingComposer
     column: $table.creditId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get customerId => $composableBuilder(
+    column: $table.customerId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$NotebookEntryTableTableAnnotationComposer
@@ -15779,6 +15830,11 @@ class $$NotebookEntryTableTableAnnotationComposer
 
   GeneratedColumn<String> get creditId =>
       $composableBuilder(column: $table.creditId, builder: (column) => column);
+
+  GeneratedColumn<String> get customerId => $composableBuilder(
+    column: $table.customerId,
+    builder: (column) => column,
+  );
 }
 
 class $$NotebookEntryTableTableTableManager
@@ -15833,6 +15889,7 @@ class $$NotebookEntryTableTableTableManager
                 Value<String?> createdBy = const Value.absent(),
                 Value<bool> pinned = const Value.absent(),
                 Value<String?> creditId = const Value.absent(),
+                Value<String?> customerId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NotebookEntryTableCompanion(
                 shopId: shopId,
@@ -15847,6 +15904,7 @@ class $$NotebookEntryTableTableTableManager
                 createdBy: createdBy,
                 pinned: pinned,
                 creditId: creditId,
+                customerId: customerId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -15863,6 +15921,7 @@ class $$NotebookEntryTableTableTableManager
                 Value<String?> createdBy = const Value.absent(),
                 Value<bool> pinned = const Value.absent(),
                 Value<String?> creditId = const Value.absent(),
+                Value<String?> customerId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NotebookEntryTableCompanion.insert(
                 shopId: shopId,
@@ -15877,6 +15936,7 @@ class $$NotebookEntryTableTableTableManager
                 createdBy: createdBy,
                 pinned: pinned,
                 creditId: creditId,
+                customerId: customerId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

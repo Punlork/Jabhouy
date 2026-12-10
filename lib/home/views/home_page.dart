@@ -90,7 +90,10 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
       chromeVisible: _chromeVisible,
     ),
     HomeTab.income => const IncomeView(),
-    HomeTab.notebook => NotebookView(kinds: getIt<FeatureFlags>().isEnabled(Feature.notebookKinds)),
+    HomeTab.notebook => NotebookView(
+      kinds: getIt<FeatureFlags>().isEnabled(Feature.notebookKinds),
+      pickCustomer: _notebookCustomerPicker(),
+    ),
   };
 
   void _onItemTapped(int index) {
@@ -185,6 +188,26 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     context.pushNamed(AppRoutes.formCredit, extra: {'existingCredit': credit});
   }
 
+  /// The note page, like Add Debt; the Notebook used to write in a bar.
+  void _openNoteWriter() {
+    final flags = getIt<FeatureFlags>();
+    openNoteWritePage(
+      context,
+      kinds: flags.isEnabled(Feature.notebookKinds),
+      pickCustomer: _notebookCustomerPicker(),
+    );
+  }
+
+  /// Add Debt's customer picker, so both lists stay one; null when
+  /// `Feature.notebookCustomer` is off.
+  PickNotebookCustomer? _notebookCustomerPicker() {
+    if (!getIt<FeatureFlags>().isEnabled(Feature.notebookCustomer)) return null;
+    return (context, selectedId) async {
+      final customer = await showCustomerPicker(context, getIt<CreditRepository>(), selectedId: selectedId);
+      return customer == null ? null : (id: customer.id, name: customer.name);
+    };
+  }
+
   /// Adds an Item, or edits [item] (from the details sheet). A [barcode]
   /// no Item uses yet starts the new Item's first price row; a [name]
   /// (from a search) fills the new Item's name.
@@ -228,11 +251,12 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     );
   }
 
-  /// Null: the tab has no add button (the Notebook writes in its own bar).
+  /// Null: the tab has no add button (a Notebook viewer cannot write).
   _BottomActionConfig? _buildBottomActionConfig(AppState appState) {
     switch (_selectedTab) {
       case HomeTab.notebook:
-        return null;
+        if (!context.select((NotebookCubit c) => c.state.canWrite)) return null;
+        return _BottomActionConfig(label: context.l10n.notebookAdd, onPressed: _openNoteWriter);
       case HomeTab.shop:
         return _BottomActionConfig(label: context.l10n.itemAdd, onPressed: _openItemForm);
       case HomeTab.credit:

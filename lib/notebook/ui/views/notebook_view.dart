@@ -1,24 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:jabhouy/notebook/data/notebook_repository.dart';
 import 'package:jabhouy/notebook/logic/notebook_pages.dart';
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
 import 'package:jabhouy/notebook/ui/bloc/notebook_cubit.dart';
+import 'package:jabhouy/notebook/ui/views/note_write_page.dart';
 import 'package:jabhouy/notebook/ui/widgets/notebook_paper.dart';
-import 'package:jabhouy/notebook/ui/widgets/notebook_save_sheet.dart';
-import 'package:jabhouy/notebook/ui/widgets/utf16_length_formatter.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
 
 /// The Notebook tab (layout ច, capture ឃ): one paper page at a time (swipe
-/// or ‹ › for older pages; it opens on the newest) and the write bar, with
-/// kind chips when [kinds] is on. A viewer gets a line saying they can only
-/// read.
+/// or ‹ › for older pages; it opens on the newest), with kind chips when
+/// [kinds] is on. Notes are written on their own page, from the tab's add
+/// button. A viewer gets a line saying they can only read.
 class NotebookView extends StatelessWidget {
   const NotebookView({
     this.clock = DateTime.now,
     this.kinds = false,
+    this.pickCustomer,
     super.key,
   });
 
@@ -27,6 +26,9 @@ class NotebookView extends StatelessWidget {
 
   /// `Feature.notebookKinds`: chips, the save sheet and kind labels.
   final bool kinds;
+
+  /// `Feature.notebookCustomer`: lets Edit change the note's customer.
+  final PickNotebookCustomer? pickCustomer;
 
   @override
   Widget build(BuildContext context) {
@@ -82,11 +84,11 @@ class NotebookView extends StatelessWidget {
                   today: dateOnly(clock()),
                   narrowed: state.narrowed,
                   kinds: kinds,
+                  pickCustomer: pickCustomer,
                 ),
               ),
-              if (state.canWrite)
-                _WriteBar(clock: clock, kinds: kinds)
-              else
+              // Writing is the tab's add button (openNoteWritePage).
+              if (!state.canWrite)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: Text(
@@ -113,12 +115,14 @@ class _Pages extends StatefulWidget {
     required this.today,
     required this.narrowed,
     required this.kinds,
+    this.pickCustomer,
   });
 
   final List<NotebookPage> pages;
   final DateTime today;
   final bool narrowed;
   final bool kinds;
+  final PickNotebookCustomer? pickCustomer;
 
   @override
   State<_Pages> createState() => _PagesState();
@@ -170,8 +174,12 @@ class _PagesState extends State<_Pages> {
     _go(pageIndexForDay(pages, day));
   }
 
-  void _open(NotebookEntry entry) =>
-      showNotebookEntry(context, entry, kinds: widget.kinds);
+  void _open(NotebookEntry entry) => showNotebookEntry(
+    context,
+    entry,
+    kinds: widget.kinds,
+    pickCustomer: widget.pickCustomer,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -198,163 +206,12 @@ class _PagesState extends State<_Pages> {
   }
 }
 
-/// Type (or dictate), tap ✓. With kinds on, the save sheet then asks the
-/// kind (capture ឃ); off, ✓ saves a plain note written now. What is typed
-/// lives in the cubit too, so leaving the tab does not lose it.
-class _WriteBar extends StatefulWidget {
-  const _WriteBar({required this.clock, required this.kinds});
-
-  final DateTime Function() clock;
-  final bool kinds;
-
-  @override
-  State<_WriteBar> createState() => _WriteBarState();
-}
-
-class _WriteBarState extends State<_WriteBar> {
-  late final NotebookCubit _cubit = context.read<NotebookCubit>();
-  late final _text = TextEditingController(text: _cubit.draft);
-  final _focus = FocusNode();
-  bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _text.addListener(_keepDraft);
-  }
-
-  @override
-  void dispose() {
-    _text
-      ..removeListener(_keepDraft)
-      ..dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  void _keepDraft() => _cubit.draft = _text.text;
-
-  Future<void> _save() async {
-    final text = _text.text.trim();
-    // Set before the sheet opens, so a second tap cannot open another.
-    if (text.isEmpty || _saving) return;
-    setState(() => _saving = true);
-    // Closed now, the keyboard does not come back when the sheet closes.
-    _focus.unfocus();
-    try {
-      final draft = widget.kinds
-          ? await showNotebookSaveSheet(
-              context,
-              text: text,
-              now: widget.clock(),
-            )
-          : (kind: NotebookKind.note, pinned: false, writtenAt: widget.clock());
-      if (draft == null || !mounted) return;
-      final result = await _cubit.write(
-        body: text,
-        kind: draft.kind,
-        pinned: draft.pinned,
-        writtenAt: draft.writtenAt,
-      );
-      if (!mounted) return;
-      switch (result) {
-        case Ok():
-          _text.clear();
-        case Err(:final error):
-          showErrorSnackBar(context, error.message);
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: t.surface,
-        border: Border(top: BorderSide(color: t.dividerStrong)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        child: ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _text,
-          builder: (context, value, _) {
-            final empty = value.text.trim().isEmpty;
-            final length = value.text.length;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _text,
-                    focusNode: _focus,
-                    minLines: 1,
-                    maxLines: 4,
-                    // UTF-16 units, as the repository counts (not
-                    // maxLength, which counts letters).
-                    inputFormatters: const [
-                      Utf16LengthLimitingFormatter(notebookMaxLength),
-                    ],
-                    // Count only near the limit, in the same units.
-                    buildCounter:
-                        (
-                          _, {
-                          required currentLength,
-                          required isFocused,
-                          maxLength,
-                        }) => length > notebookMaxLength - 200
-                        ? Text('$length/$notebookMaxLength')
-                        : null,
-                    textInputAction: TextInputAction.newline,
-                    style: AppTextTheme.body,
-                    decoration: InputDecoration(
-                      hintText: context.l10n.notebookWriteHint,
-                      // Draws nothing when Feature.voiceInput is off.
-                      suffixIcon: MicButton(
-                        fieldLabel: context.l10n.notebookWriteHint,
-                        controller: _text,
-                      ),
-                      filled: true,
-                      fillColor: t.bg,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 13,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _saving || empty ? null : _save,
-                  tooltip: context.l10n.save,
-                  icon: const Icon(Icons.check_rounded),
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size.square(48),
-                    backgroundColor: t.textPrimary,
-                    foregroundColor: t.onPrimary,
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
 /// The whole entry: every word, when, who, and Delete for owner and editor.
 Future<void> showNotebookEntry(
   BuildContext context,
   NotebookEntry entry, {
   bool kinds = false,
+  PickNotebookCustomer? pickCustomer,
 }) {
   final cubit = context.read<NotebookCubit>();
   final l10n = context.l10n;
@@ -372,16 +229,19 @@ Future<void> showNotebookEntry(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
+                      // The whole write page, as for a new note: room to
+                      // read, the big mic, the calculator and the customer.
                       onPressed: () async {
-                        final words = await _editWords(sheet, entry.body);
-                        if (words == null || !sheet.mounted) return;
-                        final result = await cubit.edit(entry.id, words);
-                        if (!sheet.mounted) return;
-                        if (result case Err(:final error)) {
-                          showErrorSnackBar(sheet, error.message);
-                          return;
+                        final saved = await openNoteWritePage(
+                          sheet,
+                          kinds: kinds,
+                          pickCustomer: pickCustomer,
+                          editing: entry,
+                          cubit: cubit,
+                        );
+                        if ((saved ?? false) && sheet.mounted) {
+                          Navigator.pop(sheet);
                         }
-                        Navigator.pop(sheet);
                       },
                       icon: const Icon(Icons.edit_outlined),
                       label: Text(l10n.edit),
@@ -416,6 +276,23 @@ Future<void> showNotebookEntry(
           if (entry.failed) ...[
             _NotSaved(entry: entry, cubit: cubit, sheet: sheet),
             const SizedBox(height: 12),
+          ],
+          if (entry.customerName case final name?) ...[
+            Row(
+              children: [
+                const Icon(Icons.person_outline_rounded, size: 18),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    name,
+                    style: AppTextTheme.body.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
           ],
           SelectableText(entry.body, style: AppTextTheme.body),
           const SizedBox(height: 12),
@@ -509,73 +386,6 @@ class _NotSaved extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// The note's words to change, with the same limit and mic as the write
-/// bar; null for Cancel.
-Future<String?> _editWords(BuildContext context, String body) =>
-    showDialog<String>(
-      context: context,
-      builder: (dialog) => _EditDialog(body: body),
-    );
-
-class _EditDialog extends StatefulWidget {
-  const _EditDialog({required this.body});
-
-  final String body;
-
-  @override
-  State<_EditDialog> createState() => _EditDialogState();
-}
-
-class _EditDialogState extends State<_EditDialog> {
-  late final _text = TextEditingController(text: widget.body);
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return AlertDialog(
-      title: Text(l10n.notebookEditTitle),
-      content: TextField(
-        controller: _text,
-        autofocus: true,
-        minLines: 3,
-        maxLines: 8,
-        inputFormatters: const [
-          Utf16LengthLimitingFormatter(notebookMaxLength),
-        ],
-        textInputAction: TextInputAction.newline,
-        style: AppTextTheme.body,
-        decoration: InputDecoration(
-          suffixIcon: MicButton(
-            fieldLabel: l10n.notebookEditTitle,
-            controller: _text,
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.cancel),
-        ),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _text,
-          builder: (context, value, _) => TextButton(
-            onPressed: value.text.trim().isEmpty
-                ? null
-                : () => Navigator.pop(context, value.text),
-            child: Text(l10n.save),
-          ),
-        ),
-      ],
     );
   }
 }

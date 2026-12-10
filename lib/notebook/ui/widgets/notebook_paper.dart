@@ -21,6 +21,10 @@ const _marginWidth = 52.0;
 /// not jump. Large text makes the lines taller and the page scrolls.
 const _lineHeight = 52.0;
 
+/// A note shows its words on the page up to this many lines; the rest is
+/// "…", and tapping the note shows them all.
+const notebookRowMaxLines = 6;
+
 /// Paper is light in dark mode too, so it is drawn with the light theme:
 /// dark-theme ink on this paper would be close to invisible.
 final ThemeData _paperTheme = AppTheme.lightTheme;
@@ -41,9 +45,6 @@ String notebookDayLabel(AppLocalizations l10n, DateTime day, DateTime today) =>
       1 => l10n.creditGroupYesterday,
       _ => l10n.formatDate(day),
     };
-
-String _hhmm(DateTime t) =>
-    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
 /// One ruled paper page (layout ច): the date button and page number on top,
 /// [notebookLinesPerPage] lines with a red margin, and ‹ n / total › below.
@@ -136,10 +137,11 @@ class NotebookPaper extends StatelessWidget {
   }
 }
 
-/// The [notebookLinesPerPage] ruled lines, each [_lineHeight] tall (scaled
-/// with the text). They scroll inside the paper when the space is shorter,
-/// and keep the newest line in view: it opens there, and stays there when
-/// the keyboard takes space away.
+/// The [notebookLinesPerPage] ruled lines, each at least [_lineHeight] tall
+/// (scaled with the text); a note grows to show its words, up to
+/// [notebookRowMaxLines]. They scroll inside the paper when the space is
+/// shorter, and keep the newest line in view: it opens there, and stays
+/// there when the space changes.
 class _Lines extends StatefulWidget {
   const _Lines({
     required this.page,
@@ -166,6 +168,12 @@ class _LinesState extends State<_Lines> {
   double? _viewport;
   double? _rowHeight;
   int? _filled;
+  int? _words;
+
+  /// The newest line and the column it sits in, to find where it ends now
+  /// that notes have different heights.
+  final _newestKey = GlobalKey();
+  final _contentKey = GlobalKey();
 
   @override
   void dispose() {
@@ -186,7 +194,13 @@ class _LinesState extends State<_Lines> {
   void _showNewest() {
     if (!mounted || !_scroll.hasClients) return;
     final position = _scroll.position;
-    final newestBottom = _filled! * _rowHeight!;
+    final newest = _newestKey.currentContext?.findRenderObject() as RenderBox?;
+    final content =
+        _contentKey.currentContext?.findRenderObject() as RenderBox?;
+    if (newest == null || content == null || !newest.attached) return;
+    final newestBottom = newest
+        .localToGlobal(Offset(0, newest.size.height), ancestor: content)
+        .dy;
     if (newestBottom <= position.pixels + position.viewportDimension + 0.5) {
       return;
     }
@@ -237,12 +251,19 @@ class _LinesState extends State<_Lines> {
         final viewport = constraints.maxHeight;
         // The empty-page hint counts as the newest line.
         final filled = math.max(page.lines.length, 1);
+        // An edit that adds or removes words changes a note's height.
+        final words = Object.hashAll([
+          for (final line in page.lines)
+            if (line case EntryLine(:final entry)) entry.body,
+        ]);
         if (viewport != _viewport ||
             rowHeight != _rowHeight ||
-            filled != _filled) {
+            filled != _filled ||
+            words != _words) {
           _viewport = viewport;
           _rowHeight = rowHeight;
           _filled = filled;
+          _words = words;
           WidgetsBinding.instance.addPostFrameCallback((_) => _showNewest());
         }
         return Scrollbar(
@@ -255,10 +276,24 @@ class _LinesState extends State<_Lines> {
               // Lines from the top; plain paper below them on a tall phone.
               constraints: BoxConstraints(minHeight: viewport),
               child: Column(
+                key: _contentKey,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final row in rows)
-                    SizedBox(height: rowHeight, child: row),
+                  for (final (i, row) in rows.indexed)
+                    if (i < page.lines.length && page.lines[i] is EntryLine)
+                      // A note is as tall as its words, never shorter
+                      // than a ruled line.
+                      ConstrainedBox(
+                        key: i == filled - 1 ? _newestKey : null,
+                        constraints: BoxConstraints(minHeight: rowHeight),
+                        child: IntrinsicHeight(child: row),
+                      )
+                    else
+                      SizedBox(
+                        key: i == filled - 1 ? _newestKey : null,
+                        height: rowHeight,
+                        child: row,
+                      ),
                 ],
               ),
             ),
@@ -490,7 +525,8 @@ class _DayRow extends StatelessWidget {
   }
 }
 
-/// One entry: time in the margin, the words on one line, then kind · writer.
+/// One entry: time in the margin, the words (up to [notebookRowMaxLines]
+/// lines), then kind · writer.
 class _EntryRow extends StatelessWidget {
   const _EntryRow({
     required this.entry,
@@ -513,17 +549,20 @@ class _EntryRow extends StatelessWidget {
         onTap: onTap,
         child: _Ruled(
           margin: Padding(
-            padding: const EdgeInsets.only(top: 10, left: 2, right: 2),
+            padding: const EdgeInsets.only(top: 7, left: 2, right: 2),
             child: Align(
               alignment: Alignment.topCenter,
               // Large text shrinks the time to the margin, not past it.
+              // 12-hour like the rest of the app: 7:25 over PM (or យប់),
+              // two lines so it fits the narrow margin.
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  _hhmm(entry.writtenAt),
+                  l10n.formatTime(entry.writtenAt).replaceFirst(' ', '\n'),
                   textAlign: TextAlign.center,
                   style: AppTextTheme.hint.copyWith(
                     fontSize: 12.5,
+                    height: 1.15,
                     color: t.textMuted,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -535,45 +574,63 @@ class _EntryRow extends StatelessWidget {
             children: [
               Expanded(
                 flex: 2,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.body,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextTheme.body.copyWith(
-                        fontSize: 15,
-                        // Room for Khmer vowels above and subscripts below.
-                        height: 1.5,
-                      ),
-                    ),
-                    if (entry.failed)
-                      Text(
-                        l10n.notebookNotSaved,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextTheme.hint.copyWith(
-                          fontSize: 12,
-                          color: t.dangerText,
-                          fontWeight: FontWeight.w600,
+                child: Padding(
+                  // Air above and below a note that runs to several lines.
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            // Who it is about, first and bold, as written
+                            // at the head of a line on paper.
+                            if (entry.customerName case final name?)
+                              TextSpan(
+                                text: '$name · ',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            TextSpan(text: entry.body),
+                          ],
                         ),
-                      )
-                    else if (kinds || (writer != null && writer.isNotEmpty))
-                      Text(
-                        [
-                          if (kinds) notebookKindLabel(l10n, entry.kind),
-                          if (writer != null && writer.isNotEmpty) writer,
-                        ].join(' · '),
-                        maxLines: 1,
+                        maxLines: notebookRowMaxLines,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTextTheme.hint.copyWith(
-                          fontSize: 12,
-                          color: t.textMuted,
+                        style: AppTextTheme.body.copyWith(
+                          fontSize: 15,
+                          // Room for Khmer vowels above and subscripts below.
+                          height: 1.5,
                         ),
                       ),
-                  ],
+                      if (entry.failed)
+                        Text(
+                          l10n.notebookNotSaved,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextTheme.hint.copyWith(
+                            fontSize: 12,
+                            color: t.dangerText,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      else if (kinds || (writer != null && writer.isNotEmpty))
+                        Text(
+                          [
+                            if (kinds) notebookKindLabel(l10n, entry.kind),
+                            if (writer != null && writer.isNotEmpty) writer,
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextTheme.hint.copyWith(
+                            fontSize: 12,
+                            color: t.textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               if (kinds &&

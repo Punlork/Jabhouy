@@ -17,10 +17,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 final getIt = GetIt.instance;
 
+const _voiceLanguageKey = 'voice_language';
+
 Future<void> setupDependencies() async {
   final apiService = ApiService();
   await apiService.cookies.initCookies();
   getIt.registerSingleton(await SharedPreferences.getInstance());
+  // The voice sheet opens in the last language picked, across restarts.
+  final prefs = getIt<SharedPreferences>();
+  getIt.registerSingleton(
+    VoiceLanguage(prefs.getString(_voiceLanguageKey))..addListener(() {
+      prefs.setString(_voiceLanguageKey, getIt<VoiceLanguage>().value);
+    }),
+  );
   getIt
     // Read through the interface so a runtime source can replace this
     // one line; see FeatureFlags.

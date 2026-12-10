@@ -25,6 +25,7 @@ class NotebookDao {
     final entries = _db.notebookEntryTable;
     final members = _db.memberTable;
     final editors = _db.alias(_db.memberTable, 'editor');
+    final customers = _db.customerTable;
     final outbox = _db.outboxEntries;
     final query =
         _db.select(entries).join([
@@ -37,6 +38,11 @@ class NotebookDao {
               editors,
               editors.shopId.equalsExp(entries.shopId) &
                   editors.userId.equalsExp(entries.updatedBy),
+            ),
+            leftOuterJoin(
+              customers,
+              customers.id.equalsExp(entries.customerId) &
+                  customers.shopId.equalsExp(entries.shopId),
             ),
             // A queued job with an error: the server has not taken it.
             leftOuterJoin(
@@ -58,6 +64,7 @@ class NotebookDao {
             row.readTable(entries),
             row.readTableOrNull(members)?.displayName,
             editorName: row.readTableOrNull(editors)?.displayName,
+            customerName: row.readTableOrNull(customers)?.name,
             failed: row.readTableOrNull(outbox) != null,
           ),
       ],
@@ -87,6 +94,7 @@ class NotebookDao {
       createdBy: Value(entry.createdBy ?? userId),
       pinned: Value(entry.pinned),
       creditId: Value(entry.creditId),
+      customerId: Value(entry.customerId),
       updatedAt: Value(now),
       updatedBy: Value(userId),
       deletedAt: const Value(null),
@@ -94,16 +102,17 @@ class NotebookDao {
     return _upsert(shopId, row);
   }
 
-  /// New words for the Shop's live entry, stamped with who and when; the
-  /// number of rows changed, 0 when [id] is unknown, deleted or another
-  /// Shop's.
+  /// New words (and, when [customerId] is present, the customer) for the
+  /// Shop's live entry, stamped with who and when; the number of rows
+  /// changed, 0 when [id] is unknown, deleted or another Shop's.
   Future<int> updateBody(
     String shopId,
     String id,
     String body,
     DateTime now,
-    String? userId,
-  ) =>
+    String? userId, {
+    Value<String?> customerId = const Value.absent(),
+  }) =>
       (_db.update(_db.notebookEntryTable)..where(
             (e) =>
                 e.id.equals(id) &
@@ -113,6 +122,7 @@ class NotebookDao {
           .write(
             NotebookEntryTableCompanion(
               body: Value(body),
+              customerId: customerId,
               updatedAt: Value(now),
               updatedBy: Value(userId),
             ),
@@ -260,6 +270,13 @@ class NotebookDao {
     if (pinned != null && pinned is! bool) return bad('bad pinned');
     final creditId = row['creditId'];
     if (creditId != null && creditId is! String) return bad('bad creditId');
+    // A server without the field (before jabhouy-api stores it) leaves the
+    // phone's customer alone instead of clearing it.
+    final hasCustomer = row.containsKey('customerId');
+    final customerId = row['customerId'];
+    if (customerId != null && customerId is! String) {
+      return bad('bad customerId');
+    }
 
     return (
       tombstone: null,
@@ -272,6 +289,9 @@ class NotebookDao {
         createdBy: Value(userId as String?),
         pinned: Value((pinned as bool?) ?? false),
         creditId: Value(creditId as String?),
+        customerId: hasCustomer
+            ? Value(customerId as String?)
+            : const Value.absent(),
         updatedAt: Value(at),
         updatedBy: Value(updatedBy as String?),
         deletedAt: const Value(null),
@@ -295,6 +315,7 @@ class NotebookDao {
     NotebookEntryRow r,
     String? authorName, {
     String? editorName,
+    String? customerName,
     bool failed = false,
   }) => NotebookEntry(
     id: r.id,
@@ -305,6 +326,8 @@ class NotebookDao {
     authorName: authorName,
     pinned: r.pinned,
     creditId: r.creditId,
+    customerId: r.customerId,
+    customerName: customerName,
     updatedBy: r.updatedBy,
     updatedAt: r.updatedAt?.toLocal(),
     editorName: editorName,

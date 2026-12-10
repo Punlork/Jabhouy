@@ -301,22 +301,53 @@ class _CreditFormPageState extends State<CreditFormPage> {
     );
   }
 
+  /// How many calculator results were used; part of the amount field's key.
+  int _calculated = 0;
+
+  /// Works out the amount without leaving the app; starts from what is typed.
+  Future<void> _calculate(CreditFormState state) async {
+    FocusScope.of(context).unfocus();
+    // Money keeps cents for dollars; the calculator works in dollars.
+    final unit = state.currency == Currency.usd ? 100 : 1;
+    final result = await showCalculatorSheet(
+      context,
+      initial: state.amount == null ? null : state.amount! / unit,
+    );
+    if (result == null || !mounted) return;
+    // A debt is never below zero; a negative sum changes nothing.
+    if (result.value < 0) return;
+    _cubit.setTyped((result.value * unit).round(), state.currency);
+    setState(() => _calculated++);
+  }
+
   Widget _amount(CreditFormState state) {
     final l10n = context.l10n;
     final total = state.total;
     if (state.lines.isEmpty) {
       return LabeledField(
         label: l10n.amount,
-        child: MoneyInput(
-          key: const ValueKey('typed-amount'),
-          value: state.amount == null
-              ? null
-              : Money(state.amount!, state.currency),
-          currency: state.currency,
-          khrPerUsd: state.khrPerUsd,
-          textInputAction: TextInputAction.next,
-          onText: (text, currency) =>
-              _cubit.setTyped(Money.tryParse(text, currency)?.amount, currency),
+        child: Row(
+          children: [
+            Expanded(
+              child: MoneyInput(
+                // The field reads its value once: a calculator result
+                // gives it a new key so it shows the new amount.
+                key: ValueKey('typed-amount-$_calculated'),
+                value: state.amount == null
+                    ? null
+                    : Money(state.amount!, state.currency),
+                currency: state.currency,
+                khrPerUsd: state.khrPerUsd,
+                textInputAction: TextInputAction.next,
+                onText: (text, currency) => _cubit.setTyped(
+                  Money.tryParse(text, currency)?.amount,
+                  currency,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            CalculatorButton(onPressed: () => _calculate(state)),
+          ],
         ),
       );
     }

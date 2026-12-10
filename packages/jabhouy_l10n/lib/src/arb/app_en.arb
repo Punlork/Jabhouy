@@ -1074,6 +1074,30 @@
   "@voiceUnavailable": {
     "description": "Shown when the phone has no speech engine or the microphone is refused"
   },
+  "voiceLanguageMissing": "This phone can't listen in this language. Tap the other language.",
+  "@voiceLanguageMissing": {
+    "description": "Voice input sheet: the phone's speech engine has not got the picked language (often Khmer)"
+  },
+  "notebookAdd": "Add note",
+  "@notebookAdd": {
+    "description": "Notebook tab's add button; opens the write page"
+  },
+  "notebookWriteTitle": "Write a note",
+  "@notebookWriteTitle": {
+    "description": "Title of the full-screen page for writing a notebook note"
+  },
+  "calculator": "Calculator",
+  "@calculator": {
+    "description": "Calculator button and sheet title (Add Debt amount, note page)"
+  },
+  "calculatorUse": "Use this number",
+  "@calculatorUse": {
+    "description": "Calculator sheet: puts the result into the field"
+  },
+  "notebookCustomer": "Customer (optional)",
+  "@notebookCustomer": {
+    "description": "Write page: button to pick the customer a note is about"
+  },
   "voiceUse": "Use this text",
   "@voiceUse": {
     "description": "Confirms the voice transcript"

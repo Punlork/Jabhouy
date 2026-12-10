@@ -7,6 +7,8 @@
 /// app barrel drags the whole feature graph behind it.
 library jabhouy_ui;
 
+export 'src/calculator/calculator_math.dart';
+export 'src/calculator/calculator_sheet.dart';
 export 'src/constant/app_assets.dart';
 export 'src/context/global_context.dart';
 export 'src/layout/breakpoints.dart';
@@ -18,9 +20,10 @@ export 'src/upload/image_uploader.dart';
 export 'src/upload/upload_bloc.dart';
 export 'src/utils/overlay_loading.dart';
 export 'src/utils/snack_bar.dart';
+export 'src/voice/dictation.dart';
 export 'src/voice/mic_button.dart';
 export 'src/voice/speech_service.dart';
-export 'src/voice/voice_sheet.dart';
+export 'src/voice/text_insert.dart';
 export 'src/widget/app_add_button.dart';
 export 'src/widget/app_bottom_nav.dart';
 export 'src/widget/app_bottom_sheet.dart';

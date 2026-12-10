@@ -834,6 +834,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceUnavailable => 'Voice input is not available on this phone';
 
   @override
+  String get voiceLanguageMissing =>
+      'This phone can\'t listen in this language. Tap the other language.';
+
+  @override
+  String get notebookAdd => 'Add note';
+
+  @override
+  String get notebookWriteTitle => 'Write a note';
+
+  @override
+  String get calculator => 'Calculator';
+
+  @override
+  String get calculatorUse => 'Use this number';
+
+  @override
+  String get notebookCustomer => 'Customer (optional)';
+
+  @override
   String get voiceUse => 'Use this text';
 
   @override

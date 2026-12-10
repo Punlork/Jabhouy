@@ -16,6 +16,7 @@ Map<String, Object?> _entryBody(NotebookEntry e) => {
   'writtenAt': _iso(e.writtenAt),
   'pinned': e.pinned,
   'creditId': e.creditId,
+  'customerId': e.customerId,
 };
 
 /// As other Shop writes, except a role refusal: other features drop it and

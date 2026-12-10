@@ -25,9 +25,12 @@ class NotebookCubit extends Cubit<NotebookState> {
   /// The Shop [_subscription] reads.
   String? _shopId;
 
-  /// What the write bar holds but has not saved. Kept here, not in the
-  /// bar, because home's PageView drops a tab it is not showing.
+  /// What the write page holds but has not saved. Kept here, not in the
+  /// page, so leaving it and coming back keeps the words.
   String draft = '';
+
+  /// The customer picked on the write page and not saved yet.
+  NotebookCustomer? draftCustomer;
 
   /// Starts reading once the Current Shop is known (after sign-in), and
   /// reads again when the Current Shop has changed since.
@@ -40,6 +43,7 @@ class NotebookCubit extends Cubit<NotebookState> {
       unawaited(_subscription!.cancel());
       _all = const [];
       draft = '';
+      draftCustomer = null;
       emit(const NotebookState());
     }
     _shopId = shopId;
@@ -80,6 +84,7 @@ class NotebookCubit extends Cubit<NotebookState> {
     _shopId = null;
     _all = const [];
     draft = '';
+    draftCustomer = null;
     if (!isClosed) emit(const NotebookState());
   }
 
@@ -99,15 +104,26 @@ class NotebookCubit extends Cubit<NotebookState> {
     required NotebookKind kind,
     bool pinned = false,
     DateTime? writtenAt,
+    String? customerId,
   }) => _repository.write(
     body: body,
     kind: kind,
     pinned: pinned,
     writtenAt: writtenAt,
+    customerId: customerId,
   );
 
-  Future<Result<void>> edit(String id, String body) =>
-      _repository.edit(id, body);
+  Future<Result<void>> edit(
+    String id,
+    String body, {
+    bool changeCustomer = false,
+    String? customerId,
+  }) => _repository.edit(
+    id,
+    body,
+    changeCustomer: changeCustomer,
+    customerId: customerId,
+  );
 
   Future<Result<void>> delete(String id) => _repository.delete(id);
 
