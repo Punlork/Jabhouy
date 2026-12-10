@@ -10,6 +10,7 @@ class _FakeSpeech implements SpeechService {
   final locales = <String>[];
   void Function(String)? say;
   void Function()? stopped;
+  void Function()? languageMissing;
 
   @override
   Future<bool> start({
@@ -17,10 +18,12 @@ class _FakeSpeech implements SpeechService {
     required void Function(String text) onText,
     required void Function(double level) onLevel,
     required void Function() onStopped,
+    void Function()? onLanguageMissing,
   }) async {
     locales.add(localeId);
     say = onText;
     stopped = onStopped;
+    languageMissing = onLanguageMissing;
     return ok;
   }
 
@@ -31,7 +34,11 @@ class _FakeSpeech implements SpeechService {
 void main() {
   late String? result;
 
-  Future<void> open(WidgetTester tester, _FakeSpeech speech) async {
+  Future<void> open(
+    WidgetTester tester,
+    _FakeSpeech speech, {
+    VoiceLanguage? language,
+  }) async {
     result = 'untouched';
     await tester.pumpWidget(
       MaterialApp(
@@ -45,6 +52,7 @@ void main() {
               context,
               service: speech,
               fieldLabel: 'ឈ្មោះ',
+              language: language,
             ),
             child: const Text('open'),
           ),
@@ -121,6 +129,54 @@ void main() {
     expect(speech.locales, ['km-KH', 'en-US']);
   });
 
+  testWidgets('opens in the last language picked and saves a switch', (
+    tester,
+  ) async {
+    final language = VoiceLanguage();
+    final speech = _FakeSpeech();
+    await open(tester, speech, language: language);
+    expect(speech.locales, ['km-KH']);
+
+    await tester.tap(find.text('EN'));
+    await tester.pumpAndSettle();
+    expect(language.value, 'en-US');
+    await tester.tap(find.text('បោះបង់'));
+    await tester.pumpAndSettle();
+
+    // The next sheet, from any field, starts in English.
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(speech.locales, ['km-KH', 'en-US', 'en-US']);
+  });
+
+  test('a saved value that is not EN falls back to Khmer', () {
+    expect(VoiceLanguage().value, 'km-KH');
+    expect(VoiceLanguage('en-US').value, 'en-US');
+    expect(VoiceLanguage('fr-FR').value, 'km-KH');
+  });
+
+  testWidgets('language missing: says so; switching clears it', (tester) async {
+    final speech = _FakeSpeech();
+    await open(tester, speech);
+
+    speech
+      ..say!('កាហ្វេ')
+      ..languageMissing!()
+      ..stopped!();
+    await tester.pump();
+    expect(
+      find.text('ទូរស័ព្ទនេះមិនអាចស្តាប់ភាសានេះបានទេ។ ចុចប្តូរភាសា។'),
+      findsOneWidget,
+    );
+    // Words heard before the error stay on screen.
+    expect(find.text('កាហ្វេ'), findsOneWidget);
+    // The switch stays usable.
+    await tester.tap(find.text('EN'));
+    await tester.pumpAndSettle();
+    expect(speech.locales, ['km-KH', 'en-US']);
+    expect(find.text('កំពុងស្តាប់…'), findsOneWidget);
+  });
+
   testWidgets(
     'MicButton fills the field only after confirm; hidden without a scope',
     (tester) async {
@@ -140,7 +196,13 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: scoped ? VoiceScope(service: speech, child: mic) : mic,
+            body: scoped
+                ? VoiceScope(
+                    service: speech,
+                    language: VoiceLanguage('en-US'),
+                    child: mic,
+                  )
+                : mic,
           ),
         );
       }
@@ -151,6 +213,8 @@ void main() {
       await tester.pumpWidget(app(scoped: true));
       await tester.tap(find.byIcon(Icons.mic_none_rounded));
       await tester.pumpAndSettle();
+      // The scope's language reaches the sheet.
+      expect(speech.locales, ['en-US']);
       speech.say!('ទឹកក្រូច');
       await tester.pump();
       expect(got, '');

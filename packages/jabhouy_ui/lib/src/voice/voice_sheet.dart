@@ -8,26 +8,33 @@ import 'package:jabhouy_ui/src/widget/app_sheet.dart';
 import 'package:jabhouy_ui/src/widget/segmented_control.dart';
 
 /// Voice input sheet (canvas ៦): the field's name, a ខ្មែរ/EN switch, a live
-/// waveform and transcript. Returns the text only when the person taps
+/// waveform and transcript. Opens in [language]'s last pick and saves a
+/// switch back to it. Returns the text only when the person taps
 /// `ប្រើអត្ថបទនេះ`; cancelling or closing writes nothing.
 Future<String?> showVoiceSheet(
   BuildContext context, {
   required SpeechService service,
   required String fieldLabel,
+  VoiceLanguage? language,
 }) => showFitSheet<String>(
   context,
-  builder: (_) => VoiceSheet(service: service, fieldLabel: fieldLabel),
+  builder: (_) =>
+      VoiceSheet(service: service, fieldLabel: fieldLabel, language: language),
 );
 
 class VoiceSheet extends StatefulWidget {
   const VoiceSheet({
     required this.service,
     required this.fieldLabel,
+    this.language,
     super.key,
   });
 
   final SpeechService service;
   final String fieldLabel;
+
+  /// Shared across sheets; without one the sheet starts in Khmer.
+  final VoiceLanguage? language;
 
   @override
   State<VoiceSheet> createState() => _VoiceSheetState();
@@ -36,12 +43,13 @@ class VoiceSheet extends StatefulWidget {
 class _VoiceSheetState extends State<VoiceSheet> {
   static const _bars = 30;
 
-  /// `km-KH` first (plan §5.6); the toggle restarts listening, keeping the
-  /// text so far.
-  String _locale = 'km-KH';
+  /// The last language picked, Khmer the first time (plan §5.6); the
+  /// toggle restarts listening, keeping the text so far.
+  late String _locale = widget.language?.value ?? VoiceLanguage.khmer;
   String _text = '';
   final _levels = List<double>.filled(_bars, 0, growable: true);
   bool _unavailable = false;
+  bool _languageMissing = false;
   bool _listening = true;
 
   @override
@@ -76,15 +84,20 @@ class _VoiceSheetState extends State<VoiceSheet> {
       onStopped: () {
         if (mounted) setState(() => _listening = false);
       },
+      onLanguageMissing: () {
+        if (mounted) setState(() => _languageMissing = true);
+      },
     );
     if (!ok && mounted) setState(() => _unavailable = true);
   }
 
   Future<void> _switch(String locale) async {
     await widget.service.stop();
+    widget.language?.value = locale;
     setState(() {
       _locale = locale;
       _unavailable = false;
+      _languageMissing = false;
     });
     await _listen();
   }
@@ -127,7 +140,10 @@ class _VoiceSheetState extends State<VoiceSheet> {
           SizedBox(
             width: 120,
             child: SegmentedControl<String>(
-              options: const [('km-KH', 'ខ្មែរ'), ('en-US', 'EN')],
+              options: const [
+                (VoiceLanguage.khmer, 'ខ្មែរ'),
+                (VoiceLanguage.english, 'EN'),
+              ],
               selected: _locale,
               onChanged: _switch,
             ),
@@ -164,46 +180,55 @@ class _VoiceSheetState extends State<VoiceSheet> {
               style: AppTextTheme.body.copyWith(color: t.dangerText),
             )
           else ...[
-            // Tapping the stopped waveform listens again.
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _listening ? null : _listen,
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 64,
-                    child: CustomPaint(
-                      painter: _WavePainter(
-                        _levels,
-                        _listening ? t.textPrimary : t.border,
-                      ),
-                      size: Size.infinite,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (_listening) ...[
-                        Icon(Icons.circle, size: 10, color: t.dangerText),
-                        const SizedBox(width: 8),
-                      ] else ...[
-                        Icon(
-                          Icons.mic_none_rounded,
-                          size: 18,
-                          color: t.textMuted,
+            // In place of the waveform, so words heard so far stay visible;
+            // the switch above is the way out.
+            if (_languageMissing)
+              Text(
+                l10n.voiceLanguageMissing,
+                textAlign: TextAlign.center,
+                style: AppTextTheme.body.copyWith(color: t.dangerText),
+              )
+            else
+              // Tapping the stopped waveform listens again.
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _listening ? null : _listen,
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: 64,
+                      child: CustomPaint(
+                        painter: _WavePainter(
+                          _levels,
+                          _listening ? t.textPrimary : t.border,
                         ),
-                        const SizedBox(width: 6),
-                      ],
-                      Text(
-                        _listening ? l10n.voiceListening : l10n.voiceRetry,
-                        style: AppTextTheme.hint.copyWith(color: t.textMuted),
+                        size: Size.infinite,
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (_listening) ...[
+                          Icon(Icons.circle, size: 10, color: t.dangerText),
+                          const SizedBox(width: 8),
+                        ] else ...[
+                          Icon(
+                            Icons.mic_none_rounded,
+                            size: 18,
+                            color: t.textMuted,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          _listening ? l10n.voiceListening : l10n.voiceRetry,
+                          style: AppTextTheme.hint.copyWith(color: t.textMuted),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
             const SizedBox(height: 16),
             Text(
               _listening ? '$_text|' : _text,

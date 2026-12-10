@@ -6,15 +6,24 @@ import 'package:jabhouy_ui/src/voice/voice_sheet.dart';
 /// Makes voice input available below it. The app puts one above the router
 /// only when `Feature.voiceInput` is on, so no scope means no mic buttons.
 class VoiceScope extends InheritedWidget {
-  const VoiceScope({required this.service, required super.child, super.key});
+  const VoiceScope({
+    required this.service,
+    required super.child,
+    this.language,
+    super.key,
+  });
 
   final SpeechService service;
 
-  static SpeechService? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<VoiceScope>()?.service;
+  /// The app-wide language memory; see [VoiceLanguage].
+  final VoiceLanguage? language;
+
+  static VoiceScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<VoiceScope>();
 
   @override
-  bool updateShouldNotify(VoiceScope old) => service != old.service;
+  bool updateShouldNotify(VoiceScope old) =>
+      service != old.service || language != old.language;
 }
 
 /// Mic for a free-text field (never a number field). Opens the voice sheet
@@ -35,16 +44,17 @@ class MicButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final service = VoiceScope.maybeOf(context);
-    if (service == null) return const SizedBox.shrink();
+    final scope = VoiceScope.maybeOf(context);
+    if (scope == null) return const SizedBox.shrink();
     // Not a stop for the keyboard's Next key.
     return ExcludeFocus(
       child: IconButton(
         onPressed: () async {
           final text = await showVoiceSheet(
             context,
-            service: service,
+            service: scope.service,
             fieldLabel: fieldLabel,
+            language: scope.language,
           );
           if (text == null) return;
           controller.value = insertDictation(controller.value, text);
