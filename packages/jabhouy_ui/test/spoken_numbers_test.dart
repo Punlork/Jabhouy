@@ -95,4 +95,41 @@ void main() {
       expect(normalizeSpokenNumbers('two and rice'), '2 and rice');
     });
   });
+
+  group('forms from the research (THA paper, Wikipedia)', () {
+    test('ប្រាំពិល is 7', () {
+      expect(normalizeSpokenNumbers('ប្រាំពិល'), '7');
+      expect(normalizeSpokenNumbers('ដប់ប្រាំពិល'), '17');
+      expect(normalizeSpokenNumbers('ប្រាំពីរ'), '7');
+    });
+
+    test('spoken teens with ដណ្ដប់', () {
+      expect(normalizeSpokenNumbers('ប្រាំដណ្ដប់'), '15');
+      expect(normalizeSpokenNumbers('មួយដណ្តប់'), '11');
+      expect(normalizeSpokenNumbers('ប្រាំដណ្ដប់ពាន់'), '15000');
+      expect(normalizeSpokenNumbers('ដណ្ដប់'), 'ដណ្ដប់');
+    });
+
+    test('ចុច is the decimal point', () {
+      expect(normalizeSpokenNumbers('មួយចុចប្រាំ'), '1.5');
+      expect(normalizeSpokenNumbers('មួយចុចប្រាំម៉ឺន'), '15000');
+      expect(normalizeSpokenNumbers('ពីរចុចប្រាំដុល្លារ'), '2.5 ដុល្លារ');
+      expect(normalizeSpokenNumbers('ចុច'), 'ចុច');
+      expect(normalizeSpokenNumbers('ពីរចុច'), 'ពីរចុច');
+    });
+
+    test('a bigger size multiplies what came before', () {
+      expect(normalizeSpokenNumbers('មួយពាន់លាន'), '1000000000');
+      expect(normalizeSpokenNumbers('មួយរយពាន់'), '100000');
+      expect(normalizeSpokenNumbers('ដប់ម៉ឺន'), '100000');
+      expect(normalizeSpokenNumbers('មួយម៉ឺនប្រាំពាន់'), '15000');
+    });
+
+    test('words that start like numbers stay words', () {
+      expect(normalizeSpokenNumbers('ពីរោះ'), 'ពីរោះ');
+      expect(normalizeSpokenNumbers('រយៈពេល'), 'រយៈពេល');
+      expect(normalizeSpokenNumbers('មួយរយៈ'), 'មួយរយៈ');
+      expect(normalizeSpokenNumbers('ដប់ភាគរយ'), '10 ភាគរយ');
+    });
+  });
 }

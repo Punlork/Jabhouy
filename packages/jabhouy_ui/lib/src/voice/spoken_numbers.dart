@@ -108,6 +108,8 @@ class _Token {
     this.lone = false,
     this.digits = false,
     this.half = false,
+    this.point = false,
+    this.decimal = false,
   });
 
   final num value;
@@ -124,6 +126,12 @@ class _Token {
 
   /// `កន្លះ`: half of the size before it.
   final bool half;
+
+  /// `ចុច`: the decimal point (`មួយចុចប្រាំ` = 1.5).
+  final bool point;
+
+  /// A number with a decimal part, already worked out.
+  final bool decimal;
 }
 
 class _Parsed {
@@ -146,6 +154,8 @@ const _khmerWords = <String, int>{
   'ប្រាំពីរ': 7,
   'ប្រាំបី': 8,
   'ប្រាំបួន': 9,
+  // How 7 is often said and written (THA, arXiv 2609.30984).
+  'ប្រាំពិល': 7,
   'ដប់': 10,
   'ម្ភៃ': 20,
   'សាមសិប': 30,
@@ -179,6 +189,12 @@ const _khmerMagnitudes = <String, int>{
 
 const _khmerHalf = 'កន្លះ';
 
+const _khmerPoint = 'ចុច';
+
+/// Spoken teens: `ប្រាំដណ្ដប់` is 15 (Wikipedia, Khmer numerals). Both ways
+/// the subscript is typed.
+const _khmerTeen = <String>{'ដណ្ដប់', 'ដណ្តប់'};
+
 /// Units that may be stuck to number words; the number is split off them.
 /// Not `នាក់` and other words that read badly with a digit.
 const _units = <String>{
@@ -197,6 +213,7 @@ const _units = <String>{
   'ដុំ',
   'គ្រាប់',
   'ផ្លែ',
+  'ភាគរយ',
 };
 
 const _englishWords = <String, int>{
@@ -284,22 +301,61 @@ _Parsed? _parse(String chunk) {
     for (final e in _khmerMagnitudes.entries) {
       consider(e.key, _Token(e.value, e.key, magnitude: true));
     }
+    for (final teen in _khmerTeen) {
+      consider(teen, _Token(10, teen, lone: true));
+    }
     if (tokens.isNotEmpty) {
       consider(_khmerHalf, const _Token(0, _khmerHalf, half: true));
+      if (!tokens.last.magnitude && !tokens.any((t) => t.point)) {
+        consider(_khmerPoint, const _Token(0, _khmerPoint, point: true));
+      }
     }
 
     final found = best;
     if (found == null) {
       final rest = chunk.substring(i);
-      if (tokens.isNotEmpty && _units.contains(rest) && _valid(tokens)) {
-        return _Parsed(tokens, rest);
+      final number = _withDecimal(tokens);
+      if (number != null && _units.contains(rest) && _valid(number)) {
+        return _Parsed(number, rest);
       }
       return null;
     }
     tokens.add(found);
     i += bestLength;
   }
-  return _valid(tokens) ? _Parsed(tokens, null) : null;
+  final number = _withDecimal(tokens);
+  return number != null && _valid(number) ? _Parsed(number, null) : null;
+}
+
+/// Folds `X ចុច d d…` into one number (`មួយចុចប្រាំ` → 1.5); the sizes
+/// after it stay (`មួយចុចប្រាំម៉ឺន` is 15000). Null when a ចុច has no
+/// digits after it, so `ចុច` (press) stays a word.
+List<_Token>? _withDecimal(List<_Token> tokens) {
+  final k = tokens.indexWhere((t) => t.point);
+  if (k < 0) return tokens.isEmpty ? null : tokens;
+  final whole = tokens.sublist(0, k);
+  if (whole.isEmpty || whole.any((t) => t.magnitude || t.digits)) return null;
+  var end = k + 1;
+  final fraction = StringBuffer();
+  while (end < tokens.length &&
+      !tokens[end].magnitude &&
+      !tokens[end].half &&
+      tokens[end].value >= 0 &&
+      tokens[end].value <= 9 &&
+      tokens[end].value == tokens[end].value.round()) {
+    fraction.write(tokens[end].value);
+    end++;
+  }
+  if (fraction.isEmpty) return null;
+  final value = _value(whole) + num.parse('0.$fraction');
+  return [
+    _Token(
+      value,
+      tokens.sublist(0, end).map((t) => t.source).join(),
+      decimal: true,
+    ),
+    ...tokens.sublist(end),
+  ];
 }
 
 /// Written digits may only be followed by sizes (`2ម៉ឺន`, not `2ប្រាំ`).
@@ -324,6 +380,8 @@ num _value(List<_Token> tokens) {
         // Not English: "two thousand five" is 2005.
         !_latin.hasMatch(last.source) &&
         !last.half &&
+        !last.decimal &&
+        !_khmerTeen.contains(last.source) &&
         last.value >= 1 &&
         last.value <= 9 &&
         before.magnitude &&
@@ -346,6 +404,13 @@ num _value(List<_Token> tokens) {
       hundreds += (current == 0 ? 1 : current) * 100;
       current = 0;
       lastMagnitude = 100;
+    } else if (lastMagnitude >= 1000 && t.value > lastMagnitude) {
+      // A bigger size multiplies everything before it: `មួយពាន់លាន` is
+      // 1,000,000,000.
+      total = (total + hundreds + (current == 0 ? 0 : current)) * t.value;
+      hundreds = 0;
+      current = 0;
+      lastMagnitude = t.value;
     } else {
       final group = hundreds + current;
       total += (group == 0 ? 1 : group) * t.value;
