@@ -18,6 +18,10 @@ class _FakeSpeech implements SpeechService {
   late void Function() _onStopped;
   late void Function(double) _onLevel;
   void Function()? _onMissing;
+  void Function()? _onPhraseDone;
+
+  /// The engine finished a phrase and goes on listening.
+  void phraseDone() => _onPhraseDone!();
 
   void say(String text) => _onText(text);
   void loud(double level) => _onLevel(level);
@@ -31,12 +35,14 @@ class _FakeSpeech implements SpeechService {
     required void Function(double level) onLevel,
     required void Function() onStopped,
     void Function()? onLanguageMissing,
+    void Function()? onPhraseDone,
   }) async {
     locales.add(localeId);
     _onText = onText;
     _onStopped = onStopped;
     _onLevel = onLevel;
     _onMissing = onLanguageMissing;
+    _onPhraseDone = onPhraseDone;
     return answers.isEmpty ? ok : answers.removeAt(0);
   }
 
@@ -184,6 +190,55 @@ void main() {
         await s.start();
         expect(s.listening, isFalse);
         expect(problems, [DictationProblem.unavailable]);
+      });
+    });
+
+    group('a phrase ends but the engine goes on (device test, 10 Dec)', () {
+      test('the next phrase is added, not put in place of the last', () async {
+        final s = session();
+        await s.start();
+        speech
+          ..say('មួយរៀល')
+          ..phraseDone()
+          // Android starts the next phrase from empty.
+          ..say('ពីរ')
+          ..say('ពីររៀល');
+        expect(field.text, '1 រៀល 2 រៀល');
+        expect(speech.locales, hasLength(1), reason: 'same listen');
+      });
+
+      test('an engine that repeats the last phrase: kept once', () async {
+        final s = session();
+        await s.start();
+        speech
+          ..say('rice')
+          ..phraseDone()
+          ..say('rice');
+        expect(field.text, 'rice');
+        speech.say('rice sugar');
+        expect(field.text, 'rice sugar');
+      });
+
+      test('the same words said again as a new phrase stay', () async {
+        final s = session();
+        await s.start();
+        speech
+          ..say('ពីររៀល')
+          ..phraseDone()
+          ..say('ពីរ')
+          ..say('ពីររៀល');
+        expect(field.text, '2 រៀល 2 រៀល');
+      });
+
+      test('cancel still takes back every phrase of the round', () async {
+        final s = session(text: 'note:');
+        await s.start();
+        speech
+          ..say('one')
+          ..phraseDone()
+          ..say('two');
+        await s.cancel();
+        expect(field.text, 'note:');
       });
     });
 

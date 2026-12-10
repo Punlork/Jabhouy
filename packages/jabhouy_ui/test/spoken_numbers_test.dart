@@ -56,6 +56,8 @@ void main() {
       expect(normalizeSpokenNumbers('ទឹក ពីរកេស'), 'ទឹក 2 កេស');
       expect(normalizeSpokenNumbers('ប្រាំដុល្លារ'), '5 ដុល្លារ');
       expect(normalizeSpokenNumbers('ពីរនាក់'), 'ពីរនាក់');
+      expect(normalizeSpokenNumbers('មួយរៀល'), '1 រៀល');
+      expect(normalizeSpokenNumbers('មួយកេស'), '1 កេស');
     });
 
     test('zero-width spaces between Khmer words', () {

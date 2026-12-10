@@ -91,6 +91,13 @@ class DictationSession extends ChangeNotifier {
   /// The phrase being said now, as heard: the engine may still correct it.
   String _current = '';
 
+  /// The engine's text at its last phrase end in this listen; dropped if
+  /// the engine repeats it before the next phrase.
+  String _echo = '';
+
+  /// The engine's last text as it sent it, before [_echo] is dropped.
+  String _rawCurrent = '';
+
   /// What this session last wrote, to tell it apart from typing.
   TextEditingValue? _written;
 
@@ -112,6 +119,7 @@ class DictationSession extends ChangeNotifier {
     _written = controller.value;
     _locked = '';
     _current = '';
+    _echo = '';
     controller.addListener(_onFieldChanged);
     _resetSilence();
     unawaited(HapticFeedback.mediumImpact());
@@ -124,6 +132,8 @@ class DictationSession extends ChangeNotifier {
   /// phone; a later one (after a pause) is tried again quietly.
   Future<void> _listen({bool first = false}) async {
     final round = ++_round;
+    _echo = '';
+    _rawCurrent = '';
     _deaf?.cancel();
     // Sound or words from the engine: it really is listening.
     var alive = false;
@@ -154,6 +164,11 @@ class DictationSession extends ChangeNotifier {
         },
         onLanguageMissing: () {
           if (round == _round) _problem(DictationProblem.languageMissing);
+        },
+        onPhraseDone: () {
+          if (round != _round || !_listening) return;
+          _echo = _rawCurrent;
+          _lockCurrent();
         },
       );
     } on Exception {
@@ -190,7 +205,18 @@ class DictationSession extends ChangeNotifier {
 
   void _heard(String text) {
     if (!_listening) return;
-    final spoken = text.trim();
+    var spoken = text.trim();
+    _rawCurrent = spoken;
+    // Some engines repeat the finished phrase at the start of the next:
+    // keep it once.
+    final echo = _echo;
+    // The finished phrase alone, straight after it ended: nothing new yet.
+    if (echo.isNotEmpty && _current.isEmpty && spoken == echo) return;
+    if (echo.isNotEmpty &&
+        spoken.length > echo.length &&
+        spoken.startsWith(echo)) {
+      spoken = spoken.substring(echo.length).trim();
+    }
     if (spoken == _current) return;
     _current = spoken;
     _resetSilence();

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 /// The language the voice sheet listens in. One for the whole app: the sheet
@@ -21,12 +22,16 @@ abstract interface class SpeechService {
   /// (a pause, or an error). False when the phone has no speech engine or the
   /// microphone was refused. [onLanguageMissing] fires when the engine
   /// cannot listen in [localeId] (Khmer not installed on this phone).
+  /// [onPhraseDone] fires when the engine has finished a phrase but keeps
+  /// listening: its next [onText] starts a new phrase, without the words
+  /// before (Android's "intermediate" result).
   Future<bool> start({
     required String localeId,
     required void Function(String text) onText,
     required void Function(double level) onLevel,
     required void Function() onStopped,
     void Function()? onLanguageMissing,
+    void Function()? onPhraseDone,
   });
 
   Future<void> stop();
@@ -61,6 +66,7 @@ final class DeviceSpeechService implements SpeechService {
     required void Function(double level) onLevel,
     required void Function() onStopped,
     void Function()? onLanguageMissing,
+    void Function()? onPhraseDone,
   }) async {
     if (!await _init()) return false;
     final previous = _current;
@@ -81,7 +87,14 @@ final class DeviceSpeechService implements SpeechService {
     try {
       await _speech.listen(
         onResult: (result) {
-          if (identical(_current, listen)) onText(result.recognizedWords);
+          if (!identical(_current, listen)) return;
+          onText(result.recognizedWords);
+          // Device test, 10 Dec: "មួយរៀល" then "ពីររៀល" replaced the first
+          // phrase. Android ends a phrase with this and starts the next
+          // from empty.
+          if (result.resultTypeValue == ResultType.intermediate) {
+            onPhraseDone?.call();
+          }
         },
         // Android reports about -2 to 10, iOS other ranges; the wave only
         // needs a rough 0 to 1.
