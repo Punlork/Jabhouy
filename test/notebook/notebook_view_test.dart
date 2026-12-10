@@ -21,6 +21,7 @@ class _FakeSpeech implements SpeechService {
     required void Function(String text) onText,
     required void Function(double level) onLevel,
     required void Function() onStopped,
+    void Function()? onLanguageMissing,
   }) async {
     say = onText;
     return true;

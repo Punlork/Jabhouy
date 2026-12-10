@@ -1026,6 +1026,10 @@
   "@voiceUnavailable": {
     "description": "Shown when the phone has no speech engine or the microphone is refused"
   },
+  "voiceLanguageMissing": "ទូរស័ព្ទនេះមិនអាចស្តាប់ភាសានេះបានទេ។ ចុចប្តូរភាសា។",
+  "@voiceLanguageMissing": {
+    "description": "Voice input sheet: the phone's speech engine has not got the picked language (often Khmer)"
+  },
   "notebookAdd": "បន្ថែមកំណត់ចំណាំ",
   "@notebookAdd": {
     "description": "Notebook tab's add button; opens the write page"
