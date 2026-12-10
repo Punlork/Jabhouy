@@ -7,6 +7,8 @@
 /// app barrel drags the whole feature graph behind it.
 library jabhouy_ui;
 
+export 'src/calculator/calculator_math.dart';
+export 'src/calculator/calculator_sheet.dart';
 export 'src/constant/app_assets.dart';
 export 'src/context/global_context.dart';
 export 'src/layout/breakpoints.dart';

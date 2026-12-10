@@ -323,6 +323,9 @@ class NotebookEntryTable extends Table with SyncedColumns {
   /// The Credit this Debt entry became, once tracked.
   TextColumn get creditId => text().nullable()();
 
+  /// The customer the note is about, if any (a [CustomerTable] id).
+  TextColumn get customerId => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -357,7 +360,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   /// The ids of [type] rows that still have a job in the outbox.
   ///
@@ -440,7 +443,10 @@ class AppDatabase extends _$AppDatabase {
         }
 
         if (from < 12) {
+          // Today's definition, so it already has customer_id.
           await m.createTable(notebookEntryTable);
+        } else if (from < 13) {
+          await m.addColumn(notebookEntryTable, notebookEntryTable.customerId);
         }
       },
     );

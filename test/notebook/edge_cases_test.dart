@@ -26,6 +26,7 @@ class _Scope implements ShopScope {
 
 class _Api implements ShopSyncApi {
   final calls = <String>[];
+  final bodies = <Map<String, Object?>>[];
   @override
   Future<Result<void>> put(
     String shopId,
@@ -34,6 +35,7 @@ class _Api implements ShopSyncApi {
     Map<String, Object?> body,
   ) async {
     calls.add('put $shopId $id');
+    bodies.add(body);
     return const Ok(null);
   }
 
@@ -309,6 +311,20 @@ void main() {
       },
     );
 
+    test('the PUT body carries the customer', () async {
+      final sc = _Scope(MemberRole.owner, syncs: true);
+      final s = build(sc);
+      await s.write(body: 'x', kind: NotebookKind.note, customerId: 'c1');
+      final api = _Api();
+      final job = (await db.select(db.outboxEntries).get()).single;
+      await NotebookEntrySyncAdapter(
+        NotebookDao(db),
+        api,
+        () => sc.shopId,
+      ).push(job);
+      expect(api.bodies.single['customerId'], 'c1');
+    });
+
     test('shop switch: repository reads the new Shop only', () async {
       await repo.write(body: 'one', kind: NotebookKind.note);
       scope.shopId = 's2';
@@ -441,18 +457,34 @@ void main() {
               value: cubit,
               child: NotebookView(clock: () => now),
             ),
+            // The tab's add button, as the home page wires it.
+            floatingActionButton: BlocProvider.value(
+              value: cubit,
+              child: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => openNoteWritePage(context, clock: () => now),
+                  child: const Text('Add note'),
+                ),
+              ),
+            ),
           ),
         ),
       );
       await settle(tester);
     }
 
+    Future<void> openWriter(WidgetTester tester) async {
+      await tester.tap(find.text('Add note'));
+      await tester.pumpAndSettle();
+    }
+
     Future<void> saveWith(WidgetTester tester, String text) async {
+      await openWriter(tester);
       await tester.enterText(find.byType(TextField), text);
-      // ✓ turns on with the next frame.
+      // Save turns on with the next frame.
       await tester.pump();
-      // Kinds are off: ✓ saves straight away, no sheet.
-      await tester.tap(find.byIcon(Icons.check_rounded));
+      // Kinds are off: Save saves straight away, no sheet.
+      await tester.tap(find.byType(FilledButton).first);
       await tester.pumpAndSettle();
       await settle(tester);
     }
@@ -463,6 +495,7 @@ void main() {
       final cubit = NotebookCubit(repo)..start();
       addTearDown(cubit.close);
       await pumpView(tester, cubit);
+      await openWriter(tester);
       await tester.enterText(find.byType(TextField), 'a' * 4001);
       await tester.pump();
       final f = tester.widget<TextField>(find.byType(TextField));
@@ -523,10 +556,12 @@ void main() {
       final cubit = NotebookCubit(repo)..start();
       addTearDown(cubit.close);
       await pumpView(tester, cubit, lang: 'km', scale: 2);
+      await openWriter(tester);
+      expect(tester.takeException(), isNull, reason: 'the write page');
       await tester.enterText(find.byType(TextField), 'ស' * 1000);
-      // ✓ turns on with the next frame.
+      // Save turns on with the next frame.
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.check_rounded));
+      await tester.tap(find.byType(FilledButton).first);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });

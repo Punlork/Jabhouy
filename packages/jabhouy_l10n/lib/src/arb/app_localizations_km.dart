@@ -817,6 +817,21 @@ class AppLocalizationsKm extends AppLocalizations {
       'ទូរស័ព្ទនេះមិនអាចស្តាប់ភាសានេះបានទេ។ ចុចប្តូរភាសា។';
 
   @override
+  String get notebookAdd => 'បន្ថែមកំណត់ចំណាំ';
+
+  @override
+  String get notebookWriteTitle => 'សរសេរកំណត់ចំណាំ';
+
+  @override
+  String get calculator => 'ម៉ាស៊ីនគិតលេខ';
+
+  @override
+  String get calculatorUse => 'ប្រើលេខនេះ';
+
+  @override
+  String get notebookCustomer => 'អតិថិជន (មិនចាំបាច់)';
+
+  @override
   String get voiceUse => 'ប្រើអត្ថបទនេះ';
 
   @override

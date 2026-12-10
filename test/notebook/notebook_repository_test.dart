@@ -136,6 +136,25 @@ void main() {
     expect([for (final e in found) e.body], ['rice 5kg']);
   });
 
+  test('a note keeps its customer; search finds it by their name', () async {
+    await db
+        .into(db.customerTable)
+        .insert(
+          CustomerTableCompanion.insert(id: 'c1', shopId: 's1', name: 'Bol'),
+        );
+    await repo.write(
+      body: '2 cases',
+      kind: NotebookKind.note,
+      customerId: 'c1',
+    );
+    await repo.write(body: 'buy ice', kind: NotebookKind.note);
+
+    final found = await repo.watchEntries(search: 'bol').first;
+    expect([for (final e in found) e.body], ['2 cases']);
+    expect(found.single.customerId, 'c1');
+    expect(found.single.customerName, 'Bol');
+  });
+
   test('a deleted entry is gone', () async {
     final entry = _value(await repo.write(body: 'x', kind: NotebookKind.note));
     expect(await repo.delete(entry.id), isA<Ok<void>>());

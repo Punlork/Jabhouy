@@ -137,6 +137,76 @@ void main() {
     expect(await upgraded.select(upgraded.shopSyncCursors).get(), isEmpty);
   });
 
+  test('12 -> 13 adds customer_id to notes; notes survive', () async {
+    final dir = await Directory.systemTemp.createTemp('jabhouy_migration');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/db.sqlite');
+
+    final old = AppDatabase(NativeDatabase(file));
+    await old.into(old.notebookEntryTable).insert(
+          NotebookEntryTableCompanion.insert(
+            id: 'n1',
+            shopId: 's1',
+            kind: 'note',
+            body: 'rice 5kg',
+            writtenAt: DateTime.utc(2026, 12, 10),
+          ),
+        );
+    await old.customStatement(
+      'ALTER TABLE notebook_entry DROP COLUMN customer_id',
+    );
+    await old.customStatement('PRAGMA user_version = 12');
+    await old.close();
+
+    final upgraded = AppDatabase(NativeDatabase(file));
+    addTearDown(upgraded.close);
+
+    final note = (await upgraded.select(upgraded.notebookEntryTable).get())
+        .single;
+    expect(note.body, 'rice 5kg');
+    expect(note.customerId, isNull);
+    await (upgraded.update(upgraded.notebookEntryTable)
+          ..where((e) => e.id.equals('n1')))
+        .write(const NotebookEntryTableCompanion(customerId: Value('c1')));
+    expect(
+      (await upgraded.select(upgraded.notebookEntryTable).get())
+          .single
+          .customerId,
+      'c1',
+    );
+  });
+
+  test('11 -> 13 creates the notes table with customer_id', () async {
+    final dir = await Directory.systemTemp.createTemp('jabhouy_migration');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/db.sqlite');
+
+    final old = AppDatabase(NativeDatabase(file));
+    await old.select(old.itemTable).get();
+    await old.customStatement('DROP TABLE notebook_entry');
+    await old.customStatement('PRAGMA user_version = 11');
+    await old.close();
+
+    final upgraded = AppDatabase(NativeDatabase(file));
+    addTearDown(upgraded.close);
+    await upgraded.into(upgraded.notebookEntryTable).insert(
+          NotebookEntryTableCompanion.insert(
+            id: 'n1',
+            shopId: 's1',
+            kind: 'note',
+            body: 'x',
+            writtenAt: DateTime.utc(2026, 12, 10),
+            customerId: const Value('c1'),
+          ),
+        );
+    expect(
+      (await upgraded.select(upgraded.notebookEntryTable).get())
+          .single
+          .customerId,
+      'c1',
+    );
+  });
+
   test('wipeShop removes one Shop and leaves the other', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);

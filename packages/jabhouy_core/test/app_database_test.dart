@@ -24,7 +24,7 @@ void main() {
   });
 
   test('opens on a plain Dart VM and creates every declared table', () async {
-    expect(db.schemaVersion, 12);
+    expect(db.schemaVersion, 13);
 
     // Each select proves the table exists; a missing one throws here.
     expect(await db.select(db.customers).get(), isEmpty);
@@ -162,6 +162,6 @@ void main() {
     final version = await upgraded
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.data['user_version'], 12);
+    expect(version.data['user_version'], 13);
   });
 }
