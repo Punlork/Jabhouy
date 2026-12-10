@@ -1,0 +1,231 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jabhouy_ui/src/voice/speech_service.dart';
+import 'package:jabhouy_ui/src/voice/spoken_numbers.dart';
+import 'package:jabhouy_ui/src/voice/text_insert.dart';
+
+/// Why a dictation ended early, for the one-line message under the field.
+enum DictationProblem {
+  /// No speech engine, or the microphone was refused.
+  unavailable,
+
+  /// The engine cannot listen in the picked language (Khmer not installed).
+  languageMissing,
+}
+
+/// One round of talking into a field (voice plan, 10 Dec): tap to start,
+/// words appear live in [controller] at the cursor, tap to stop. The phone's
+/// engine stops on its own after a pause; this starts it again quietly and
+/// keeps adding, so a long note can be said in pieces. Words already heard
+/// are locked: only the phrase being said can still change.
+///
+/// Ends on [stop], on [cancel] (puts the field back as it was), after
+/// [silenceLimit] with no new words, at [maxLength], when the person types,
+/// or on a [DictationProblem]. What was said is kept in every case but
+/// [cancel].
+class DictationSession extends ChangeNotifier {
+  DictationSession({
+    required this.service,
+    required this.controller,
+    this.language,
+    this.maxLength,
+    this.onChanged,
+    this.onProblem,
+    this.silenceLimit = const Duration(seconds: 30),
+    this.restartDelay = const Duration(milliseconds: 200),
+  });
+
+  final SpeechService service;
+  final TextEditingController controller;
+
+  /// The app-wide language memory; without one it listens in Khmer.
+  final VoiceLanguage? language;
+
+  /// The field's limit in UTF-16 units, as the field counts.
+  final int? maxLength;
+
+  /// The field's new text after each change, as typing would report it.
+  final ValueChanged<String>? onChanged;
+
+  final ValueChanged<DictationProblem>? onProblem;
+
+  /// Stops when nothing new is heard for this long, keeping the words.
+  final Duration silenceLimit;
+
+  /// The pause before the engine is started again after it stopped itself.
+  final Duration restartDelay;
+
+  bool _listening = false;
+  bool get listening => _listening;
+
+  late String _locale = language?.value ?? VoiceLanguage.khmer;
+
+  /// `km-KH` or `en-US`, shown on the language tag while listening.
+  String get locale => _locale;
+
+  /// The field before this round: [cancel] goes back to it, and the words
+  /// go in at its cursor.
+  TextEditingValue? _base;
+
+  /// Phrases the engine has finished: they no longer change.
+  String _locked = '';
+
+  /// The phrase being said now: the engine may still correct it.
+  String _current = '';
+
+  /// What this session last wrote, to tell it apart from typing.
+  TextEditingValue? _written;
+
+  Timer? _silence;
+
+  /// Bumped on every start, so an old engine's late callbacks are ignored.
+  int _round = 0;
+
+  String get _words => [_locked, _current].where((w) => w.isNotEmpty).join(' ');
+
+  Future<void> start() async {
+    if (_listening) return;
+    _listening = true;
+    _base = controller.value;
+    _written = controller.value;
+    _locked = '';
+    _current = '';
+    controller.addListener(_onFieldChanged);
+    _resetSilence();
+    unawaited(HapticFeedback.mediumImpact());
+    notifyListeners();
+    await _listen();
+  }
+
+  Future<void> _listen() async {
+    final round = ++_round;
+    final ok = await service.start(
+      localeId: _locale,
+      onText: (text) {
+        if (round == _round) _heard(text);
+      },
+      onLevel: (_) {},
+      onStopped: () {
+        if (round == _round) _engineStopped();
+      },
+      onLanguageMissing: () {
+        if (round == _round) _problem(DictationProblem.languageMissing);
+      },
+    );
+    if (!ok && round == _round) _problem(DictationProblem.unavailable);
+  }
+
+  void _heard(String text) {
+    if (!_listening) return;
+    final spoken = normalizeSpokenNumbers(text).trim();
+    if (spoken == _current) return;
+    _current = spoken;
+    _resetSilence();
+    _write();
+  }
+
+  void _write() {
+    final base = _base!;
+    var value = _words.isEmpty ? base : insertDictation(base, _words);
+    var full = false;
+    final limit = maxLength;
+    if (limit != null && value.text.length > limit) {
+      var cut = limit;
+      // Never split an emoji or other surrogate pair.
+      final unit = value.text.codeUnitAt(cut - 1);
+      if (unit >= 0xD800 && unit <= 0xDBFF) cut--;
+      final text = value.text.substring(0, cut);
+      value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+      full = true;
+    }
+    _written = value;
+    controller.value = value;
+    onChanged?.call(value.text);
+    if (full) unawaited(stop());
+  }
+
+  /// The engine stopped by itself after a pause: lock the phrase and listen
+  /// again, so a note can be said in pieces.
+  void _engineStopped() {
+    if (!_listening) return;
+    _lockCurrent();
+    final round = _round;
+    Future<void>.delayed(restartDelay, () {
+      if (_listening && round == _round) unawaited(_listen());
+    });
+  }
+
+  void _lockCurrent() {
+    _locked = _words;
+    _current = '';
+  }
+
+  /// Typing (or anything else changing the field) ends the round; the
+  /// words stay and the typing wins.
+  void _onFieldChanged() {
+    if (_listening && controller.value != _written) unawaited(_finish());
+  }
+
+  void _resetSilence() {
+    _silence?.cancel();
+    _silence = Timer(silenceLimit, () => unawaited(stop()));
+  }
+
+  void _problem(DictationProblem problem) {
+    if (!_listening) return;
+    unawaited(_finish());
+    onProblem?.call(problem);
+  }
+
+  /// The ខ្មែរ / EN tag: the next words in the other language, the words so
+  /// far kept. Remembered for every field.
+  Future<void> switchLanguage(String locale) async {
+    _locale = locale;
+    language?.value = locale;
+    notifyListeners();
+    if (!_listening) return;
+    _lockCurrent();
+    // A new round first, so the old engine's stop is not taken as a pause.
+    _round++;
+    await service.stop();
+    if (_listening) await _listen();
+  }
+
+  /// 🔴: done, keep what was said.
+  Future<void> stop() => _finish();
+
+  /// ✕: throw away this round only; earlier text stays.
+  Future<void> cancel() => _finish(keep: false);
+
+  Future<void> _finish({bool keep = true}) async {
+    if (!_listening) return;
+    _listening = false;
+    _round++;
+    _silence?.cancel();
+    controller.removeListener(_onFieldChanged);
+    final base = _base;
+    if (!keep && base != null && controller.value != base) {
+      controller.value = base;
+      onChanged?.call(base.text);
+    }
+    unawaited(HapticFeedback.mediumImpact());
+    notifyListeners();
+    await service.stop();
+  }
+
+  @override
+  void dispose() {
+    if (_listening) {
+      _listening = false;
+      _silence?.cancel();
+      controller.removeListener(_onFieldChanged);
+      unawaited(service.stop());
+    }
+    super.dispose();
+  }
+}

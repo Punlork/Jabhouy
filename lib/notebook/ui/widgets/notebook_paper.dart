@@ -46,9 +46,6 @@ String notebookDayLabel(AppLocalizations l10n, DateTime day, DateTime today) =>
       _ => l10n.formatDate(day),
     };
 
-String _hhmm(DateTime t) =>
-    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-
 /// One ruled paper page (layout ច): the date button and page number on top,
 /// [notebookLinesPerPage] lines with a red margin, and ‹ n / total › below.
 class NotebookPaper extends StatelessWidget {
@@ -552,17 +549,20 @@ class _EntryRow extends StatelessWidget {
         onTap: onTap,
         child: _Ruled(
           margin: Padding(
-            padding: const EdgeInsets.only(top: 10, left: 2, right: 2),
+            padding: const EdgeInsets.only(top: 7, left: 2, right: 2),
             child: Align(
               alignment: Alignment.topCenter,
               // Large text shrinks the time to the margin, not past it.
+              // 12-hour like the rest of the app: 7:25 over PM (or យប់),
+              // two lines so it fits the narrow margin.
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  _hhmm(entry.writtenAt),
+                  l10n.formatTime(entry.writtenAt).replaceFirst(' ', '\n'),
                   textAlign: TextAlign.center,
                   style: AppTextTheme.hint.copyWith(
                     fontSize: 12.5,
+                    height: 1.15,
                     color: t.textMuted,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),

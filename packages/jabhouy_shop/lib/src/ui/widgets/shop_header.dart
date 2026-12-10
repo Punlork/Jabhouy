@@ -117,6 +117,7 @@ class _SearchBar extends StatelessWidget {
                     fieldLabel: searchHintText ?? l10n.searchItems,
                     controller: controller,
                     onChanged: onChanged,
+                    compact: true,
                   ),
                   prefixIconColor: colorScheme.onSurfaceVariant,
                   // The field only grows to its text and padding, so pad it to 54.

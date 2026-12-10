@@ -15,23 +15,27 @@ typedef PickNotebookCustomer = Future<NotebookCustomer?> Function(
   String? selectedId,
 );
 
-/// Opens the write page over the Notebook tab, sharing its cubit. True once
-/// a note was saved.
+/// Opens the write page over the Notebook tab, sharing its cubit; with
+/// [editing], the same page changes that note. True once a note was saved.
+/// Pass [cubit] from a sheet or dialog, whose route has no NotebookCubit.
 Future<bool?> openNoteWritePage(
   BuildContext context, {
   DateTime Function() clock = DateTime.now,
   bool kinds = false,
   PickNotebookCustomer? pickCustomer,
+  NotebookEntry? editing,
+  NotebookCubit? cubit,
 }) {
-  final cubit = context.read<NotebookCubit>();
+  final notebook = cubit ?? context.read<NotebookCubit>();
   return Navigator.of(context).push<bool>(
     MaterialPageRoute(
       builder: (_) => BlocProvider.value(
-        value: cubit,
+        value: notebook,
         child: NoteWritePage(
           clock: clock,
           kinds: kinds,
           pickCustomer: pickCustomer,
+          editing: editing,
         ),
       ),
     ),
@@ -42,11 +46,15 @@ Future<bool?> openNoteWritePage(
 /// (like Add Debt): the words, the mic, a calculator, and Save. Capture ឃ
 /// stays: with [kinds] on, Save asks the kind and time first. Leaving
 /// without saving keeps the words as the cubit's draft.
+///
+/// With [editing], the page opens on that note's words and customer, and
+/// Save changes the note in place (no kind sheet, no draft).
 class NoteWritePage extends StatefulWidget {
   const NoteWritePage({
     this.clock = DateTime.now,
     this.kinds = false,
     this.pickCustomer,
+    this.editing,
     super.key,
   });
 
@@ -59,31 +67,51 @@ class NoteWritePage extends StatefulWidget {
   /// `Feature.notebookCustomer`: null hides the customer button.
   final PickNotebookCustomer? pickCustomer;
 
+  /// The note being changed; null writes a new one.
+  final NotebookEntry? editing;
+
   @override
   State<NoteWritePage> createState() => _NoteWritePageState();
 }
 
 class _NoteWritePageState extends State<NoteWritePage> {
   late final NotebookCubit _cubit = context.read<NotebookCubit>();
-  late final _text = TextEditingController(text: _cubit.draft);
+  late final NotebookEntry? _editing = widget.editing;
+  late final _text = TextEditingController(
+    text: _editing?.body ?? _cubit.draft,
+  );
   final _focus = FocusNode();
   bool _saving = false;
-  late NotebookCustomer? _customer = _cubit.draftCustomer;
+  late NotebookCustomer? _customer = _startCustomer();
+
+  NotebookCustomer? _startCustomer() {
+    final editing = _editing;
+    if (editing == null) return _cubit.draftCustomer;
+    final id = editing.customerId;
+    if (id == null) return null;
+    // A customer this phone hasn't synced yet still shows, by id.
+    return (id: id, name: editing.customerName ?? '…');
+  }
+
+  void _setCustomer(NotebookCustomer? customer) {
+    _customer = customer;
+    // The draft is for new notes only.
+    if (_editing == null) _cubit.draftCustomer = customer;
+  }
 
   Future<void> _pickCustomer() async {
     _focus.unfocus();
     final picked = await widget.pickCustomer!(context, _customer?.id);
     if (picked == null || !mounted) return;
-    setState(() => _customer = _cubit.draftCustomer = picked);
+    setState(() => _setCustomer(picked));
   }
 
-  void _clearCustomer() =>
-      setState(() => _customer = _cubit.draftCustomer = null);
+  void _clearCustomer() => setState(() => _setCustomer(null));
 
   @override
   void initState() {
     super.initState();
-    _text.addListener(_keepDraft);
+    if (_editing == null) _text.addListener(_keepDraft);
   }
 
   @override
@@ -118,6 +146,23 @@ class _NoteWritePageState extends State<NoteWritePage> {
     setState(() => _saving = true);
     _focus.unfocus();
     try {
+      if (_editing case final entry?) {
+        final result = await _cubit.edit(
+          entry.id,
+          text,
+          // Only when the button is shown: otherwise the customer stays.
+          changeCustomer: widget.pickCustomer != null,
+          customerId: _customer?.id,
+        );
+        if (!mounted) return;
+        switch (result) {
+          case Ok():
+            Navigator.of(context).pop(true);
+          case Err(:final error):
+            showErrorSnackBar(context, error.message);
+        }
+        return;
+      }
       final draft = widget.kinds
           ? await showNotebookSaveSheet(
               context,
@@ -160,7 +205,9 @@ class _NoteWritePageState extends State<NoteWritePage> {
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           icon: const Icon(Icons.arrow_back_rounded),
         ),
-        title: Text(l10n.notebookWriteTitle),
+        title: Text(
+          _editing == null ? l10n.notebookWriteTitle : l10n.notebookEditTitle,
+        ),
       ),
       // In the body, not bottomNavigationBar: the keyboard would hide Save.
       body: SafeArea(
@@ -216,9 +263,14 @@ class _NoteWritePageState extends State<NoteWritePage> {
                       children: [
                         // Draws nothing when Feature.voiceInput is off.
                         MicButton(
-                          fieldLabel: l10n.notebookWriteTitle,
+                          fieldLabel: _editing == null
+                              ? l10n.notebookWriteTitle
+                              : l10n.notebookEditTitle,
                           controller: _text,
+                          big: true,
+                          maxLength: notebookMaxLength,
                         ),
+                        const SizedBox(width: 4),
                         CalculatorButton(
                           onPressed: _saving ? null : _calculate,
                         ),

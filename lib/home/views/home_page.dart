@@ -90,7 +90,10 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
       chromeVisible: _chromeVisible,
     ),
     HomeTab.income => const IncomeView(),
-    HomeTab.notebook => NotebookView(kinds: getIt<FeatureFlags>().isEnabled(Feature.notebookKinds)),
+    HomeTab.notebook => NotebookView(
+      kinds: getIt<FeatureFlags>().isEnabled(Feature.notebookKinds),
+      pickCustomer: _notebookCustomerPicker(),
+    ),
   };
 
   void _onItemTapped(int index) {
@@ -191,14 +194,18 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     openNoteWritePage(
       context,
       kinds: flags.isEnabled(Feature.notebookKinds),
-      // Add Debt's customer picker, so both lists stay one.
-      pickCustomer: flags.isEnabled(Feature.notebookCustomer)
-          ? (context, selectedId) async {
-              final customer = await showCustomerPicker(context, getIt<CreditRepository>(), selectedId: selectedId);
-              return customer == null ? null : (id: customer.id, name: customer.name);
-            }
-          : null,
+      pickCustomer: _notebookCustomerPicker(),
     );
+  }
+
+  /// Add Debt's customer picker, so both lists stay one; null when
+  /// `Feature.notebookCustomer` is off.
+  PickNotebookCustomer? _notebookCustomerPicker() {
+    if (!getIt<FeatureFlags>().isEnabled(Feature.notebookCustomer)) return null;
+    return (context, selectedId) async {
+      final customer = await showCustomerPicker(context, getIt<CreditRepository>(), selectedId: selectedId);
+      return customer == null ? null : (id: customer.id, name: customer.name);
+    };
   }
 
   /// Adds an Item, or edits [item] (from the details sheet). A [barcode]

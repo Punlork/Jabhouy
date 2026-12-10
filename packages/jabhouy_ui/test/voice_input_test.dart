@@ -1,0 +1,389 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jabhouy_l10n/jabhouy_l10n.dart';
+import 'package:jabhouy_ui/jabhouy_ui.dart';
+
+/// A speech engine the test talks through: [say] is the transcript of the
+/// current listen, [pause] is the engine stopping on its own.
+class _FakeSpeech implements SpeechService {
+  _FakeSpeech({this.ok = true});
+
+  final bool ok;
+  final locales = <String>[];
+  int stops = 0;
+  late void Function(String) _onText;
+  late void Function() _onStopped;
+  void Function()? _onMissing;
+
+  void say(String text) => _onText(text);
+  void pause() => _onStopped();
+  void languageMissing() => _onMissing!();
+
+  @override
+  Future<bool> start({
+    required String localeId,
+    required void Function(String text) onText,
+    required void Function(double level) onLevel,
+    required void Function() onStopped,
+    void Function()? onLanguageMissing,
+  }) async {
+    locales.add(localeId);
+    _onText = onText;
+    _onStopped = onStopped;
+    _onMissing = onLanguageMissing;
+    return ok;
+  }
+
+  @override
+  Future<void> stop() async => stops++;
+}
+
+void main() {
+  group('DictationSession', () {
+    late _FakeSpeech speech;
+    late TextEditingController field;
+    late List<String> changes;
+    late List<DictationProblem> problems;
+
+    DictationSession session({
+      VoiceLanguage? language,
+      int? maxLength,
+      String text = '',
+    }) {
+      speech = _FakeSpeech();
+      field = TextEditingController(text: text);
+      changes = [];
+      problems = [];
+      final s = DictationSession(
+        service: speech,
+        controller: field,
+        language: language,
+        maxLength: maxLength,
+        onChanged: changes.add,
+        onProblem: problems.add,
+        restartDelay: Duration.zero,
+      );
+      addTearDown(s.dispose);
+      addTearDown(field.dispose);
+      return s;
+    }
+
+    test('words appear live in the field as they are said', () async {
+      final s = session();
+      await s.start();
+      expect(s.listening, isTrue);
+      expect(speech.locales, ['km-KH']);
+
+      speech.say('ពូ');
+      expect(field.text, 'ពូ');
+      speech.say('ពូ បុល យក ២ កេស');
+      expect(field.text, 'ពូ បុល យក 2 កេស', reason: 'Khmer digits as 0-9');
+      expect(changes.last, field.text);
+    });
+
+    test('a pause locks the phrase and listens again, adding on', () async {
+      final s = session();
+      await s.start();
+      speech
+        ..say('rice')
+        ..pause();
+      await Future<void>.delayed(Duration.zero);
+      expect(s.listening, isTrue, reason: 'keeps listening through a pause');
+      expect(speech.locales, hasLength(2), reason: 'started again');
+      speech.say('5kg');
+      expect(field.text, 'rice 5kg');
+      // The engine correcting the new phrase never touches the locked one.
+      speech.say('5 kilos');
+      expect(field.text, 'rice 5 kilos');
+    });
+
+    test('stop keeps the words; cancel puts the field back', () async {
+      final s = session(text: 'Bol:');
+      await s.start();
+      speech.say('2 cases');
+      await s.stop();
+      expect(s.listening, isFalse);
+      expect(field.text, 'Bol: 2 cases');
+
+      await s.start();
+      speech.say('oops');
+      expect(field.text, 'Bol: 2 cases oops');
+      await s.cancel();
+      expect(field.text, 'Bol: 2 cases', reason: 'only this round goes');
+      expect(changes.last, 'Bol: 2 cases');
+    });
+
+    test('words go in at the cursor', () async {
+      final s = session();
+      field.value = const TextEditingValue(
+        text: 'Coca 1.5L',
+        selection: TextSelection.collapsed(offset: 4),
+      );
+      await s.start();
+      speech.say('cola');
+      expect(field.text, 'Coca cola 1.5L');
+    });
+
+    test('typing while listening ends it and keeps both', () async {
+      final s = session();
+      await s.start();
+      speech.say('rice');
+      field.text = 'rice!';
+      await Future<void>.delayed(Duration.zero);
+      expect(s.listening, isFalse);
+      speech.say('ignored');
+      expect(field.text, 'rice!');
+    });
+
+    test('the language tag switches, keeps the words, is remembered', () async {
+      final language = VoiceLanguage();
+      final s = session(language: language);
+      await s.start();
+      speech.say('កាហ្វេ');
+      await s.switchLanguage(VoiceLanguage.english);
+      expect(s.listening, isTrue);
+      expect(speech.locales, ['km-KH', 'en-US']);
+      expect(language.value, 'en-US');
+      speech.say('large');
+      expect(field.text, 'កាហ្វេ large');
+    });
+
+    test('opens in the last language picked', () async {
+      final s = session(language: VoiceLanguage('en-US'));
+      await s.start();
+      expect(speech.locales, ['en-US']);
+    });
+
+    test('stops at the field limit, keeping what fits', () async {
+      final s = session(maxLength: 10);
+      await s.start();
+      speech.say('rice sugar salt');
+      expect(field.text, 'rice sugar');
+      expect(s.listening, isFalse);
+    });
+
+    test('never cuts an emoji in half at the limit', () async {
+      final s = session(maxLength: 3);
+      await s.start();
+      speech.say('ab😀');
+      expect(field.text, 'ab');
+    });
+
+    test('no engine: a problem, and nothing is listening', () async {
+      final s = session();
+      speech = _FakeSpeech(ok: false);
+      final s2 = DictationSession(
+        service: speech,
+        controller: field,
+        onProblem: problems.add,
+      );
+      addTearDown(s2.dispose);
+      await s2.start();
+      expect(s2.listening, isFalse);
+      expect(problems, [DictationProblem.unavailable]);
+      expect(s.listening, isFalse);
+    });
+
+    test('language missing: stops, keeps words, says so', () async {
+      final s = session();
+      await s.start();
+      speech
+        ..say('rice')
+        ..languageMissing();
+      await Future<void>.delayed(Duration.zero);
+      expect(s.listening, isFalse);
+      expect(field.text, 'rice');
+      expect(problems, [DictationProblem.languageMissing]);
+    });
+  });
+
+  group('MicButton', () {
+    Future<_FakeSpeech> pump(
+      WidgetTester tester, {
+      required TextEditingController field,
+      bool big = false,
+      bool compact = false,
+      bool scoped = true,
+      double textScale = 1,
+      Size? size,
+    }) async {
+      if (size != null) {
+        tester.view.physicalSize = size * 3;
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+      }
+      final speech = _FakeSpeech();
+      final mic = MicButton(
+        fieldLabel: 'Name',
+        controller: field,
+        big: big,
+        compact: compact,
+      );
+      final input = TextField(
+        controller: field,
+        decoration: InputDecoration(suffixIcon: big ? null : mic),
+      );
+      Widget body = Column(children: [input, if (big) mic]);
+      if (scoped) {
+        body = VoiceScope(
+          service: speech,
+          language: VoiceLanguage(),
+          child: body,
+        );
+      }
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            locale: const Locale('km'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: body),
+          ),
+        ),
+      );
+      return speech;
+    }
+
+    testWidgets('hidden without a VoiceScope', (tester) async {
+      final field = TextEditingController();
+      addTearDown(field.dispose);
+      await pump(tester, field: field, scoped: false);
+      expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
+    });
+
+    testWidgets('tap: red stop, ខ្មែរ tag and ✕; words live; stop keeps', (
+      tester,
+    ) async {
+      final field = TextEditingController(text: 'កាហ្វេ');
+      addTearDown(field.dispose);
+      final speech = await pump(tester, field: field);
+
+      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      await tester.pump();
+      expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+      expect(find.text('ខ្មែរ'), findsOneWidget);
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+      speech.say('ទឹកក្រូច');
+      await tester.pump();
+      expect(
+        field.text,
+        'កាហ្វេ ទឹកក្រូច',
+        reason: 'live, after what was typed',
+      );
+
+      await tester.tap(find.byIcon(Icons.stop_rounded));
+      await tester.pump();
+      expect(find.byIcon(Icons.mic_none_rounded), findsOneWidget);
+      expect(field.text, 'កាហ្វេ ទឹកក្រូច');
+    });
+
+    testWidgets('✕ takes back this round', (tester) async {
+      final field = TextEditingController(text: 'rice');
+      addTearDown(field.dispose);
+      final speech = await pump(tester, field: field);
+      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      await tester.pump();
+      speech.say('oops');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump();
+      expect(field.text, 'rice');
+    });
+
+    testWidgets('the tag switches to EN', (tester) async {
+      final field = TextEditingController();
+      addTearDown(field.dispose);
+      final speech = await pump(tester, field: field);
+      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      await tester.pump();
+      await tester.tap(find.text('ខ្មែរ'));
+      await tester.pump();
+      expect(find.text('EN'), findsOneWidget);
+      expect(speech.locales, ['km-KH', 'en-US']);
+    });
+
+    testWidgets('a search box shows only the stop', (tester) async {
+      final field = TextEditingController();
+      addTearDown(field.dispose);
+      await pump(tester, field: field, compact: true);
+      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      await tester.pump();
+      expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+      expect(find.text('ខ្មែរ'), findsNothing);
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
+    });
+
+    testWidgets('big: a 56 px mic, then a 56 px stop', (tester) async {
+      final field = TextEditingController();
+      addTearDown(field.dispose);
+      await pump(tester, field: field, big: true);
+      Size sizeOf(IconData icon) => tester.getSize(
+        find.ancestor(of: find.byIcon(icon), matching: find.byType(IconButton)),
+      );
+      expect(sizeOf(Icons.mic_rounded).width, greaterThanOrEqualTo(56));
+      await tester.tap(find.byIcon(Icons.mic_rounded));
+      await tester.pump();
+      expect(sizeOf(Icons.stop_rounded).width, greaterThanOrEqualTo(56));
+    });
+
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('320x568, Khmer, text $scale: listening fits a field', (
+        tester,
+      ) async {
+        final field = TextEditingController(text: 'ពូ បុល យកទឹក');
+        addTearDown(field.dispose);
+        await pump(
+          tester,
+          field: field,
+          textScale: scale,
+          size: const Size(320, 568),
+        );
+        await tester.tap(find.byIcon(Icons.mic_none_rounded));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('VoiceLanguage', () {
+    test('a saved value that is not EN falls back to Khmer', () {
+      expect(VoiceLanguage().value, 'km-KH');
+      expect(VoiceLanguage('en-US').value, 'en-US');
+      expect(VoiceLanguage('fr-FR').value, 'km-KH');
+    });
+  });
+
+  group('insertDictation', () {
+    TextEditingValue at(String text, int start, [int? end]) => TextEditingValue(
+      text: text,
+      selection: TextSelection(baseOffset: start, extentOffset: end ?? start),
+    );
+
+    test('appends to an unfocused field with a space', () {
+      final v = insertDictation(const TextEditingValue(text: 'Coca'), 'cola');
+      expect(v.text, 'Coca cola');
+      expect(v.selection.baseOffset, 9);
+    });
+
+    test('empty field gets the words alone', () {
+      expect(insertDictation(TextEditingValue.empty, 'cola').text, 'cola');
+    });
+
+    test('inserts at the cursor, spaced from the words around it', () {
+      final v = insertDictation(at('Coca 1.5L', 4), 'cola');
+      expect(v.text, 'Coca cola 1.5L');
+      expect(v.selection.baseOffset, 9);
+    });
+
+    test('replaces a selection; no space needed before a space', () {
+      expect(
+        insertDictation(at('Coca pepsi', 5, 10), 'cola').text,
+        'Coca cola',
+      );
+      expect(insertDictation(at('ab', 1), 'X').text, 'a X b');
+    });
+  });
+}

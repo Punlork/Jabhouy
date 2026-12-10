@@ -120,8 +120,14 @@ class NotebookRepository {
 
   /// New words for a live entry of the Current Shop, by its writer or any
   /// owner or editor; the change is stamped with who made it. The same
-  /// rules as [write]. Unchanged words queue nothing.
-  Future<Result<void>> edit(String id, String body) async {
+  /// rules as [write]. With [changeCustomer], [customerId] replaces the
+  /// customer (null clears it). Nothing changed queues nothing.
+  Future<Result<void>> edit(
+    String id,
+    String body, {
+    bool changeCustomer = false,
+    String? customerId,
+  }) async {
     if (!canWrite) return const Err(_viewerCannotWrite);
     final text = cleanNotebookText(body);
     if (isBlankNotebookText(text)) {
@@ -134,7 +140,8 @@ class NotebookRepository {
     }
     final before = await _dao.entryById(id);
     if (before == null) return const Err(_notFound);
-    if (before.body == text) return const Ok(null);
+    final customerChanged = changeCustomer && before.customerId != customerId;
+    if (before.body == text && !customerChanged) return const Ok(null);
     final now = _clock();
     final changed = await _dao.updateBody(
       _shopId,
@@ -142,6 +149,7 @@ class NotebookRepository {
       text,
       now,
       _scope.userId,
+      customerId: customerChanged ? Value(customerId) : const Value.absent(),
     );
     if (changed == 0) return const Err(_notFound);
     await _queue(id, SyncOperation.update, now);
