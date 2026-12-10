@@ -201,6 +201,44 @@ void main() {
       expect((await jobs()).single.localId, id, reason: 'folded into one');
     });
 
+    test(
+      'a customer change is saved; without changeCustomer it stays',
+      () async {
+        final synced = build(MemberRole.owner, syncs: true);
+        final id = _value(
+          await synced.write(
+            body: 'ice',
+            kind: NotebookKind.note,
+            customerId: 'c1',
+          ),
+        ).id;
+        Future<String?> customer() async =>
+            (await db.select(db.notebookEntryTable).getSingle()).customerId;
+
+        expect(await synced.edit(id, 'ice 2'), isA<Ok<void>>());
+        expect(await customer(), 'c1', reason: 'kept when not asked');
+
+        await db.delete(db.outboxEntries).go();
+        expect(
+          await synced.edit(
+            id,
+            'ice 2',
+            changeCustomer: true,
+            customerId: 'c2',
+          ),
+          isA<Ok<void>>(),
+        );
+        expect(await customer(), 'c2');
+        expect(await jobs(), hasLength(1), reason: 'only the customer changed');
+
+        expect(
+          await synced.edit(id, 'ice 2', changeCustomer: true),
+          isA<Ok<void>>(),
+        );
+        expect(await customer(), isNull, reason: 'null clears it');
+      },
+    );
+
     test('unchanged words queue nothing', () async {
       final synced = build(MemberRole.owner, syncs: true);
       final id = _value(

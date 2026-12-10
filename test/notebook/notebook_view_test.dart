@@ -81,7 +81,11 @@ void main() {
     final view = BlocProvider.value(
       value: cubit,
       child: Scaffold(
-        body: NotebookView(clock: () => now, kinds: kinds),
+        body: NotebookView(
+          clock: () => now,
+          kinds: kinds,
+          pickCustomer: pickCustomer,
+        ),
         floatingActionButton: Builder(
           builder: (context) => TextButton(
             onPressed: () => openNoteWritePage(
@@ -322,24 +326,28 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
+      // The whole write page, on the note's words, not a dialog.
+      expect(find.byType(NoteWritePage), findsOneWidget);
       expect(find.text('Edit note'), findsOneWidget);
-      await tester.enterText(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.byType(TextField),
-        ),
-        'rice 10kg',
-      );
+      expect(find.byType(AlertDialog), findsNothing);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, 'rice 5kg');
+      await tester.enterText(find.byType(TextField), 'rice 10kg');
       await tester.pump();
-      await tester.tap(find.text('Save'));
+      await tester.tap(pageSave());
       await tester.pumpAndSettle();
       await settle(tester);
 
+      // Back on the page, the entry sheet closed.
+      expect(find.byType(NoteWritePage), findsNothing);
       expect(find.text('rice 10kg'), findsOneWidget);
       expect(find.text('rice 5kg'), findsNothing);
+      final notes = await tester.runAsync(() => repo.watchEntries().first);
+      expect(notes!.single.body, 'rice 10kg');
+      expect(cubit.draft, isEmpty, reason: 'editing is not the new-note draft');
     });
 
-    testWidgets('Cancel leaves the note as it was', (tester) async {
+    testWidgets('Back leaves the note as it was', (tester) async {
       final repo = build(MemberRole.owner);
       await repo.write(body: 'keep me', kind: NotebookKind.note);
       final cubit = NotebookCubit(repo)..start();
@@ -350,15 +358,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.byType(TextField),
-        ),
-        'changed',
-      );
-      await tester.tap(find.text('Cancel'));
+      await tester.enterText(find.byType(TextField), 'changed');
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
       await tester.pumpAndSettle();
+      expect(cubit.draft, isEmpty, reason: 'nothing kept as a draft');
       final notes = await tester.runAsync(() => repo.watchEntries().first);
       expect(notes!.single.body, 'keep me');
     });
@@ -373,17 +376,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.byType(TextField),
-        ),
-        '   ',
-      );
+      await tester.enterText(find.byType(TextField), '   ');
       await tester.pump();
-      final save = tester.widget<TextButton>(
-        find.widgetWithText(TextButton, 'Save'),
-      );
+      final save = tester.widget<FilledButton>(pageSave());
       expect(save.onPressed, isNull);
     });
 
@@ -409,13 +404,13 @@ void main() {
       await openWriter(tester);
 
       await tester.tap(find.byIcon(Icons.mic_rounded));
-      await tester.pumpAndSettle();
+      await tester.pump();
       speech.say!('ពូ បុល យកទឹក ២ កេស');
       await tester.pump();
-      await tester.tap(find.text('Use this text'));
+      await tester.tap(find.byIcon(Icons.stop_rounded));
       await tester.pumpAndSettle();
 
-      // The voice sheet writes Khmer digits as 0-9, like everywhere else.
+      // Words land in the field live, Khmer digits as 0-9 like everywhere.
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.controller!.text, 'ពូ បុល យកទឹក 2 កេស');
       expect(cubit.draft, 'ពូ បុល យកទឹក 2 កេស', reason: 'kept as the draft');
@@ -436,10 +431,10 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'rice');
       await tester.tap(find.byIcon(Icons.mic_rounded));
-      await tester.pumpAndSettle();
+      await tester.pump();
       speech.say!('5kg');
       await tester.pump();
-      await tester.tap(find.text('Use this text'));
+      await tester.tap(find.byIcon(Icons.stop_rounded));
       await tester.pumpAndSettle();
 
       final field = tester.widget<TextField>(find.byType(TextField));
@@ -530,6 +525,60 @@ void main() {
       await pumpView(tester, cubit);
       await openWriter(tester);
       expect(find.byIcon(Icons.person_outline_rounded), findsNothing);
+    });
+
+    testWidgets("Edit opens on the note's customer; a new pick is saved", (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        await addCustomer('c1', 'Bol');
+        await addCustomer('c2', 'Dara');
+      });
+      final repo = build(MemberRole.owner);
+      await tester.runAsync(
+        () =>
+            repo.write(body: 'ice', kind: NotebookKind.note, customerId: 'c1'),
+      );
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      String? offered;
+      await pumpView(
+        tester,
+        cubit,
+        pickCustomer: (context, selectedId) async {
+          offered = selectedId;
+          return (id: 'c2', name: 'Dara');
+        },
+      );
+
+      await tester.tap(find.textContaining('ice'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(NoteWritePage),
+          matching: find.text('Bol'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NoteWritePage),
+          matching: find.text('Bol'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(offered, 'c1', reason: 'the picker opens on the current one');
+      await tester.tap(pageSave());
+      await tester.pumpAndSettle();
+      await settle(tester);
+
+      final saved = await tester.runAsync(() => repo.watchEntries().first);
+      expect(saved!.single.customerId, 'c2');
+      expect(saved.single.body, 'ice');
+      expect(cubit.draftCustomer, isNull, reason: 'not the new-note draft');
     });
 
     testWidgets('pick, write, Save: the page shows the name first', (

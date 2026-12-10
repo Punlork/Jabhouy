@@ -102,16 +102,17 @@ class NotebookDao {
     return _upsert(shopId, row);
   }
 
-  /// New words for the Shop's live entry, stamped with who and when; the
-  /// number of rows changed, 0 when [id] is unknown, deleted or another
-  /// Shop's.
+  /// New words (and, when [customerId] is present, the customer) for the
+  /// Shop's live entry, stamped with who and when; the number of rows
+  /// changed, 0 when [id] is unknown, deleted or another Shop's.
   Future<int> updateBody(
     String shopId,
     String id,
     String body,
     DateTime now,
-    String? userId,
-  ) =>
+    String? userId, {
+    Value<String?> customerId = const Value.absent(),
+  }) =>
       (_db.update(_db.notebookEntryTable)..where(
             (e) =>
                 e.id.equals(id) &
@@ -121,6 +122,7 @@ class NotebookDao {
           .write(
             NotebookEntryTableCompanion(
               body: Value(body),
+              customerId: customerId,
               updatedAt: Value(now),
               updatedBy: Value(userId),
             ),

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:jabhouy/notebook/data/notebook_repository.dart';
 import 'package:jabhouy/notebook/logic/notebook_pages.dart';
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
 import 'package:jabhouy/notebook/ui/bloc/notebook_cubit.dart';
+import 'package:jabhouy/notebook/ui/views/note_write_page.dart';
 import 'package:jabhouy/notebook/ui/widgets/notebook_paper.dart';
-import 'package:jabhouy/notebook/ui/widgets/utf16_length_formatter.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
@@ -18,6 +17,7 @@ class NotebookView extends StatelessWidget {
   const NotebookView({
     this.clock = DateTime.now,
     this.kinds = false,
+    this.pickCustomer,
     super.key,
   });
 
@@ -26,6 +26,9 @@ class NotebookView extends StatelessWidget {
 
   /// `Feature.notebookKinds`: chips, the save sheet and kind labels.
   final bool kinds;
+
+  /// `Feature.notebookCustomer`: lets Edit change the note's customer.
+  final PickNotebookCustomer? pickCustomer;
 
   @override
   Widget build(BuildContext context) {
@@ -81,6 +84,7 @@ class NotebookView extends StatelessWidget {
                   today: dateOnly(clock()),
                   narrowed: state.narrowed,
                   kinds: kinds,
+                  pickCustomer: pickCustomer,
                 ),
               ),
               // Writing is the tab's add button (openNoteWritePage).
@@ -111,12 +115,14 @@ class _Pages extends StatefulWidget {
     required this.today,
     required this.narrowed,
     required this.kinds,
+    this.pickCustomer,
   });
 
   final List<NotebookPage> pages;
   final DateTime today;
   final bool narrowed;
   final bool kinds;
+  final PickNotebookCustomer? pickCustomer;
 
   @override
   State<_Pages> createState() => _PagesState();
@@ -168,8 +174,12 @@ class _PagesState extends State<_Pages> {
     _go(pageIndexForDay(pages, day));
   }
 
-  void _open(NotebookEntry entry) =>
-      showNotebookEntry(context, entry, kinds: widget.kinds);
+  void _open(NotebookEntry entry) => showNotebookEntry(
+    context,
+    entry,
+    kinds: widget.kinds,
+    pickCustomer: widget.pickCustomer,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +211,7 @@ Future<void> showNotebookEntry(
   BuildContext context,
   NotebookEntry entry, {
   bool kinds = false,
+  PickNotebookCustomer? pickCustomer,
 }) {
   final cubit = context.read<NotebookCubit>();
   final l10n = context.l10n;
@@ -218,16 +229,19 @@ Future<void> showNotebookEntry(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
+                      // The whole write page, as for a new note: room to
+                      // read, the big mic, the calculator and the customer.
                       onPressed: () async {
-                        final words = await _editWords(sheet, entry.body);
-                        if (words == null || !sheet.mounted) return;
-                        final result = await cubit.edit(entry.id, words);
-                        if (!sheet.mounted) return;
-                        if (result case Err(:final error)) {
-                          showErrorSnackBar(sheet, error.message);
-                          return;
+                        final saved = await openNoteWritePage(
+                          sheet,
+                          kinds: kinds,
+                          pickCustomer: pickCustomer,
+                          editing: entry,
+                          cubit: cubit,
+                        );
+                        if ((saved ?? false) && sheet.mounted) {
+                          Navigator.pop(sheet);
                         }
-                        Navigator.pop(sheet);
                       },
                       icon: const Icon(Icons.edit_outlined),
                       label: Text(l10n.edit),
@@ -372,73 +386,6 @@ class _NotSaved extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// The note's words to change, with the same limit and mic as the write
-/// bar; null for Cancel.
-Future<String?> _editWords(BuildContext context, String body) =>
-    showDialog<String>(
-      context: context,
-      builder: (dialog) => _EditDialog(body: body),
-    );
-
-class _EditDialog extends StatefulWidget {
-  const _EditDialog({required this.body});
-
-  final String body;
-
-  @override
-  State<_EditDialog> createState() => _EditDialogState();
-}
-
-class _EditDialogState extends State<_EditDialog> {
-  late final _text = TextEditingController(text: widget.body);
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return AlertDialog(
-      title: Text(l10n.notebookEditTitle),
-      content: TextField(
-        controller: _text,
-        autofocus: true,
-        minLines: 3,
-        maxLines: 8,
-        inputFormatters: const [
-          Utf16LengthLimitingFormatter(notebookMaxLength),
-        ],
-        textInputAction: TextInputAction.newline,
-        style: AppTextTheme.body,
-        decoration: InputDecoration(
-          suffixIcon: MicButton(
-            fieldLabel: l10n.notebookEditTitle,
-            controller: _text,
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.cancel),
-        ),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _text,
-          builder: (context, value, _) => TextButton(
-            onPressed: value.text.trim().isEmpty
-                ? null
-                : () => Navigator.pop(context, value.text),
-            child: Text(l10n.save),
-          ),
-        ),
-      ],
     );
   }
 }

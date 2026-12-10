@@ -113,8 +113,17 @@ class NotebookCubit extends Cubit<NotebookState> {
     customerId: customerId,
   );
 
-  Future<Result<void>> edit(String id, String body) =>
-      _repository.edit(id, body);
+  Future<Result<void>> edit(
+    String id,
+    String body, {
+    bool changeCustomer = false,
+    String? customerId,
+  }) => _repository.edit(
+    id,
+    body,
+    changeCustomer: changeCustomer,
+    customerId: customerId,
+  );
 
   Future<Result<void>> delete(String id) => _repository.delete(id);
 
