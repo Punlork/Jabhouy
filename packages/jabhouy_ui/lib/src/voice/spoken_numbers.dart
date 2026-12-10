@@ -70,6 +70,10 @@ String normalizeSpokenNumbers(String text) {
     gap = '';
     run.addAll(parsed.tokens);
     if (parsed.unit case final unit?) {
+      // With a unit it is a quantity: `មួយរៀល` is 1 រៀល.
+      if (run.length == 1 && run.single.lone) {
+        run[0] = _Token(run.single.value, run.single.source);
+      }
       flush();
       out
         ..write(' ')

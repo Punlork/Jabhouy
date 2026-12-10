@@ -9,12 +9,19 @@ class _FakeSpeech implements SpeechService {
   _FakeSpeech({this.ok = true});
 
   final bool ok;
+
+  /// What the next starts answer, before falling back to [ok].
+  final answers = <bool>[];
   final locales = <String>[];
   int stops = 0;
   late void Function(String) _onText;
   late void Function() _onStopped;
   late void Function(double) _onLevel;
   void Function()? _onMissing;
+  void Function()? _onPhraseDone;
+
+  /// The engine finished a phrase and goes on listening.
+  void phraseDone() => _onPhraseDone!();
 
   void say(String text) => _onText(text);
   void loud(double level) => _onLevel(level);
@@ -28,13 +35,15 @@ class _FakeSpeech implements SpeechService {
     required void Function(double level) onLevel,
     required void Function() onStopped,
     void Function()? onLanguageMissing,
+    void Function()? onPhraseDone,
   }) async {
     locales.add(localeId);
     _onText = onText;
     _onStopped = onStopped;
     _onLevel = onLevel;
     _onMissing = onLanguageMissing;
-    return ok;
+    _onPhraseDone = onPhraseDone;
+    return answers.isEmpty ? ok : answers.removeAt(0);
   }
 
   @override
@@ -52,6 +61,7 @@ void main() {
       VoiceLanguage? language,
       int? maxLength,
       String text = '',
+      Duration deafLimit = const Duration(seconds: 4),
     }) {
       speech = _FakeSpeech();
       field = TextEditingController(text: text);
@@ -65,6 +75,7 @@ void main() {
         onChanged: changes.add,
         onProblem: problems.add,
         restartDelay: Duration.zero,
+        deafLimit: deafLimit,
       );
       addTearDown(s.dispose);
       addTearDown(field.dispose);
@@ -98,6 +109,137 @@ void main() {
       // The engine correcting the new phrase never touches the locked one.
       speech.say('5 kilos');
       expect(field.text, 'rice 5 kilos');
+    });
+
+    group('talking on after a pause (device test, 10 Dec)', () {
+      Future<void> settle() async {
+        for (var i = 0; i < 10; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+
+      test('a refused restart is tried again, and words keep coming', () async {
+        final s = session();
+        await s.start();
+        speech
+          ..say('rice')
+          ..answers.addAll([false, false])
+          ..pause();
+        await settle();
+        expect(s.listening, isTrue, reason: 'no "no voice" message');
+        expect(problems, isEmpty);
+        expect(speech.locales, hasLength(4), reason: 'first + 2 refused + ok');
+        speech.say('5kg');
+        expect(field.text, 'rice 5kg');
+      });
+
+      test('an engine that stops before any sound is started again', () async {
+        final s = session();
+        await s.start();
+        speech
+          ..say('rice')
+          ..pause();
+        await settle();
+        // The new listen dies at once (Android "busy"): not a pause.
+        speech.pause();
+        await settle();
+        expect(s.listening, isTrue);
+        expect(speech.locales, hasLength(3));
+        speech.say('sugar');
+        expect(field.text, 'rice sugar');
+      });
+
+      testWidgets('a started engine that hears nothing is started again', (
+        tester,
+      ) async {
+        final s = session(deafLimit: const Duration(seconds: 2));
+        await s.start();
+        speech
+          ..say('rice')
+          ..pause();
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(speech.locales, hasLength(2));
+        // No sound, no words from the second listen.
+        await tester.pump(const Duration(seconds: 3));
+        expect(speech.locales, hasLength(3), reason: 'started again');
+        expect(s.listening, isTrue);
+        speech.loud(0.5);
+        await tester.pump(const Duration(seconds: 3));
+        expect(speech.locales, hasLength(3), reason: 'it hears: leave it');
+        await s.stop();
+      });
+
+      test('gives up after a few refusals, keeping the words', () async {
+        final s = session();
+        await s.start();
+        speech
+          ..say('rice')
+          ..answers.addAll(List.filled(10, false))
+          ..pause();
+        await settle();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await settle();
+        expect(s.listening, isFalse);
+        expect(field.text, 'rice');
+        expect(problems, isEmpty, reason: 'quietly: the words are safe');
+      });
+
+      test('the first start failing still says no voice', () async {
+        final s = session();
+        speech.answers.add(false);
+        await s.start();
+        expect(s.listening, isFalse);
+        expect(problems, [DictationProblem.unavailable]);
+      });
+    });
+
+    group('a phrase ends but the engine goes on (device test, 10 Dec)', () {
+      test('the next phrase is added, not put in place of the last', () async {
+        final s = session();
+        await s.start();
+        speech
+          ..say('មួយរៀល')
+          ..phraseDone()
+          // Android starts the next phrase from empty.
+          ..say('ពីរ')
+          ..say('ពីររៀល');
+        expect(field.text, '1 រៀល 2 រៀល');
+        expect(speech.locales, hasLength(1), reason: 'same listen');
+      });
+
+      test('an engine that repeats the last phrase: kept once', () async {
+        final s = session();
+        await s.start();
+        speech
+          ..say('rice')
+          ..phraseDone()
+          ..say('rice');
+        expect(field.text, 'rice');
+        speech.say('rice sugar');
+        expect(field.text, 'rice sugar');
+      });
+
+      test('the same words said again as a new phrase stay', () async {
+        final s = session();
+        await s.start();
+        speech
+          ..say('ពីររៀល')
+          ..phraseDone()
+          ..say('ពីរ')
+          ..say('ពីររៀល');
+        expect(field.text, '2 រៀល 2 រៀល');
+      });
+
+      test('cancel still takes back every phrase of the round', () async {
+        final s = session(text: 'note:');
+        await s.start();
+        speech
+          ..say('one')
+          ..phraseDone()
+          ..say('two');
+        await s.cancel();
+        expect(field.text, 'note:');
+      });
     });
 
     test('a number said across a pause still joins up', () async {

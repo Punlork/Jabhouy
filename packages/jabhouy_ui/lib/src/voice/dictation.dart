@@ -36,6 +36,8 @@ class DictationSession extends ChangeNotifier {
     this.onProblem,
     this.silenceLimit = const Duration(seconds: 30),
     this.restartDelay = const Duration(milliseconds: 200),
+    this.deafLimit = const Duration(seconds: 4),
+    this.maxRetries = 5,
   });
 
   final SpeechService service;
@@ -58,6 +60,16 @@ class DictationSession extends ChangeNotifier {
   /// The pause before the engine is started again after it stopped itself.
   final Duration restartDelay;
 
+  /// A started engine that sends no sound and no words for this long has
+  /// not really started (Android can refuse quietly): start it again.
+  final Duration deafLimit;
+
+  /// Failed starts in a row before giving up; the words stay.
+  final int maxRetries;
+
+  int _failures = 0;
+  Timer? _deaf;
+
   bool _listening = false;
   bool get listening => _listening;
 
@@ -78,6 +90,13 @@ class DictationSession extends ChangeNotifier {
 
   /// The phrase being said now, as heard: the engine may still correct it.
   String _current = '';
+
+  /// The engine's text at its last phrase end in this listen; dropped if
+  /// the engine repeats it before the next phrase.
+  String _echo = '';
+
+  /// The engine's last text as it sent it, before [_echo] is dropped.
+  String _rawCurrent = '';
 
   /// What this session last wrote, to tell it apart from typing.
   TextEditingValue? _written;
@@ -100,36 +119,104 @@ class DictationSession extends ChangeNotifier {
     _written = controller.value;
     _locked = '';
     _current = '';
+    _echo = '';
     controller.addListener(_onFieldChanged);
     _resetSilence();
     unawaited(HapticFeedback.mediumImpact());
     notifyListeners();
-    await _listen();
+    _failures = 0;
+    await _listen(first: true);
   }
 
-  Future<void> _listen() async {
+  /// Starts the engine. The first start failing means no voice on this
+  /// phone; a later one (after a pause) is tried again quietly.
+  Future<void> _listen({bool first = false}) async {
     final round = ++_round;
-    final ok = await service.start(
-      localeId: _locale,
-      onText: (text) {
-        if (round == _round) _heard(text);
-      },
-      onLevel: (value) {
-        if (round == _round) level.value = value;
-      },
-      onStopped: () {
-        if (round == _round) _engineStopped();
-      },
-      onLanguageMissing: () {
-        if (round == _round) _problem(DictationProblem.languageMissing);
-      },
-    );
-    if (!ok && round == _round) _problem(DictationProblem.unavailable);
+    _echo = '';
+    _rawCurrent = '';
+    _deaf?.cancel();
+    // Sound or words from the engine: it really is listening.
+    var alive = false;
+    void heardSomething() {
+      alive = true;
+      _failures = 0;
+      _deaf?.cancel();
+    }
+
+    bool ok;
+    try {
+      ok = await service.start(
+        localeId: _locale,
+        onText: (text) {
+          if (round != _round) return;
+          heardSomething();
+          _heard(text);
+        },
+        onLevel: (value) {
+          if (round != _round) return;
+          heardSomething();
+          level.value = value;
+        },
+        onStopped: () {
+          if (round != _round) return;
+          // Stopped before a sound: a refused start, not a pause.
+          alive ? _engineStopped() : _retry();
+        },
+        onLanguageMissing: () {
+          if (round == _round) _problem(DictationProblem.languageMissing);
+        },
+        onPhraseDone: () {
+          if (round != _round || !_listening) return;
+          _echo = _rawCurrent;
+          _lockCurrent();
+        },
+      );
+    } on Exception {
+      ok = false;
+    }
+    if (round != _round || !_listening) return;
+    if (!ok) {
+      first ? _problem(DictationProblem.unavailable) : _retry();
+      return;
+    }
+    if (!alive) {
+      _deaf = Timer(deafLimit, () {
+        if (round != _round || !_listening || alive) return;
+        unawaited(service.stop());
+        _retry();
+      });
+    }
+  }
+
+  /// The engine did not start: try again a little later, a few times.
+  void _retry() {
+    if (!_listening) return;
+    _lockCurrent();
+    _failures++;
+    if (_failures > maxRetries) {
+      unawaited(stop());
+      return;
+    }
+    final round = ++_round;
+    Future<void>.delayed(restartDelay * (_failures + 1), () {
+      if (_listening && round == _round) unawaited(_listen());
+    });
   }
 
   void _heard(String text) {
     if (!_listening) return;
-    final spoken = text.trim();
+    var spoken = text.trim();
+    _rawCurrent = spoken;
+    // Some engines repeat the finished phrase at the start of the next:
+    // keep it once.
+    final echo = _echo;
+    // The finished phrase alone, straight after it ended: nothing new yet.
+    if (echo.isNotEmpty && _current.isEmpty && spoken == echo) return;
+    if (echo.isNotEmpty &&
+        spoken.length > echo.length &&
+        spoken.startsWith(echo)) {
+      spoken = spoken.substring(echo.length).trim();
+    }
     if (spoken == _current) return;
     _current = spoken;
     _resetSilence();
@@ -218,6 +305,7 @@ class DictationSession extends ChangeNotifier {
     _round++;
     level.value = 0;
     _silence?.cancel();
+    _deaf?.cancel();
     controller.removeListener(_onFieldChanged);
     final base = _base;
     if (!keep && base != null && controller.value != base) {
@@ -234,6 +322,7 @@ class DictationSession extends ChangeNotifier {
     if (_listening) {
       _listening = false;
       _silence?.cancel();
+      _deaf?.cancel();
       controller.removeListener(_onFieldChanged);
       unawaited(service.stop());
     }
