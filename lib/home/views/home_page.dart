@@ -187,7 +187,18 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
 
   /// The note page, like Add Debt; the Notebook used to write in a bar.
   void _openNoteWriter() {
-    openNoteWritePage(context, kinds: getIt<FeatureFlags>().isEnabled(Feature.notebookKinds));
+    final flags = getIt<FeatureFlags>();
+    openNoteWritePage(
+      context,
+      kinds: flags.isEnabled(Feature.notebookKinds),
+      // Add Debt's customer picker, so both lists stay one.
+      pickCustomer: flags.isEnabled(Feature.notebookCustomer)
+          ? (context, selectedId) async {
+              final customer = await showCustomerPicker(context, getIt<CreditRepository>(), selectedId: selectedId);
+              return customer == null ? null : (id: customer.id, name: customer.name);
+            }
+          : null,
+    );
   }
 
   /// Adds an Item, or edits [item] (from the details sheet). A [barcode]

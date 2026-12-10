@@ -46,6 +46,12 @@ enum Feature {
   /// kind under each note. Off: one tap saves a plain note now, and every
   /// note shows as a note. The data keeps its kind either way.
   notebookKinds,
+
+  /// A customer on a note: the picker on the write page, the name on the
+  /// page, search by it. Off in production until jabhouy-api stores
+  /// `customerId` on notes; before that it stays on the phone it was
+  /// written on.
+  notebookCustomer,
 }
 
 /// Answers whether a [Feature] is on.
@@ -87,6 +93,8 @@ final class BuildTimeFeatureFlags implements FeatureFlags {
         Feature.notebook => const bool.fromEnvironment('FEATURE_NOTEBOOK'),
         Feature.notebookKinds =>
           const bool.fromEnvironment('FEATURE_NOTEBOOK_KINDS'),
+        Feature.notebookCustomer =>
+          const bool.fromEnvironment('FEATURE_NOTEBOOK_CUSTOMER'),
       };
 }
 

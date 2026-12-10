@@ -1042,6 +1042,10 @@
   "@calculatorUse": {
     "description": "Calculator sheet: puts the result into the field"
   },
+  "notebookCustomer": "អតិថិជន (មិនចាំបាច់)",
+  "@notebookCustomer": {
+    "description": "Write page: button to pick the customer a note is about"
+  },
   "voiceUse": "ប្រើអត្ថបទនេះ",
   "@voiceUse": {
     "description": "Confirms the voice transcript"

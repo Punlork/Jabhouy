@@ -1652,6 +1652,12 @@ abstract class AppLocalizations {
   /// **'Use this number'**
   String get calculatorUse;
 
+  /// Write page: button to pick the customer a note is about
+  ///
+  /// In en, this message translates to:
+  /// **'Customer (optional)'**
+  String get notebookCustomer;
+
   /// Confirms the voice transcript
   ///
   /// In en, this message translates to:

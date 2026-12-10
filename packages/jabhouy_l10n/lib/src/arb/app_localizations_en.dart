@@ -846,6 +846,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get calculatorUse => 'Use this number';
 
   @override
+  String get notebookCustomer => 'Customer (optional)';
+
+  @override
   String get voiceUse => 'Use this text';
 
   @override

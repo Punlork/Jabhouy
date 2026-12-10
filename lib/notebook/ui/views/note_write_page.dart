@@ -9,19 +9,30 @@ import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
 
+/// Picks a customer for a note (Add Debt's picker); null when closed.
+typedef PickNotebookCustomer = Future<NotebookCustomer?> Function(
+  BuildContext context,
+  String? selectedId,
+);
+
 /// Opens the write page over the Notebook tab, sharing its cubit. True once
 /// a note was saved.
 Future<bool?> openNoteWritePage(
   BuildContext context, {
   DateTime Function() clock = DateTime.now,
   bool kinds = false,
+  PickNotebookCustomer? pickCustomer,
 }) {
   final cubit = context.read<NotebookCubit>();
   return Navigator.of(context).push<bool>(
     MaterialPageRoute(
       builder: (_) => BlocProvider.value(
         value: cubit,
-        child: NoteWritePage(clock: clock, kinds: kinds),
+        child: NoteWritePage(
+          clock: clock,
+          kinds: kinds,
+          pickCustomer: pickCustomer,
+        ),
       ),
     ),
   );
@@ -35,6 +46,7 @@ class NoteWritePage extends StatefulWidget {
   const NoteWritePage({
     this.clock = DateTime.now,
     this.kinds = false,
+    this.pickCustomer,
     super.key,
   });
 
@@ -43,6 +55,9 @@ class NoteWritePage extends StatefulWidget {
 
   /// `Feature.notebookKinds`: the save sheet with kind and time.
   final bool kinds;
+
+  /// `Feature.notebookCustomer`: null hides the customer button.
+  final PickNotebookCustomer? pickCustomer;
 
   @override
   State<NoteWritePage> createState() => _NoteWritePageState();
@@ -53,6 +68,17 @@ class _NoteWritePageState extends State<NoteWritePage> {
   late final _text = TextEditingController(text: _cubit.draft);
   final _focus = FocusNode();
   bool _saving = false;
+  late NotebookCustomer? _customer = _cubit.draftCustomer;
+
+  Future<void> _pickCustomer() async {
+    _focus.unfocus();
+    final picked = await widget.pickCustomer!(context, _customer?.id);
+    if (picked == null || !mounted) return;
+    setState(() => _customer = _cubit.draftCustomer = picked);
+  }
+
+  void _clearCustomer() =>
+      setState(() => _customer = _cubit.draftCustomer = null);
 
   @override
   void initState() {
@@ -105,11 +131,13 @@ class _NoteWritePageState extends State<NoteWritePage> {
         kind: draft.kind,
         pinned: draft.pinned,
         writtenAt: draft.writtenAt,
+        customerId: _customer?.id,
       );
       if (!mounted) return;
       switch (result) {
         case Ok():
           _text.clear();
+          _cubit.draftCustomer = null;
           Navigator.of(context).pop(true);
         case Err(:final error):
           showErrorSnackBar(context, error.message);
@@ -146,6 +174,15 @@ class _NoteWritePageState extends State<NoteWritePage> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (widget.pickCustomer != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                      child: _CustomerButton(
+                        customer: _customer,
+                        onPick: _saving ? null : _pickCustomer,
+                        onClear: _saving ? null : _clearCustomer,
+                      ),
+                    ),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
@@ -228,6 +265,78 @@ class _NoteWritePageState extends State<NoteWritePage> {
                 ],
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Customer (optional)" until one is picked, then their name with ✕.
+class _CustomerButton extends StatelessWidget {
+  const _CustomerButton({
+    required this.customer,
+    required this.onPick,
+    required this.onClear,
+  });
+
+  final NotebookCustomer? customer;
+  final VoidCallback? onPick;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final t = context.tokens;
+    final picked = customer;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Material(
+        color: picked == null ? t.surface : t.surfaceMuted,
+        shape: StadiumBorder(side: BorderSide(color: t.border)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onPick,
+          child: ConstrainedBox(
+            // A thumb-sized target, also at large text.
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(
+                start: 14,
+                end: picked == null ? 16 : 4,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.person_outline_rounded,
+                    size: 20,
+                    color: t.textPrimary,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      picked?.name ?? l10n.notebookCustomer,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextTheme.body.copyWith(
+                        fontWeight: picked == null
+                            ? FontWeight.w400
+                            : FontWeight.w700,
+                        color: picked == null ? t.textMuted : t.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (picked != null)
+                    IconButton(
+                      onPressed: onClear,
+                      tooltip: MaterialLocalizations.of(context)
+                          .deleteButtonTooltip,
+                      icon: Icon(Icons.close_rounded, color: t.textMuted),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

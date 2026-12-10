@@ -76,7 +76,9 @@ class NotebookRepository {
             for (final entry in entries)
               if ((kind == null || entry.kind == kind) &&
                   (query.isEmpty ||
-                      normalizeSearch(entry.body).contains(query)))
+                      normalizeSearch(entry.body).contains(query) ||
+                      normalizeSearch(entry.customerName ?? '')
+                          .contains(query)))
                 entry,
           ],
         );
@@ -88,6 +90,7 @@ class NotebookRepository {
     required NotebookKind kind,
     bool pinned = false,
     DateTime? writtenAt,
+    String? customerId,
   }) async {
     if (!canWrite) return const Err(_viewerCannotWrite);
     final text = cleanNotebookText(body);
@@ -108,6 +111,7 @@ class NotebookRepository {
       writtenAt: writtenAt ?? now,
       createdBy: _scope.userId,
       pinned: pinned,
+      customerId: customerId,
     );
     await _dao.saveEntry(_shopId, entry, now: now, userId: _scope.userId);
     await _queue(entry.id, SyncOperation.update, now);

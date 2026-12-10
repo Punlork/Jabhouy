@@ -582,8 +582,21 @@ class _EntryRow extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        entry.body,
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            // Who it is about, first and bold, as written
+                            // at the head of a line on paper.
+                            if (entry.customerName case final name?)
+                              TextSpan(
+                                text: '$name · ',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            TextSpan(text: entry.body),
+                          ],
+                        ),
                         maxLines: notebookRowMaxLines,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextTheme.body.copyWith(

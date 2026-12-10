@@ -263,6 +263,23 @@ Future<void> showNotebookEntry(
             _NotSaved(entry: entry, cubit: cubit, sheet: sheet),
             const SizedBox(height: 12),
           ],
+          if (entry.customerName case final name?) ...[
+            Row(
+              children: [
+                const Icon(Icons.person_outline_rounded, size: 18),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    name,
+                    style: AppTextTheme.body.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
           SelectableText(entry.body, style: AppTextTheme.body),
           const SizedBox(height: 12),
           Text(

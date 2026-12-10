@@ -1090,6 +1090,10 @@
   "@calculatorUse": {
     "description": "Calculator sheet: puts the result into the field"
   },
+  "notebookCustomer": "Customer (optional)",
+  "@notebookCustomer": {
+    "description": "Write page: button to pick the customer a note is about"
+  },
   "voiceUse": "Use this text",
   "@voiceUse": {
     "description": "Confirms the voice transcript"

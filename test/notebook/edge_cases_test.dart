@@ -26,6 +26,7 @@ class _Scope implements ShopScope {
 
 class _Api implements ShopSyncApi {
   final calls = <String>[];
+  final bodies = <Map<String, Object?>>[];
   @override
   Future<Result<void>> put(
     String shopId,
@@ -34,6 +35,7 @@ class _Api implements ShopSyncApi {
     Map<String, Object?> body,
   ) async {
     calls.add('put $shopId $id');
+    bodies.add(body);
     return const Ok(null);
   }
 
@@ -308,6 +310,20 @@ void main() {
         expect(api.calls, ['put s1 ${e.id}']);
       },
     );
+
+    test('the PUT body carries the customer', () async {
+      final sc = _Scope(MemberRole.owner, syncs: true);
+      final s = build(sc);
+      await s.write(body: 'x', kind: NotebookKind.note, customerId: 'c1');
+      final api = _Api();
+      final job = (await db.select(db.outboxEntries).get()).single;
+      await NotebookEntrySyncAdapter(
+        NotebookDao(db),
+        api,
+        () => sc.shopId,
+      ).push(job);
+      expect(api.bodies.single['customerId'], 'c1');
+    });
 
     test('shop switch: repository reads the new Shop only', () async {
       await repo.write(body: 'one', kind: NotebookKind.note);

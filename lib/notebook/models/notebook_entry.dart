@@ -10,6 +10,9 @@ enum NotebookKind {
       NotebookKind.values.asNameMap()[name] ?? NotebookKind.note;
 }
 
+/// A customer as the write page picks one: the id to save, the name to show.
+typedef NotebookCustomer = ({String id, String name});
+
 /// One line written in the shop's Notebook. The words stay as typed.
 class NotebookEntry {
   const NotebookEntry({
@@ -21,6 +24,8 @@ class NotebookEntry {
     this.authorName,
     this.pinned = false,
     this.creditId,
+    this.customerId,
+    this.customerName,
     this.updatedBy,
     this.updatedAt,
     this.editorName,
@@ -45,6 +50,12 @@ class NotebookEntry {
 
   /// The Credit this Debt entry became, once tracked.
   final String? creditId;
+
+  /// The customer the note is about, if any.
+  final String? customerId;
+
+  /// [customerId]'s name, when the phone has the customer.
+  final String? customerName;
 
   /// Who changed it last (wrote, deleted or restored it): the Member's
   /// user id, as the server stamps it.
@@ -78,6 +89,8 @@ class NotebookEntry {
     authorName: authorName,
     pinned: pinned ?? this.pinned,
     creditId: creditId,
+    customerId: customerId,
+    customerName: customerName,
     updatedBy: updatedBy,
     updatedAt: updatedAt,
     editorName: editorName,

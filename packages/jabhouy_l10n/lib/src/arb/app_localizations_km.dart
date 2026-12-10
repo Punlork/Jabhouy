@@ -825,6 +825,9 @@ class AppLocalizationsKm extends AppLocalizations {
   String get calculatorUse => 'ប្រើលេខនេះ';
 
   @override
+  String get notebookCustomer => 'អតិថិជន (មិនចាំបាច់)';
+
+  @override
   String get voiceUse => 'ប្រើអត្ថបទនេះ';
 
   @override

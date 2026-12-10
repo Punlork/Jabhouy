@@ -154,7 +154,9 @@ void main() {
   group('a note shows its words, not one line', () {
     Text bodyOf(WidgetTester tester, String start) => tester.widget<Text>(
       find.byWidgetPredicate(
-        (w) => w is Text && (w.data?.startsWith(start) ?? false),
+        (w) =>
+            w is Text &&
+            ((w.data ?? w.textSpan?.toPlainText())?.startsWith(start) ?? false),
       ),
     );
 

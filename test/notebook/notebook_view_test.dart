@@ -74,6 +74,7 @@ void main() {
     NotebookCubit cubit, {
     bool kinds = false,
     SpeechService? speech,
+    PickNotebookCustomer? pickCustomer,
   }) async {
     // The tab's add button, as the home page wires it.
     final view = BlocProvider.value(
@@ -82,8 +83,12 @@ void main() {
         body: NotebookView(clock: () => now, kinds: kinds),
         floatingActionButton: Builder(
           builder: (context) => TextButton(
-            onPressed: () =>
-                openNoteWritePage(context, clock: () => now, kinds: kinds),
+            onPressed: () => openNoteWritePage(
+              context,
+              clock: () => now,
+              kinds: kinds,
+              pickCustomer: pickCustomer,
+            ),
             child: const Text('Add note'),
           ),
         ),
@@ -509,6 +514,132 @@ void main() {
       find.text('Viewers can read the notebook but not write in it.'),
       findsOneWidget,
     );
+  });
+
+  group('customer on a note (Feature.notebookCustomer)', () {
+    Future<void> addCustomer(String id, String name) => db
+        .into(db.customerTable)
+        .insert(
+          CustomerTableCompanion.insert(id: id, shopId: 's1', name: name),
+        );
+
+    testWidgets('switch off: no customer button', (tester) async {
+      final cubit = NotebookCubit(build(MemberRole.owner))..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+      await openWriter(tester);
+      expect(find.byIcon(Icons.person_outline_rounded), findsNothing);
+    });
+
+    testWidgets('pick, write, Save: the page shows the name first', (
+      tester,
+    ) async {
+      await tester.runAsync(() => addCustomer('c1', 'Bol'));
+      final repo = build(MemberRole.owner);
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      String? offered;
+      await pumpView(
+        tester,
+        cubit,
+        pickCustomer: (context, selectedId) async {
+          offered = selectedId;
+          return (id: 'c1', name: 'Bol');
+        },
+      );
+      await openWriter(tester);
+
+      await tester.tap(find.text('Customer (optional)'));
+      await tester.pumpAndSettle();
+      expect(offered, isNull);
+      expect(find.text('Bol'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '2 cases');
+      await tester.pump();
+      await tester.tap(pageSave());
+      await tester.pumpAndSettle();
+      await settle(tester);
+
+      final saved = await tester.runAsync(() => repo.watchEntries().first);
+      expect(saved!.single.customerId, 'c1');
+      expect(find.text('Bol · 2 cases'), findsOneWidget);
+      expect(cubit.draftCustomer, isNull, reason: 'ready for the next');
+    });
+
+    testWidgets('✕ takes the customer off before saving', (tester) async {
+      final repo = build(MemberRole.owner);
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      await pumpView(
+        tester,
+        cubit,
+        pickCustomer: (context, selectedId) async => (id: 'c1', name: 'Bol'),
+      );
+      await openWriter(tester);
+      await tester.tap(find.text('Customer (optional)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump();
+      expect(find.text('Customer (optional)'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'no one');
+      await tester.pump();
+      await tester.tap(pageSave());
+      await tester.pumpAndSettle();
+      await settle(tester);
+      final saved = await tester.runAsync(() => repo.watchEntries().first);
+      expect(saved!.single.customerId, isNull);
+    });
+
+    testWidgets('back without saving keeps the customer too', (tester) async {
+      final cubit = NotebookCubit(build(MemberRole.owner))..start();
+      addTearDown(cubit.close);
+      await pumpView(
+        tester,
+        cubit,
+        pickCustomer: (context, selectedId) async => (id: 'c1', name: 'Bol'),
+      );
+      await openWriter(tester);
+      await tester.tap(find.text('Customer (optional)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+      await openWriter(tester);
+      expect(find.text('Bol'), findsOneWidget);
+    });
+
+    testWidgets('320x568, Khmer at 2x, a long name: no overflow', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568) * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final cubit = NotebookCubit(build(MemberRole.owner))..start();
+      addTearDown(cubit.close);
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            locale: const Locale('km'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: BlocProvider.value(
+              value: cubit,
+              child: NoteWritePage(
+                clock: () => now,
+                pickCustomer: (context, selectedId) async =>
+                    (id: 'c1', name: 'បង សៅនី ហាងលក់ទឹកកកនៅផ្សារថ្មី'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.byIcon(Icons.person_outline_rounded));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('write page', () {
