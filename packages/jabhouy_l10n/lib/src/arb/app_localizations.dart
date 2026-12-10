@@ -1628,6 +1628,30 @@ abstract class AppLocalizations {
   /// **'Voice input is not available on this phone'**
   String get voiceUnavailable;
 
+  /// Notebook tab's add button; opens the write page
+  ///
+  /// In en, this message translates to:
+  /// **'Add note'**
+  String get notebookAdd;
+
+  /// Title of the full-screen page for writing a notebook note
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note'**
+  String get notebookWriteTitle;
+
+  /// Calculator button and sheet title (Add Debt amount, note page)
+  ///
+  /// In en, this message translates to:
+  /// **'Calculator'**
+  String get calculator;
+
+  /// Calculator sheet: puts the result into the field
+  ///
+  /// In en, this message translates to:
+  /// **'Use this number'**
+  String get calculatorUse;
+
   /// Confirms the voice transcript
   ///
   /// In en, this message translates to:

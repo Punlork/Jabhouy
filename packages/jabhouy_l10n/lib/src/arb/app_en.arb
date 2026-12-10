@@ -1074,6 +1074,22 @@
   "@voiceUnavailable": {
     "description": "Shown when the phone has no speech engine or the microphone is refused"
   },
+  "notebookAdd": "Add note",
+  "@notebookAdd": {
+    "description": "Notebook tab's add button; opens the write page"
+  },
+  "notebookWriteTitle": "Write a note",
+  "@notebookWriteTitle": {
+    "description": "Title of the full-screen page for writing a notebook note"
+  },
+  "calculator": "Calculator",
+  "@calculator": {
+    "description": "Calculator button and sheet title (Add Debt amount, note page)"
+  },
+  "calculatorUse": "Use this number",
+  "@calculatorUse": {
+    "description": "Calculator sheet: puts the result into the field"
+  },
   "voiceUse": "Use this text",
   "@voiceUse": {
     "description": "Confirms the voice transcript"

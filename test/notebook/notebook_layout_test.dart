@@ -77,6 +77,17 @@ void main() {
         value: cubit,
         child: NotebookView(clock: () => now, kinds: kinds),
       ),
+      // The tab's add button, as the home page wires it.
+      floatingActionButton: BlocProvider.value(
+        value: cubit,
+        child: Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                openNoteWritePage(context, clock: () => now, kinds: kinds),
+            child: const Text('Add note'),
+          ),
+        ),
+      ),
     ),
   );
 
@@ -226,41 +237,12 @@ void main() {
     expect(find.text('rice'), findsOneWidget);
   });
 
-  testWidgets('✓ is off until something is typed', (tester) async {
-    await pumpView(tester);
-    IconButton tick() => tester.widget<IconButton>(
-      find.ancestor(
-        of: find.byIcon(Icons.check_rounded),
-        matching: find.byType(IconButton),
-      ),
-    );
-    expect(tick().onPressed, isNull);
-    await tester.enterText(find.byType(TextField), '   ');
-    await tester.pump();
-    expect(tick().onPressed, isNull);
-    await tester.enterText(find.byType(TextField), 'rice');
-    await tester.pump();
-    expect(tick().onPressed, isNotNull);
-  });
-
-  testWidgets('the draft survives leaving the tab', (tester) async {
-    final cubit = await pumpView(tester);
-    await tester.enterText(find.byType(TextField), 'half a thought');
-    await tester.pump();
-
-    // Home's PageView drops a tab it is not showing.
-    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-    await tester.pumpWidget(app(cubit));
-    await settle(tester);
-
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.controller!.text, 'half a thought');
-  });
-
   testWidgets('the counter counts UTF-16 units, as the repository does', (
     tester,
   ) async {
     await pumpView(tester);
+    await tester.tap(find.text('Add note'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '😀' * 1950);
     await tester.pump();
     expect(find.text('3900/4000'), findsOneWidget);

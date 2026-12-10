@@ -5,16 +5,15 @@ import 'package:jabhouy/notebook/logic/notebook_pages.dart';
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
 import 'package:jabhouy/notebook/ui/bloc/notebook_cubit.dart';
 import 'package:jabhouy/notebook/ui/widgets/notebook_paper.dart';
-import 'package:jabhouy/notebook/ui/widgets/notebook_save_sheet.dart';
 import 'package:jabhouy/notebook/ui/widgets/utf16_length_formatter.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
 
 /// The Notebook tab (layout ច, capture ឃ): one paper page at a time (swipe
-/// or ‹ › for older pages; it opens on the newest) and the write bar, with
-/// kind chips when [kinds] is on. A viewer gets a line saying they can only
-/// read.
+/// or ‹ › for older pages; it opens on the newest), with kind chips when
+/// [kinds] is on. Notes are written on their own page, from the tab's add
+/// button. A viewer gets a line saying they can only read.
 class NotebookView extends StatelessWidget {
   const NotebookView({
     this.clock = DateTime.now,
@@ -84,9 +83,8 @@ class NotebookView extends StatelessWidget {
                   kinds: kinds,
                 ),
               ),
-              if (state.canWrite)
-                _WriteBar(clock: clock, kinds: kinds)
-              else
+              // Writing is the tab's add button (openNoteWritePage).
+              if (!state.canWrite)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: Text(
@@ -192,158 +190,6 @@ class _PagesState extends State<_Pages> {
           onPickDay: _pickDay,
           onOpenEntry: _open,
           kinds: widget.kinds,
-        ),
-      ),
-    );
-  }
-}
-
-/// Type (or dictate), tap ✓. With kinds on, the save sheet then asks the
-/// kind (capture ឃ); off, ✓ saves a plain note written now. What is typed
-/// lives in the cubit too, so leaving the tab does not lose it.
-class _WriteBar extends StatefulWidget {
-  const _WriteBar({required this.clock, required this.kinds});
-
-  final DateTime Function() clock;
-  final bool kinds;
-
-  @override
-  State<_WriteBar> createState() => _WriteBarState();
-}
-
-class _WriteBarState extends State<_WriteBar> {
-  late final NotebookCubit _cubit = context.read<NotebookCubit>();
-  late final _text = TextEditingController(text: _cubit.draft);
-  final _focus = FocusNode();
-  bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _text.addListener(_keepDraft);
-  }
-
-  @override
-  void dispose() {
-    _text
-      ..removeListener(_keepDraft)
-      ..dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  void _keepDraft() => _cubit.draft = _text.text;
-
-  Future<void> _save() async {
-    final text = _text.text.trim();
-    // Set before the sheet opens, so a second tap cannot open another.
-    if (text.isEmpty || _saving) return;
-    setState(() => _saving = true);
-    // Closed now, the keyboard does not come back when the sheet closes.
-    _focus.unfocus();
-    try {
-      final draft = widget.kinds
-          ? await showNotebookSaveSheet(
-              context,
-              text: text,
-              now: widget.clock(),
-            )
-          : (kind: NotebookKind.note, pinned: false, writtenAt: widget.clock());
-      if (draft == null || !mounted) return;
-      final result = await _cubit.write(
-        body: text,
-        kind: draft.kind,
-        pinned: draft.pinned,
-        writtenAt: draft.writtenAt,
-      );
-      if (!mounted) return;
-      switch (result) {
-        case Ok():
-          _text.clear();
-        case Err(:final error):
-          showErrorSnackBar(context, error.message);
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: t.surface,
-        border: Border(top: BorderSide(color: t.dividerStrong)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        child: ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _text,
-          builder: (context, value, _) {
-            final empty = value.text.trim().isEmpty;
-            final length = value.text.length;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _text,
-                    focusNode: _focus,
-                    minLines: 1,
-                    maxLines: 4,
-                    // UTF-16 units, as the repository counts (not
-                    // maxLength, which counts letters).
-                    inputFormatters: const [
-                      Utf16LengthLimitingFormatter(notebookMaxLength),
-                    ],
-                    // Count only near the limit, in the same units.
-                    buildCounter:
-                        (
-                          _, {
-                          required currentLength,
-                          required isFocused,
-                          maxLength,
-                        }) => length > notebookMaxLength - 200
-                        ? Text('$length/$notebookMaxLength')
-                        : null,
-                    textInputAction: TextInputAction.newline,
-                    style: AppTextTheme.body,
-                    decoration: InputDecoration(
-                      hintText: context.l10n.notebookWriteHint,
-                      // Draws nothing when Feature.voiceInput is off.
-                      suffixIcon: MicButton(
-                        fieldLabel: context.l10n.notebookWriteHint,
-                        controller: _text,
-                      ),
-                      filled: true,
-                      fillColor: t.bg,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 13,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _saving || empty ? null : _save,
-                  tooltip: context.l10n.save,
-                  icon: const Icon(Icons.check_rounded),
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size.square(48),
-                    backgroundColor: t.textPrimary,
-                    foregroundColor: t.onPrimary,
-                  ),
-                ),
-              ],
-            );
-          },
         ),
       ),
     );

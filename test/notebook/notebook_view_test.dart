@@ -75,39 +75,64 @@ void main() {
     bool kinds = false,
     SpeechService? speech,
   }) async {
-    Widget view = BlocProvider.value(
+    // The tab's add button, as the home page wires it.
+    final view = BlocProvider.value(
       value: cubit,
-      child: NotebookView(clock: () => now, kinds: kinds),
+      child: Scaffold(
+        body: NotebookView(clock: () => now, kinds: kinds),
+        floatingActionButton: Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                openNoteWritePage(context, clock: () => now, kinds: kinds),
+            child: const Text('Add note'),
+          ),
+        ),
+      ),
     );
-    // The app adds a VoiceScope only when Feature.voiceInput is on.
-    if (speech != null) view = VoiceScope(service: speech, child: view);
+
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: view),
+        // Above every page, as the app adds it, and only when
+        // Feature.voiceInput is on.
+        builder: (context, child) => speech == null
+            ? child!
+            : VoiceScope(service: speech, child: child!),
+        home: view,
       ),
     );
     await settle(tester);
   }
 
+  /// Add note → the write page.
+  Future<void> openWriter(WidgetTester tester) async {
+    await tester.tap(find.text('Add note'));
+    await tester.pumpAndSettle();
+    expect(find.text('Write a note'), findsOneWidget);
+  }
+
+  /// The page's Save, not the save sheet's.
+  Finder pageSave() => find.widgetWithText(FilledButton, 'Save').first;
+
   setUp(() => db = AppDatabase(NativeDatabase.memory()));
   tearDown(() => db.close());
 
-  testWidgets('kinds on: type, tick, pick Debt, save, and the line shows', (
+  testWidgets('kinds on: add, type, Save, pick Debt, and the line shows', (
     tester,
   ) async {
     final repo = build(MemberRole.owner);
     final cubit = NotebookCubit(repo)..start();
     addTearDown(cubit.close);
     await pumpView(tester, cubit, kinds: true);
+    await openWriter(tester);
 
     await tester.enterText(find.byType(TextField), 'Bol took 2 cases');
-    // ✓ turns on with the next frame.
+    // Save turns on with the next frame.
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.check_rounded));
+    await tester.tap(pageSave());
     await tester.pumpAndSettle();
 
     // The kind chips under the header say Debt too; pick the sheet's.
@@ -122,9 +147,10 @@ void main() {
     await tester.pumpAndSettle();
     await settle(tester);
 
+    // Back on the list, which shows it; the draft is empty for the next.
+    expect(find.text('Write a note'), findsNothing);
     expect(find.text('Bol took 2 cases'), findsOneWidget);
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.controller!.text, isEmpty);
+    expect(cubit.draft, isEmpty);
 
     final entries = await tester.runAsync(() => repo.watchEntries().first);
     expect(entries, hasLength(1));
@@ -132,24 +158,25 @@ void main() {
   });
 
   group('kinds off (Feature.notebookKinds)', () {
-    testWidgets('type, tick: saved as a plain note now, in one tap', (
+    testWidgets('add, type, Save: saved as a plain note now, in one tap', (
       tester,
     ) async {
       final repo = build(MemberRole.owner);
       final cubit = NotebookCubit(repo)..start();
       addTearDown(cubit.close);
       await pumpView(tester, cubit);
+      await openWriter(tester);
 
       await tester.enterText(find.byType(TextField), 'buy ice');
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.check_rounded));
+      await tester.tap(pageSave());
       await tester.pumpAndSettle();
       await settle(tester);
 
       expect(find.byType(BottomSheet), findsNothing, reason: 'no save sheet');
+      expect(find.text('Write a note'), findsNothing, reason: 'back on list');
       expect(find.text('buy ice'), findsOneWidget);
-      final field = tester.widget<TextField>(find.byType(TextField));
-      expect(field.controller!.text, isEmpty, reason: 'ready for the next');
+      expect(cubit.draft, isEmpty, reason: 'ready for the next');
       final saved = await tester.runAsync(() => repo.watchEntries().first);
       expect(saved!.single.kind, NotebookKind.note);
       expect(saved.single.writtenAt, now);
@@ -367,12 +394,13 @@ void main() {
   });
 
   group('voice into the note field', () {
-    testWidgets('dictate, confirm, then tick saves it', (tester) async {
+    testWidgets('dictate, confirm, then Save saves it', (tester) async {
       final repo = build(MemberRole.owner);
       final cubit = NotebookCubit(repo)..start();
       addTearDown(cubit.close);
       final speech = _FakeSpeech();
       await pumpView(tester, cubit, speech: speech);
+      await openWriter(tester);
 
       await tester.tap(find.byIcon(Icons.mic_none_rounded));
       await tester.pumpAndSettle();
@@ -386,7 +414,7 @@ void main() {
       expect(field.controller!.text, 'ពូ បុល យកទឹក 2 កេស');
       expect(cubit.draft, 'ពូ បុល យកទឹក 2 កេស', reason: 'kept as the draft');
 
-      await tester.tap(find.byIcon(Icons.check_rounded));
+      await tester.tap(pageSave());
       await tester.pumpAndSettle();
       await settle(tester);
       final saved = await tester.runAsync(() => repo.watchEntries().first);
@@ -398,6 +426,7 @@ void main() {
       addTearDown(cubit.close);
       final speech = _FakeSpeech();
       await pumpView(tester, cubit, speech: speech);
+      await openWriter(tester);
 
       await tester.enterText(find.byType(TextField), 'rice');
       await tester.tap(find.byIcon(Icons.mic_none_rounded));
@@ -415,6 +444,7 @@ void main() {
       final cubit = NotebookCubit(build(MemberRole.owner))..start();
       addTearDown(cubit.close);
       await pumpView(tester, cubit);
+      await openWriter(tester);
       expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
     });
 
@@ -469,13 +499,121 @@ void main() {
     expect(find.text('Write your first note'), findsNothing);
   });
 
-  testWidgets('a viewer reads only: no write bar', (tester) async {
+  testWidgets('a viewer reads only: no write box on the list', (tester) async {
     final cubit = NotebookCubit(build(MemberRole.viewer))..start();
     addTearDown(cubit.close);
     await pumpView(tester, cubit);
 
     expect(find.byType(TextField), findsNothing);
-    expect(find.byIcon(Icons.check_rounded), findsNothing);
+    expect(
+      find.text('Viewers can read the notebook but not write in it.'),
+      findsOneWidget,
+    );
+  });
+
+  group('write page', () {
+    testWidgets('the list has no write box any more', (tester) async {
+      final cubit = NotebookCubit(build(MemberRole.owner))..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('Save is off until there are words', (tester) async {
+      final cubit = NotebookCubit(build(MemberRole.owner))..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+      await openWriter(tester);
+
+      expect(tester.widget<FilledButton>(pageSave()).onPressed, isNull);
+      await tester.enterText(find.byType(TextField), '   ');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(pageSave()).onPressed, isNull);
+      await tester.enterText(find.byType(TextField), 'ice');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(pageSave()).onPressed, isNotNull);
+    });
+
+    testWidgets('back without saving keeps the words for next time', (
+      tester,
+    ) async {
+      final repo = build(MemberRole.owner);
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+      await openWriter(tester);
+
+      await tester.enterText(find.byType(TextField), 'half a thought');
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+      await settle(tester);
+      final saved = await tester.runAsync(() => repo.watchEntries().first);
+      expect(saved, isEmpty);
+
+      await openWriter(tester);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, 'half a thought');
+    });
+
+    testWidgets('calculator puts the sum and its answer at the cursor', (
+      tester,
+    ) async {
+      final cubit = NotebookCubit(build(MemberRole.owner))..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit);
+      await openWriter(tester);
+
+      await tester.enterText(find.byType(TextField), 'Bol:');
+      await tester.tap(find.byTooltip('Calculator'));
+      await tester.pumpAndSettle();
+      for (final key in ['6', '000', '×', '2']) {
+        await tester.tap(find.text(key).last);
+        await tester.pump();
+      }
+      await tester.tap(find.text('Use this number'));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, 'Bol: 6,000×2 = 12,000');
+    });
+
+    for (final size in const [Size(360, 640), Size(412, 915)]) {
+      testWidgets('lays out on a ${size.width}x${size.height} screen', (
+        tester,
+      ) async {
+        tester.view.physicalSize = size * 3;
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        final cubit = NotebookCubit(build(MemberRole.owner))..start();
+        addTearDown(cubit.close);
+        await pumpView(tester, cubit, speech: _FakeSpeech());
+        await openWriter(tester);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a short phone with the keyboard up: Save stays in view', (
+      tester,
+    ) async {
+      // 320x568 (iPhone SE size) with a 300 px keyboard: the reported
+      // squeeze when the write box sat under the list.
+      tester.view.physicalSize = const Size(320, 568) * 3;
+      tester.view.devicePixelRatio = 3;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+      addTearDown(tester.view.reset);
+      final cubit = NotebookCubit(build(MemberRole.owner))..start();
+      addTearDown(cubit.close);
+      await pumpView(tester, cubit, speech: _FakeSpeech());
+      await openWriter(tester);
+      await tester.enterText(find.byType(TextField), 'line\n' * 30);
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      final save = tester.getRect(pageSave());
+      expect(save.bottom, lessThanOrEqualTo(568 - 300));
+      final field = tester.getRect(find.byType(TextField));
+      expect(field.height, greaterThan(80), reason: 'room to write');
+    });
   });
 
   testWidgets('opens on the newest page; ‹ goes back, a swipe comes forward', (

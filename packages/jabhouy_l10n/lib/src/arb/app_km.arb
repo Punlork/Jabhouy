@@ -1026,6 +1026,22 @@
   "@voiceUnavailable": {
     "description": "Shown when the phone has no speech engine or the microphone is refused"
   },
+  "notebookAdd": "បន្ថែមកំណត់ចំណាំ",
+  "@notebookAdd": {
+    "description": "Notebook tab's add button; opens the write page"
+  },
+  "notebookWriteTitle": "សរសេរកំណត់ចំណាំ",
+  "@notebookWriteTitle": {
+    "description": "Title of the full-screen page for writing a notebook note"
+  },
+  "calculator": "ម៉ាស៊ីនគិតលេខ",
+  "@calculator": {
+    "description": "Calculator button and sheet title (Add Debt amount, note page)"
+  },
+  "calculatorUse": "ប្រើលេខនេះ",
+  "@calculatorUse": {
+    "description": "Calculator sheet: puts the result into the field"
+  },
   "voiceUse": "ប្រើអត្ថបទនេះ",
   "@voiceUse": {
     "description": "Confirms the voice transcript"

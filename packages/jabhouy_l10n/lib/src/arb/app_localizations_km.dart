@@ -813,6 +813,18 @@ class AppLocalizationsKm extends AppLocalizations {
   String get voiceUnavailable => 'មិនអាចប្រើសំឡេងបានទេ';
 
   @override
+  String get notebookAdd => 'បន្ថែមកំណត់ចំណាំ';
+
+  @override
+  String get notebookWriteTitle => 'សរសេរកំណត់ចំណាំ';
+
+  @override
+  String get calculator => 'ម៉ាស៊ីនគិតលេខ';
+
+  @override
+  String get calculatorUse => 'ប្រើលេខនេះ';
+
+  @override
   String get voiceUse => 'ប្រើអត្ថបទនេះ';
 
   @override

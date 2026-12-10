@@ -441,18 +441,34 @@ void main() {
               value: cubit,
               child: NotebookView(clock: () => now),
             ),
+            // The tab's add button, as the home page wires it.
+            floatingActionButton: BlocProvider.value(
+              value: cubit,
+              child: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => openNoteWritePage(context, clock: () => now),
+                  child: const Text('Add note'),
+                ),
+              ),
+            ),
           ),
         ),
       );
       await settle(tester);
     }
 
+    Future<void> openWriter(WidgetTester tester) async {
+      await tester.tap(find.text('Add note'));
+      await tester.pumpAndSettle();
+    }
+
     Future<void> saveWith(WidgetTester tester, String text) async {
+      await openWriter(tester);
       await tester.enterText(find.byType(TextField), text);
-      // ✓ turns on with the next frame.
+      // Save turns on with the next frame.
       await tester.pump();
-      // Kinds are off: ✓ saves straight away, no sheet.
-      await tester.tap(find.byIcon(Icons.check_rounded));
+      // Kinds are off: Save saves straight away, no sheet.
+      await tester.tap(find.byType(FilledButton).first);
       await tester.pumpAndSettle();
       await settle(tester);
     }
@@ -463,6 +479,7 @@ void main() {
       final cubit = NotebookCubit(repo)..start();
       addTearDown(cubit.close);
       await pumpView(tester, cubit);
+      await openWriter(tester);
       await tester.enterText(find.byType(TextField), 'a' * 4001);
       await tester.pump();
       final f = tester.widget<TextField>(find.byType(TextField));
@@ -523,10 +540,12 @@ void main() {
       final cubit = NotebookCubit(repo)..start();
       addTearDown(cubit.close);
       await pumpView(tester, cubit, lang: 'km', scale: 2);
+      await openWriter(tester);
+      expect(tester.takeException(), isNull, reason: 'the write page');
       await tester.enterText(find.byType(TextField), 'ស' * 1000);
-      // ✓ turns on with the next frame.
+      // Save turns on with the next frame.
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.check_rounded));
+      await tester.tap(find.byType(FilledButton).first);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
