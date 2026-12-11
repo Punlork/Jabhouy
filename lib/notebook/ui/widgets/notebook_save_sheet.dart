@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart'
+    show CupertinoDatePicker, CupertinoDatePickerMode;
 import 'package:flutter/material.dart';
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
 import 'package:jabhouy/notebook/ui/widgets/notebook_paper.dart';
@@ -53,20 +55,25 @@ class _SaveSheetState extends State<_SaveSheet> {
       lastDate: widget.now,
     );
     if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(base),
-    );
-    if (time == null || !mounted) return;
-    final at = DateTime(
+    final now = widget.now;
+    final today = DateUtils.isSameDay(date, now);
+    // A wheel rather than the clock dial: on today it cannot settle past
+    // now, so a line can never be written in the future.
+    final latest = today ? now : null;
+    var initial = DateTime(
       date.year,
       date.month,
       date.day,
-      time.hour,
-      time.minute,
+      base.hour,
+      base.minute,
     );
-    // Today with a later hour would be a line written in the future.
-    setState(() => _at = at.isAfter(widget.now) ? null : at);
+    if (latest != null && initial.isAfter(latest)) initial = latest;
+    final at = await showFitSheet<DateTime>(
+      context,
+      builder: (_) => _TimeWheelSheet(initial: initial, latest: latest),
+    );
+    if (at == null || !mounted) return;
+    setState(() => _at = latest != null && at.isAfter(latest) ? latest : at);
   }
 
   @override
@@ -163,6 +170,49 @@ class _SaveSheetState extends State<_SaveSheet> {
           ),
           const SizedBox(height: 8),
         ],
+      ),
+    );
+  }
+}
+
+/// Hour and minute on a wheel. With [latest] (today), scrolling past it
+/// springs back, so a later time cannot be picked.
+class _TimeWheelSheet extends StatefulWidget {
+  const _TimeWheelSheet({required this.initial, this.latest});
+
+  final DateTime initial;
+  final DateTime? latest;
+
+  @override
+  State<_TimeWheelSheet> createState() => _TimeWheelSheetState();
+}
+
+class _TimeWheelSheetState extends State<_TimeWheelSheet> {
+  late DateTime _picked = widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AppSheet(
+      fit: true,
+      title: l10n.notebookChangeTime,
+      footer: SizedBox(
+        height: AppSizes.buttonHeight,
+        child: FilledButton.icon(
+          onPressed: () => Navigator.pop(context, _picked),
+          icon: const Icon(Icons.check_rounded),
+          label: Text(l10n.priceDone),
+        ),
+      ),
+      child: SizedBox(
+        height: 216,
+        child: CupertinoDatePicker(
+          mode: CupertinoDatePickerMode.time,
+          initialDateTime: widget.initial,
+          maximumDate: widget.latest,
+          use24hFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+          onDateTimeChanged: (value) => _picked = value,
+        ),
       ),
     );
   }
