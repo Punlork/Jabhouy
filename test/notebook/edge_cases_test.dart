@@ -374,6 +374,29 @@ void main() {
       expect(bodies, ['sugar']);
     });
 
+    test("a customer's name finds their notes", () async {
+      await db
+          .into(db.customerTable)
+          .insert(
+            CustomerTableCompanion.insert(id: 'c1', shopId: 's1', name: 'Bol'),
+          );
+      await repo.write(
+        body: 'rice 2kg',
+        kind: NotebookKind.note,
+        customerId: 'c1',
+      );
+      await ok('sugar');
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      cubit.search('bol');
+      final bodies = [
+        for (final l in cubit.state.pages.expand((p) => p.lines))
+          if (l is EntryLine) l.entry.body,
+      ];
+      expect(bodies, ['rice 2kg']);
+    });
+
     test(
       'stop() then start() reads again; start() twice is one stream',
       () async {
