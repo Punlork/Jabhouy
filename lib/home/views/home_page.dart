@@ -252,7 +252,8 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   }
 
   /// Null: the tab has no add button (a Notebook viewer cannot write).
-  _BottomActionConfig? _buildBottomActionConfig(AppState appState) {
+  // Takes the builder's context: context.select only works during that widget's build.
+  _BottomActionConfig? _buildBottomActionConfig(BuildContext context, AppState appState) {
     switch (_selectedTab) {
       case HomeTab.notebook:
         if (!context.select((NotebookCubit c) => c.state.canWrite)) return null;
@@ -369,7 +370,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
 
   Widget _buildAuthenticatedScaffold(BuildContext context) {
     final appState = context.watch<AppBloc>().state;
-    final bottomAction = _buildBottomActionConfig(appState);
+    final bottomAction = _buildBottomActionConfig(context, appState);
     final isTablet = AppBreakpoints.isTablet(context);
     final navTabs = [
       for (final tab in _tabs)
