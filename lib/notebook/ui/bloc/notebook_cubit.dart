@@ -141,11 +141,17 @@ class NotebookCubit extends Cubit<NotebookState> {
     final entries = [
       for (final entry in _all)
         if ((next.kind == null || entry.kind == next.kind) &&
-            (query.isEmpty || normalizeSearch(entry.body).contains(query)))
+            (query.isEmpty || _matches(entry, query)))
           entry,
     ];
     return next.copyWith(pages: paginate(entries));
   }
+
+  /// The note's text or its customer's name, so typing a name finds every
+  /// note about that customer.
+  static bool _matches(NotebookEntry entry, String query) =>
+      normalizeSearch(entry.body).contains(query) ||
+      normalizeSearch(entry.customerName ?? '').contains(query);
 
   @override
   Future<void> close() async {
