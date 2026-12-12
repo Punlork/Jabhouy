@@ -1,10 +1,11 @@
+import 'package:equatable/equatable.dart';
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
 
 /// Lines on one paper page (layout ច): a day line and an entry each take one.
 const notebookLinesPerPage = 7;
 
 /// One ruled line of a page.
-sealed class NotebookLine {
+sealed class NotebookLine extends Equatable {
   const NotebookLine();
 }
 
@@ -14,20 +15,30 @@ final class DayLine extends NotebookLine {
 
   /// Midnight, local.
   final DateTime day;
+
+  @override
+  List<Object?> get props => [day];
 }
 
 final class EntryLine extends NotebookLine {
   const EntryLine(this.entry);
 
   final NotebookEntry entry;
+
+  @override
+  List<Object?> get props => [entry];
 }
 
-/// One paper page, numbered from 1 like the real notebook.
-class NotebookPage {
+/// One paper page, numbered from 1 like the real notebook. Equal by value
+/// (number and lines), so the same pages again rebuild nothing.
+class NotebookPage extends Equatable {
   const NotebookPage({required this.number, required this.lines});
 
   final int number;
   final List<NotebookLine> lines;
+
+  @override
+  List<Object?> get props => [number, lines];
 
   /// The day of the first line; null on an empty page.
   DateTime? get firstDay => lines.isEmpty ? null : _dayOf(lines.first);

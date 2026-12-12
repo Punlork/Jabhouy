@@ -162,13 +162,19 @@ class _PagesState extends State<_Pages> {
 
   Future<void> _pickDay() async {
     final pages = widget.pages;
-    final first = pages.first.firstDay ?? widget.today;
+    final today = widget.today;
+    DateTime notAfter(DateTime a, DateTime b) => a.isAfter(b) ? b : a;
     final current = pages[_controller.page?.round() ?? _last];
+    // A note dated after today (another phone's clock, a wrong time zone)
+    // must not open the picker past lastDate, which throws; and firstDate
+    // can never be after the day it opens on.
+    final initial = notAfter(current.firstDay ?? today, today);
+    final first = notAfter(pages.first.firstDay ?? today, initial);
     final day = await showDatePicker(
       context: context,
-      initialDate: current.firstDay ?? widget.today,
-      firstDate: first.isBefore(widget.today) ? first : widget.today,
-      lastDate: widget.today,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: today,
     );
     if (day == null || !mounted) return;
     _go(pageIndexForDay(pages, day));
