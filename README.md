@@ -15,6 +15,16 @@
 [![style: very good analysis][very_good_analysis_badge]][very_good_analysis_link]
 [![License: MIT][license_badge]][license_link]
 
+<p align="center">
+  <img src="docs/media/demo.gif" alt="Jabhouy demo: browsing items, marking a credit paid and writing a note" width="300">
+</p>
+
+| Shop | Credit | Notebook | Dark mode |
+| --- | --- | --- | --- |
+| <img src="docs/media/shop.png" alt="Shop items with prices" width="200"> | <img src="docs/media/credit.png" alt="Customer credit list" width="200"> | <img src="docs/media/notebook.png" alt="Notebook page for today" width="200"> | <img src="docs/media/shop-dark.png" alt="Shop list in dark mode" width="200"> |
+
+<sub>Recorded from the real app with made-up sample data.</sub>
+
 Jabhouy is a Flutter app for running a small shop from one phone: inventory, customer loans, and income read from bank notifications.
 It works offline first: every change is saved on the device at once and reaches the server when there is a connection.
 
