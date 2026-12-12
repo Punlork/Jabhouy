@@ -1,3 +1,5 @@
+import 'package:equatable/equatable.dart';
+
 /// The one tap at saving (capture ឃ). Default [note].
 enum NotebookKind {
   note,
@@ -14,7 +16,9 @@ enum NotebookKind {
 typedef NotebookCustomer = ({String id, String name});
 
 /// One line written in the shop's Notebook. The words stay as typed.
-class NotebookEntry {
+///
+/// Equal by value, so a re-read that changed nothing rebuilds nothing.
+class NotebookEntry extends Equatable {
   const NotebookEntry({
     required this.id,
     required this.kind,
@@ -80,6 +84,7 @@ class NotebookEntry {
     String? body,
     DateTime? writtenAt,
     bool? pinned,
+    bool? failed,
   }) => NotebookEntry(
     id: id,
     kind: kind ?? this.kind,
@@ -94,6 +99,24 @@ class NotebookEntry {
     updatedBy: updatedBy,
     updatedAt: updatedAt,
     editorName: editorName,
-    failed: failed,
+    failed: failed ?? this.failed,
   );
+
+  @override
+  List<Object?> get props => [
+    id,
+    kind,
+    body,
+    writtenAt,
+    createdBy,
+    authorName,
+    pinned,
+    creditId,
+    customerId,
+    customerName,
+    updatedBy,
+    updatedAt,
+    editorName,
+    failed,
+  ];
 }
