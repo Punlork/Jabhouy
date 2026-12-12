@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon/app_icon.png" alt="Jabhouy app icon" width="120">
+  <img src="docs/media/icon.png" alt="Jabhouy app icon" width="120">
 </p>
 
 <h1 align="center">Jabhouy</h1>
