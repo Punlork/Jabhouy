@@ -1,12 +1,12 @@
 # dart run flutter_launcher_icons
 flutter_launcher_icons:
-  # Source: assets/icon/app_icon.svg (the shop front with the blue awning).
+  # Source: assets/icon/app_icon.svg (the shop's blue drainpipe as a J, with its tiled roof).
   image_path: "assets/icon/app_icon.png"
 
   android: "launcher_icon"
   min_sdk_android: 21 # android min sdk min:16, default 21
   image_path_android: "assets/icon/app_icon.png"
-  adaptive_icon_background: "#F4F4F2"
+  adaptive_icon_background: "#F6F0E4"
   adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
   adaptive_icon_monochrome: "assets/icon/app_icon_monochrome.png"
 
