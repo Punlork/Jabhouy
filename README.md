@@ -1,4 +1,16 @@
-# Jabhouy
+<p align="center">
+  <img src="assets/icon/app_icon.png" alt="Jabhouy app icon" width="120">
+</p>
+
+<h1 align="center">Jabhouy</h1>
+
+<p align="center">
+  A shop notebook for a small Cambodian shop: stock, prices, customer loans and daily notes, offline first.
+</p>
+
+<p align="center">
+  <a href="https://play.google.com/store/apps/details?id=com.pl.shop.management"><b>Get it on Google Play</b></a>
+</p>
 
 [![style: very good analysis][very_good_analysis_badge]][very_good_analysis_link]
 [![License: MIT][license_badge]][license_link]
@@ -6,12 +18,22 @@
 Jabhouy is a Flutter app for running a small shop from one phone: inventory, customer loans, and income read from bank notifications.
 It works offline first: every change is saved on the device at once and reaches the server when there is a connection.
 
+## At a glance
+
+- **Live on Google Play**: built for a working shop, in Khmer and English.
+- **Offline first**: writes go to SQLite (Drift) first, then an outbox sync engine sends them with retry and backoff.
+- **Modular**: a pub workspace of six packages, with architecture tests that keep the layers apart.
+- **Tested**: 600+ tests across 90 test files, run in CI before every build.
+- **Shipped by CI**: GitHub Actions builds a signed release, uploads it to Play internal testing, and sends dev builds to testers.
+
 ## What it does
 
-- **Shop inventory**: items with single, pack and custom variants, three price tiers, categories, and photos.
+- **Shop inventory**: items with single, pack and custom variants, three price tiers, categories, photos and barcode scan.
 - **Loans**: who owes what, since when, and whether it is paid, tied to a reusable customer list.
+- **Notebook**: quick daily notes for the shop, typed or spoken, optionally tied to a customer.
+- **Shared shops**: owners invite members as editors or viewers, and each role sees what it may change.
 - **Income tracking** (Android, off in production for now): captures ABA, Chip Mong and ACLEDA notifications on one *main* phone and shares them with *sub* devices.
-- **Khmer and English**, light and dark themes, grid and list views.
+- **Khmer and English**, voice input in both, light and dark themes, grid and list views.
 
 A change made offline shows up immediately, is queued, and is sent when the phone reconnects.
 A failed send is retried with backoff instead of being dropped, and it keeps the server's reason for diagnostics.
