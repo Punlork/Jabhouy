@@ -1,13 +1,14 @@
 # dart run flutter_launcher_icons
 flutter_launcher_icons:
-  image_path: "assets/app_icon.png"
+  # Source: assets/icon/app_icon.svg (the shop front with the blue awning).
+  image_path: "assets/icon/app_icon.png"
 
   android: "launcher_icon"
   min_sdk_android: 21 # android min sdk min:16, default 21
-  image_path_android: "assets/app_icon.png"
-  adaptive_icon_background: "assets/app_icon.png"
-  adaptive_icon_foreground: "assets/app_icon.png"
-  adaptive_icon_monochrome: "assets/app_icon.png"
+  image_path_android: "assets/icon/app_icon.png"
+  adaptive_icon_background: "#F4F4F2"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  adaptive_icon_monochrome: "assets/icon/app_icon_monochrome.png"
 
   ios: true
   # image_path_ios: "assets/icon/icon.png"c
@@ -18,15 +19,15 @@ flutter_launcher_icons:
 
   web:
     generate: true
-    image_path: assets/app_icon.png
+    image_path: assets/icon/app_icon.png
     background_color: "#hexcode"
     theme_color: "#hexcode"
 
   windows:
     generate: true
-    image_path: assets/app_icon.png
+    image_path: assets/icon/app_icon.png
     icon_size: 48 # min:48, max:256, default: 48
 
   macos:
     generate: true
-    image_path: assets/app_icon.png
+    image_path: assets/icon/app_icon.png
