@@ -1,6 +1,6 @@
 name: jabhouy
 description: Shop management
-version: 1.0.36+44
+version: 1.0.37+45
 publish_to: none
 
 # Workspace members. Each package declares what it imports; list a
