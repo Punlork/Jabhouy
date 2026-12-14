@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:developer' as developer;
+
+import 'package:collection/collection.dart';
 
 import 'package:drift/drift.dart';
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
@@ -20,13 +23,18 @@ class NotebookDao {
       developer.log(message, name: 'notebook');
 
   /// Live entries oldest first, with the writer's name when the phone
-  /// knows the Member.
+  /// knows the Member, and `failed` set for the ones whose last change the
+  /// server has not taken.
+  ///
+  /// The entries and the failed ids are two queries: joined, the outbox
+  /// would re-run the whole read, and rebuild the pages, every time any sync
+  /// job changes (each attempt, backoff and clear). The failed ids emit only
+  /// when that set changes, and equal lists in a row are dropped.
   Stream<List<NotebookEntry>> watchEntries(String shopId) {
     final entries = _db.notebookEntryTable;
     final members = _db.memberTable;
     final editors = _db.alias(_db.memberTable, 'editor');
     final customers = _db.customerTable;
-    final outbox = _db.outboxEntries;
     final query =
         _db.select(entries).join([
             leftOuterJoin(
@@ -44,20 +52,13 @@ class NotebookDao {
               customers.id.equalsExp(entries.customerId) &
                   customers.shopId.equalsExp(entries.shopId),
             ),
-            // A queued job with an error: the server has not taken it.
-            leftOuterJoin(
-              outbox,
-              outbox.entityType.equalsValue(SyncEntityType.notebookEntry) &
-                  outbox.localId.equalsExp(entries.id) &
-                  outbox.lastError.isNotNull(),
-            ),
           ])
           ..where(entries.shopId.equals(shopId) & entries.deletedAt.isNull())
           ..orderBy([
             OrderingTerm.asc(entries.writtenAt),
             OrderingTerm.asc(entries.id),
           ]);
-    return query.watch().map(
+    final rows = query.watch().map(
       (rows) => [
         for (final row in rows)
           _entry(
@@ -65,10 +66,96 @@ class NotebookDao {
             row.readTableOrNull(members)?.displayName,
             editorName: row.readTableOrNull(editors)?.displayName,
             customerName: row.readTableOrNull(customers)?.name,
-            failed: row.readTableOrNull(outbox) != null,
           ),
       ],
     );
+    return _combineLatest(
+      rows,
+      watchFailedIds(),
+      (entries, failed) => [
+        for (final entry in entries)
+          if (failed.contains(entry.id))
+            entry.copyWith(failed: true)
+          else
+            entry,
+      ],
+    ).distinct(const ListEquality<NotebookEntry>().equals);
+  }
+
+  /// Ids of notebook entries with a queued job that has an error: the
+  /// server has not taken it. Emits only when the set changes.
+  Stream<Set<String>> watchFailedIds() {
+    final outbox = _db.outboxEntries;
+    final query = _db.selectOnly(outbox, distinct: true)
+      ..addColumns([outbox.localId])
+      ..where(
+        outbox.entityType.equalsValue(SyncEntityType.notebookEntry) &
+            outbox.lastError.isNotNull(),
+      );
+    return query
+        .map((r) => r.read(outbox.localId)!)
+        .watch()
+        .map((ids) => ids.toSet())
+        .distinct(const SetEquality<String>().equals);
+  }
+
+  /// [a] and [b]'s latest values through [f], once both have one.
+  static Stream<R> _combineLatest<A, B, R>(
+    Stream<A> a,
+    Stream<B> b,
+    R Function(A, B) f,
+  ) {
+    late StreamController<R> controller;
+    StreamSubscription<A>? subA;
+    StreamSubscription<B>? subB;
+    A? lastA;
+    B? lastB;
+    var hasA = false;
+    var hasB = false;
+    var done = 0;
+    void emit() {
+      if (hasA && hasB) controller.add(f(lastA as A, lastB as B));
+    }
+
+    void onDone() {
+      if (++done == 2) unawaited(controller.close());
+    }
+
+    controller = StreamController<R>(
+      onListen: () {
+        subA = a.listen(
+          (v) {
+            lastA = v;
+            hasA = true;
+            emit();
+          },
+          onError: controller.addError,
+          onDone: onDone,
+        );
+        subB = b.listen(
+          (v) {
+            lastB = v;
+            hasB = true;
+            emit();
+          },
+          onError: controller.addError,
+          onDone: onDone,
+        );
+      },
+      onPause: () {
+        subA?.pause();
+        subB?.pause();
+      },
+      onResume: () {
+        subA?.resume();
+        subB?.resume();
+      },
+      onCancel: () async {
+        await subA?.cancel();
+        await subB?.cancel();
+      },
+    );
+    return controller.stream;
   }
 
   /// Null once deleted.
@@ -316,7 +403,6 @@ class NotebookDao {
     String? authorName, {
     String? editorName,
     String? customerName,
-    bool failed = false,
   }) => NotebookEntry(
     id: r.id,
     kind: NotebookKind.fromName(r.kind),
@@ -331,6 +417,5 @@ class NotebookDao {
     updatedBy: r.updatedBy,
     updatedAt: r.updatedAt?.toLocal(),
     editorName: editorName,
-    failed: failed,
   );
 }
