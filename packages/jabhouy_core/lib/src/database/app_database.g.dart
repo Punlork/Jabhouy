@@ -10395,7 +10395,7 @@ final class $$CustomersTableReferences
     _$AppDatabase db,
   ) => MultiTypedResultKey.fromTable(
     db.loaners,
-    aliasName: $_aliasNameGenerator(db.customers.id, db.loaners.customerId),
+    aliasName: 'customers__id__loaners__customer_id',
   );
 
   $$LoanersTableProcessedTableManager get loanersRefs {
@@ -10634,7 +10634,7 @@ class $$CustomersTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$CustomersTable, Customer>(table),
                   $$CustomersTableReferences(db, table, e),
                 ),
               )
@@ -10647,18 +10647,19 @@ class $$CustomersTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (loanersRefs)
-                    await $_getPrefetchedData<
+                    await $_getPrefetchedDataByColumns<
                       Customer,
                       $CustomersTable,
-                      Loaner
+                      Loaner,
+                      $LoanersTable
                     >(
                       currentTable: table,
                       referencedTable: $$CustomersTableReferences
                           ._loanersRefsTable(db),
                       managerFromTypedResult: (p0) =>
                           $$CustomersTableReferences(db, table, p0).loanersRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.customerId == item.id),
+                      currentColumn: 'id',
+                      referencedColumn: 'customer_id',
                       typedResults: items,
                     ),
                 ];
@@ -10703,7 +10704,7 @@ final class $$CategoriesTableReferences
   static MultiTypedResultKey<$ShopItemsTable, List<ShopItem>>
   _shopItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.shopItems,
-    aliasName: $_aliasNameGenerator(db.categories.id, db.shopItems.categoryId),
+    aliasName: 'categories__id__shop_items__category_id',
   );
 
   $$ShopItemsTableProcessedTableManager get shopItemsRefs {
@@ -10908,7 +10909,7 @@ class $$CategoriesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$CategoriesTable, Category>(table),
                   $$CategoriesTableReferences(db, table, e),
                 ),
               )
@@ -10921,10 +10922,11 @@ class $$CategoriesTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (shopItemsRefs)
-                    await $_getPrefetchedData<
+                    await $_getPrefetchedDataByColumns<
                       Category,
                       $CategoriesTable,
-                      ShopItem
+                      ShopItem,
+                      $ShopItemsTable
                     >(
                       currentTable: table,
                       referencedTable: $$CategoriesTableReferences
@@ -10935,8 +10937,8 @@ class $$CategoriesTableTableManager
                             table,
                             p0,
                           ).shopItemsRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.categoryId == item.id),
+                      currentColumn: 'id',
+                      referencedColumn: 'category_id',
                       typedResults: items,
                     ),
                 ];
@@ -10995,9 +10997,7 @@ final class $$ShopItemsTableReferences
   $$ShopItemsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static $CategoriesTable _categoryIdTable(_$AppDatabase db) =>
-      db.categories.createAlias(
-        $_aliasNameGenerator(db.shopItems.categoryId, db.categories.id),
-      );
+      db.categories.createAlias('shop_items__category_id__categories__id');
 
   $$CategoriesTableProcessedTableManager? get categoryId {
     final $_column = $_itemColumn<int>('category_id');
@@ -11351,7 +11351,7 @@ class $$ShopItemsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$ShopItemsTable, ShopItem>(table),
                   $$ShopItemsTableReferences(db, table, e),
                 ),
               )
@@ -11443,9 +11443,7 @@ final class $$LoanersTableReferences
   $$LoanersTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static $CustomersTable _customerIdTable(_$AppDatabase db) =>
-      db.customers.createAlias(
-        $_aliasNameGenerator(db.loaners.customerId, db.customers.id),
-      );
+      db.customers.createAlias('loaners__customer_id__customers__id');
 
   $$CustomersTableProcessedTableManager? get customerId {
     final $_column = $_itemColumn<int>('customer_id');
@@ -11759,7 +11757,7 @@ class $$LoanersTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$LoanersTable, Loaner>(table),
                   $$LoanersTableReferences(db, table, e),
                 ),
               )
@@ -12183,7 +12181,16 @@ class $$BankNotificationsTableTableManager
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$BankNotificationsTable, BankNotification>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $BankNotificationsTable,
+                    BankNotification
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -12489,7 +12496,16 @@ class $$OutboxEntriesTableTableManager
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$OutboxEntriesTable, OutboxEntry>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $OutboxEntriesTable,
+                    OutboxEntry
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -12657,7 +12673,16 @@ class $$SyncCursorsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$SyncCursorsTable, SyncCursor>(table),
+                  BaseReferences<_$AppDatabase, $SyncCursorsTable, SyncCursor>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -13011,7 +13036,16 @@ class $$ShopSettingsTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$ShopSettingsTableTable, ShopSettingsRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ShopSettingsTableTable,
+                    ShopSettingsRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -13270,7 +13304,16 @@ class $$MemberTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$MemberTableTable, MemberRow>(table),
+                  BaseReferences<_$AppDatabase, $MemberTableTable, MemberRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -13543,7 +13586,16 @@ class $$CategoryTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$CategoryTableTable, CategoryRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CategoryTableTable,
+                    CategoryRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -13716,7 +13768,16 @@ class $$CategoryUnitTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$CategoryUnitTableTable, CategoryUnitRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CategoryUnitTableTable,
+                    CategoryUnitRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -14027,7 +14088,16 @@ class $$ItemTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$ItemTableTable, ItemRow>(table),
+                  BaseReferences<_$AppDatabase, $ItemTableTable, ItemRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -14321,7 +14391,16 @@ class $$ItemPriceTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$ItemPriceTableTable, ItemPriceRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ItemPriceTableTable,
+                    ItemPriceRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -14597,7 +14676,16 @@ class $$CustomerTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$CustomerTableTable, CustomerRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CustomerTableTable,
+                    CustomerRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -14989,7 +15077,16 @@ class $$CreditTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$CreditTableTable, CreditRow>(table),
+                  BaseReferences<_$AppDatabase, $CreditTableTable, CreditRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -15264,7 +15361,16 @@ class $$CreditItemTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$CreditItemTableTable, CreditItemRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CreditItemTableTable,
+                    CreditItemRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -15428,7 +15534,16 @@ class $$RecentItemTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$RecentItemTableTable, RecentItemRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $RecentItemTableTable,
+                    RecentItemRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -15577,7 +15692,16 @@ class $$ShopSyncCursorsTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$ShopSyncCursorsTable, ShopSyncCursorRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ShopSyncCursorsTable,
+                    ShopSyncCursorRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -15940,7 +16064,18 @@ class $$NotebookEntryTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$NotebookEntryTableTable, NotebookEntryRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $NotebookEntryTableTable,
+                    NotebookEntryRow
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),

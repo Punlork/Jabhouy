@@ -1,0 +1,133 @@
+# Ship a Dart-only fix to an existing Shorebird release, without a Play
+# Store release. Run it from Actions › Shorebird patch › Run workflow, on the
+# branch that holds the fix. See docs/shorebird.md.
+#
+# A patch can change Dart code only. Kotlin, the manifest, plugins with native
+# code, a Flutter upgrade or a feature flag change still need a new release.
+#
+# Secrets: SHOREBIRD_TOKEN, plus the same ones the production release uses
+# (keystore, PRODUCTION_GOOGLE_SERVICES_JSON, PRODUCTION_DOTENV), because the
+# patch is built like the release and compared with it.
+
+name: Shorebird patch
+
+on:
+  workflow_dispatch:
+    inputs:
+      release-version:
+        description: "Release to patch, as version+build (for example 1.0.38+46)"
+        required: true
+        type: string
+      track:
+        description: "Track to publish the patch to. staging reaches only test devices."
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - beta
+          - stable
+
+concurrency:
+  group: shorebird-patch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  patch:
+    name: Shorebird patch (Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+      ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/release-keystore.jks
+      ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD }}
+      RELEASE_VERSION: ${{ inputs.release-version }}
+      TRACK: ${{ inputs.track }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      # No flutter-action here: a patch always builds with the Flutter its
+      # release was made with, which Shorebird downloads itself.
+      - name: Set up Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+
+      - name: Check setup
+        shell: bash
+        run: |
+          if [ ! -f shorebird.yaml ]; then
+            echo "shorebird.yaml is missing. Run shorebird init and commit it first."
+            exit 1
+          fi
+          if [ -z "$SHOREBIRD_TOKEN" ]; then
+            echo "Missing SHOREBIRD_TOKEN secret."
+            exit 1
+          fi
+          if ! printf '%s' "$RELEASE_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$'; then
+            echo "release-version must look like 1.0.38+46, got: $RELEASE_VERSION"
+            exit 1
+          fi
+
+      - name: Restore Android keystore
+        shell: bash
+        run: |
+          umask 077
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+
+      # The release was built with these, so the patch must be too, or
+      # Shorebird sees native and asset differences and refuses the patch.
+      - name: Restore Firebase config
+        shell: bash
+        env:
+          PRODUCTION_GOOGLE_SERVICES_JSON: ${{ secrets.PRODUCTION_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$PRODUCTION_GOOGLE_SERVICES_JSON" ]; then
+            echo "Missing PRODUCTION_GOOGLE_SERVICES_JSON secret."
+            exit 1
+          fi
+          mkdir -p android/app/src/production
+          printf '%s' "$PRODUCTION_GOOGLE_SERVICES_JSON" > android/app/src/production/google-services.json
+
+      - name: Restore production .env
+        shell: bash
+        env:
+          PRODUCTION_DOTENV: ${{ secrets.PRODUCTION_DOTENV }}
+        run: |
+          if [ -z "$PRODUCTION_DOTENV" ]; then
+            echo "Missing PRODUCTION_DOTENV secret."
+            exit 1
+          fi
+          printf '%s' "$PRODUCTION_DOTENV" > .env
+          touch .env.dev
+
+      # Flavor, entry point and defines must match the release exactly; the
+      # CLI checks this. Feature flags are compiled in, so a patch cannot
+      # switch one on.
+      - name: Shorebird patch
+        shell: bash
+        run: |
+          shorebird patch android \
+            --flavor production \
+            --target lib/main_production.dart \
+            --release-version "$RELEASE_VERSION" \
+            --track "$TRACK" \
+            --dart-define-from-file=config/features/production.json
+
+      - name: Remove secrets
+        if: always()
+        shell: bash
+        run: rm -f "$ANDROID_KEYSTORE_PATH" .env android/app/src/production/google-services.json
