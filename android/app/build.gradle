@@ -94,9 +94,12 @@ android {
         // The bank sync worker needs WorkManager, which starts itself on every
         // launch. Builds with FEATURE_INCOME off get a no-op stand-in instead,
         // and the WorkManager dependency below is left out with it.
-        main.java.srcDirs += isFeatureEnabled('FEATURE_INCOME')
+        // AGP 9 built-in Kotlin compiles the kotlin source dirs.
+        def bankSyncDir = isFeatureEnabled('FEATURE_INCOME')
             ? 'src/income/kotlin'
             : 'src/noIncome/kotlin'
+        main.java.srcDirs += bankSyncDir
+        main.kotlin.srcDirs += bankSyncDir
     }
 
     defaultConfig {
