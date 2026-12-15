@@ -102,7 +102,13 @@ platform :android do
   desc "Build the production AAB and upload it to the Google Play internal testing track"
   lane :internal do
     sh("cd #{project_root} && flutter build appbundle --flavor production -t lib/main_production.dart --dart-define-from-file=config/features/production.json --release")
+    upload_internal
+  end
 
+  # Uploads an AAB that is already built, so a build made by another tool
+  # (shorebird release, see docs/shorebird.md) ships without being rebuilt.
+  desc "Upload the already built production AAB to the Google Play internal testing track"
+  lane :upload_internal do
     aab_path = File.join(project_root, "build", "app", "outputs", "bundle", "productionRelease", "app-production-release.aab")
     UI.user_error!("Expected AAB not found at #{aab_path}") unless File.exist?(aab_path)
 
