@@ -131,6 +131,7 @@ flutter:
     - assets/
     - assets/banks/
     - assets/icons/
+    - shorebird.yaml
 
 # Patrol UI testing (patrol test, patrol build)
 # See: https://patrol.leancode.pl/getting-started
