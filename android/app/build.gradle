@@ -1,6 +1,5 @@
 plugins {
     id "com.android.application"
-    id "kotlin-android"
     id "dev.flutter.flutter-gradle-plugin"
 }
 
@@ -168,6 +167,12 @@ android {
         }
     }
 
+    // Patrol: each Dart test runs in its own instrumentation, so
+    // clearPackageData above takes effect between tests.
+    testOptions {
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
+    }
+
     lint {
         // lint-vital re-runs on every release build; skipped for fast dev builds.
         checkReleaseBuilds = !fastDevBuild
@@ -176,7 +181,7 @@ android {
     buildTypes {
         release {
             minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android.txt')
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-keep-unoptimized.pro'
         }
         debug {
             signingConfig signingConfigs.debug
@@ -197,11 +202,12 @@ flutter {
 dependencies {
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.20"
     implementation "androidx.work:work-runtime-ktx:2.10.0"
-    implementation platform('com.google.firebase:firebase-bom:33.13.0')
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-common'
     implementation 'com.google.firebase:firebase-firestore'
     implementation 'com.google.android.gms:play-services-tasks:18.3.0'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+    androidTestUtil 'androidx.test:orchestrator:1.6.1'
 }
 
 if (hasGoogleServicesConfig) {
