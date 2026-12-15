@@ -1,6 +1,10 @@
 # PRs into main: analyze and test. Push to main: build the production app,
 # upload the AAB to Play internal testing, then create the GitHub release.
 # The push does not re-run analyze and test: the PR already did.
+#
+# With the repository variable SHOREBIRD_ENABLED set to true, the build is a
+# Shorebird release instead of a plain Flutter build, so later Dart-only fixes
+# can ship with the Shorebird patch workflow. See docs/shorebird.md.
 
 name: Prod release
 
@@ -125,7 +129,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
           # Gradle's downloads and build cache; the APK build is the slow step.
           cache: gradle
 
@@ -211,21 +215,75 @@ jobs:
           touch .env.dev
 
       - name: Build production APK
+        if: vars.SHOREBIRD_ENABLED != 'true'
         working-directory: android
         run: bundle exec fastlane build_release_ci
 
       # Before the GitHub release, so a failed upload leaves no tag and a re-run works.
       - name: Upload AAB to Google Play (internal testing)
+        if: vars.SHOREBIRD_ENABLED != 'true'
         working-directory: android
         env:
           PLAY_STORE_JSON_KEY: ${{ secrets.PLAY_STORE_JSON_KEY }}
         run: bundle exec fastlane internal
 
+      # Shorebird path. Only builds made by `shorebird release` can receive
+      # patches, so the AAB for Play and the APK for GitHub both come from it.
+      - name: Set up Shorebird
+        if: vars.SHOREBIRD_ENABLED == 'true'
+        uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+
+      # Same flavor, entry point and defines as the plain build above. A patch
+      # must repeat them exactly; .github/workflows/shorebird-patch.yaml does.
+      - name: Shorebird release (AAB and APK)
+        if: vars.SHOREBIRD_ENABLED == 'true'
+        shell: bash
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          if [ ! -f shorebird.yaml ]; then
+            echo "shorebird.yaml is missing. Run shorebird init and commit it first (docs/shorebird.md)."
+            exit 1
+          fi
+          if [ -z "$SHOREBIRD_TOKEN" ]; then
+            echo "Missing SHOREBIRD_TOKEN secret."
+            exit 1
+          fi
+          shorebird release android \
+            --flavor production \
+            --target lib/main_production.dart \
+            --artifact apk \
+            --flutter-version="${{ steps.fvm.outputs.version }}" \
+            --dart-define-from-file=config/features/production.json
+
+      # .env is a dotfile asset, and Shorebird's notes record Android builds
+      # that silently left dotfile assets out. Without it the app cannot start.
+      - name: Check .env made it into the AAB and APK
+        if: vars.SHOREBIRD_ENABLED == 'true'
+        shell: bash
+        run: |
+          AAB="build/app/outputs/bundle/productionRelease/app-production-release.aab"
+          APK="$(find build/app/outputs -name 'app-production-release.apk' -print -quit)"
+          # Listings go to files first: grep -q in a pipe can trip pipefail.
+          unzip -l "$AAB" > "$RUNNER_TEMP/aab.txt"
+          unzip -l "$APK" > "$RUNNER_TEMP/apk.txt"
+          grep -q 'base/assets/flutter_assets/\.env$' "$RUNNER_TEMP/aab.txt" || { echo ".env missing from $AAB"; exit 1; }
+          grep -q 'assets/flutter_assets/\.env$' "$RUNNER_TEMP/apk.txt" || { echo ".env missing from $APK"; exit 1; }
+
+      - name: Upload Shorebird AAB to Google Play (internal testing)
+        if: vars.SHOREBIRD_ENABLED == 'true'
+        working-directory: android
+        env:
+          PLAY_STORE_JSON_KEY: ${{ secrets.PLAY_STORE_JSON_KEY }}
+        run: bundle exec fastlane upload_internal
+
       - name: Prepare release asset
         id: apk
         shell: bash
         run: |
-          APK_SOURCE="$(find build/app/outputs/flutter-apk -name 'app-production-release.apk' -print -quit)"
+          APK_SOURCE="$(find build/app/outputs -name 'app-production-release.apk' -print -quit)"
           if [ -z "$APK_SOURCE" ]; then
             echo "Production APK not found."
             exit 1

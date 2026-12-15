@@ -1,6 +1,6 @@
 name: jabhouy
 description: Shop management
-version: 1.0.37+45
+version: 1.0.38+46
 publish_to: none
 
 # Workspace members. Each package declares what it imports; list a
@@ -45,35 +45,33 @@ dependencies:
   go_router: ^18.0.1
 
   # Local storage and database
-  drift: ^2.16.0
+  drift: ^2.36.0
   path: ^1.9.1
   path_provider: ^2.1.5
   shared_preferences: ^2.5.4
-  sqlite3: ^2.9.4
-  # No Dart import: bundles the native SQLite library Drift opens.
-  sqlite3_flutter_libs: ^0.5.0
+  sqlite3: ^3.9.3
 
   # Networking
   google_sign_in: ^7.2.0
   http: ^1.3.0
 
   # Firebase and notifications
-  firebase_analytics: ^12.0.2
-  firebase_core: ^4.6.0
-  firebase_messaging: ^16.1.3
+  firebase_analytics: ^13.2.0
+  firebase_core: ^5.3.0
+  firebase_messaging: ^17.2.0
   flutter_local_notifications: ^18.0.0
 
   # UI components
-  flutter_keyboard_visibility: ^6.0.0
+  flutter_keyboard_visibility: ^7.0.1
   flutter_native_splash: ^2.4.4
   flutter_slidable: ^3.1.2
   flutter_svg: ^2.2.0
-  flutter_typeahead: ^5.2.0
+  flutter_typeahead: ^7.0.1
   shimmer: ^3.0.0
 
   # Device and platform
   image_picker: ^1.1.2
-  package_info_plus: ^8.3.0
+  package_info_plus: ^10.2.2
   url_launcher: ^6.3.1
 
   # Models and utilities
@@ -89,7 +87,7 @@ dependencies:
   # Debugging
   flutter_runtime_debugger: ^0.4.0
   qr_flutter: ^4.1.0
-  share_plus: ^12.0.2
+  share_plus: ^13.3.1
   in_app_update: ^5.0.0
 
 dev_dependencies:
@@ -100,12 +98,12 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   mocktail: ^1.0.4
-  patrol: ^4.1.1
+  patrol: ^4.12.0
 
   # Code generation (`melos run gen`)
   build_runner: ^2.4.0
   copy_with_extension_gen: ^18.0.0
-  drift_dev: ^2.16.0
+  drift_dev: ^2.36.0
 
   # Tooling
   # Generates app icons from flutter_launcher_icons.yaml; never imported.
@@ -133,6 +131,7 @@ flutter:
     - assets/
     - assets/banks/
     - assets/icons/
+    - shorebird.yaml
 
 # Patrol UI testing (patrol test, patrol build)
 # See: https://patrol.leancode.pl/getting-started
