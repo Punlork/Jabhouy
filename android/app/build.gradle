@@ -91,6 +91,15 @@ android {
 
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
+        // The bank sync worker needs WorkManager, which starts itself on every
+        // launch. Builds with FEATURE_INCOME off get a no-op stand-in instead,
+        // and the WorkManager dependency below is left out with it.
+        // AGP 9 built-in Kotlin compiles the kotlin source dirs.
+        def bankSyncDir = isFeatureEnabled('FEATURE_INCOME')
+            ? 'src/income/kotlin'
+            : 'src/noIncome/kotlin'
+        main.java.srcDirs += bankSyncDir
+        main.kotlin.srcDirs += bankSyncDir
     }
 
     defaultConfig {
@@ -201,7 +210,9 @@ flutter {
 
 dependencies {
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.20"
-    implementation "androidx.work:work-runtime-ktx:2.10.0"
+    if (isFeatureEnabled('FEATURE_INCOME')) {
+        implementation "androidx.work:work-runtime-ktx:2.10.0"
+    }
     implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-common'
     implementation 'com.google.firebase:firebase-firestore'
