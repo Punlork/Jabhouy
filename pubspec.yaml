@@ -63,7 +63,7 @@ dependencies:
 
   # UI components
   flutter_keyboard_visibility: ^7.0.1
-  flutter_native_splash: ^2.4.4
+  flutter_native_splash: ^2.4.8
   flutter_slidable: ^3.1.2
   flutter_svg: ^2.2.0
   flutter_typeahead: ^7.0.1
