@@ -8,12 +8,12 @@ import 'package:jabhouy/auth/auth.dart';
 import 'package:jabhouy/credit/credit.dart';
 import 'package:jabhouy/income/income.dart';
 import 'package:jabhouy/membership/membership.dart';
+import 'package:jabhouy/settings/data/app_version.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_shop/jabhouy_shop.dart';
 import 'package:jabhouy_sync/jabhouy_sync.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -35,7 +35,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void initState() {
     super.initState();
-    _appVersionFuture = _loadAppVersion();
+    _appVersionFuture = readAppVersion();
   }
 
   void _handleHiddenDiagnosticsTap() {
@@ -133,11 +133,6 @@ class _SettingsPageState extends State<SettingsPage> {
     if ((shouldSignOut ?? false) && mounted) {
       context.read<SignoutBloc>().add(const SignoutSubmitted());
     }
-  }
-
-  Future<String> _loadAppVersion() async {
-    final packageInfo = await PackageInfo.fromPlatform();
-    return '${packageInfo.version}+${packageInfo.buildNumber}';
   }
 
   void _openPriceSettings() {

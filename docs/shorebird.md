@@ -64,6 +64,15 @@ their Flutter 3.50.1 engine). Without it the app cannot load its config.
 3. `staging` reaches only devices you preview on. `stable` reaches everyone on
    that release.
 
+A patch keeps the release's version and build number. To tell patches apart:
+
+- Settings shows the patch next to the version, for example
+  `v1.0.38+46 · patch 2`. A build without a patch shows the version alone.
+- The workflow tags the commit it patched from as `v1.0.38-patch2`, so
+  `git show v1.0.38-patch2` is the code that patch shipped. Patch numbers
+  count up per release across tracks, so a staging patch and the stable one
+  after it have different numbers.
+
 From a computer instead:
 
 ```bash

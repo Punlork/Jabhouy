@@ -32,8 +32,9 @@ concurrency:
   group: shorebird-patch
   cancel-in-progress: false
 
+# write: to tag the commit each patch was built from (v1.0.38-patch2).
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   patch:
@@ -118,6 +119,7 @@ jobs:
       # CLI checks this. Feature flags are compiled in, so a patch cannot
       # switch one on.
       - name: Shorebird patch
+        id: patch
         shell: bash
         run: |
           shorebird patch android \
@@ -125,7 +127,31 @@ jobs:
             --target lib/main_production.dart \
             --release-version "$RELEASE_VERSION" \
             --track "$TRACK" \
-            --dart-define-from-file=config/features/production.json
+            --dart-define-from-file=config/features/production.json \
+            2>&1 | tee "$RUNNER_TEMP/patch.log"
+          number=$(grep -oE 'Published patch [0-9]+' "$RUNNER_TEMP/patch.log" | grep -oE '[0-9]+$' | tail -1)
+          if [ -z "$number" ]; then
+            echo "Could not read the patch number from the Shorebird output."
+            exit 1
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      # Patch numbers count up per release, whatever the track, so the tag
+      # names the release and the patch: v1.0.38-patch2. The app shows the
+      # same number next to its version in Settings.
+      - name: Tag the patched commit
+        shell: bash
+        env:
+          PATCH_NUMBER: ${{ steps.patch.outputs.number }}
+        run: |
+          tag="v${RELEASE_VERSION%%+*}-patch${PATCH_NUMBER}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "$tag already exists; leaving it."
+          else
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+          fi
+          echo "Patch $PATCH_NUMBER ($TRACK) for $RELEASE_VERSION, from ${GITHUB_SHA::7}, tagged $tag." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove secrets
         if: always()
