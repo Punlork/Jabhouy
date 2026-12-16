@@ -89,6 +89,7 @@ dependencies:
   qr_flutter: ^4.1.0
   share_plus: ^13.3.1
   in_app_update: ^5.0.0
+  shorebird_code_push: ^2.0.7
 
 dev_dependencies:
   # Testing
