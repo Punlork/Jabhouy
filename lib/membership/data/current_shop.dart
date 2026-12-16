@@ -41,8 +41,15 @@ class CurrentShop extends ChangeNotifier implements ShopScope {
 
   /// Asks the server which Shops the user is in. Keeps the remembered
   /// Shop if the user is still in it, else picks the first. Offline, falls
-  /// back to what was cached.
+  /// back to what was cached. Notifies when the Shop, role or list changed:
+  /// Home is built during sign-in, keyed on the Shop, and must hear it.
   Future<void> load(String userId) async {
+    final before = (_shop?.id, _shop?.role, _shops.length);
+    await _load(userId);
+    if ((_shop?.id, _shop?.role, _shops.length) != before) notifyListeners();
+  }
+
+  Future<void> _load(String userId) async {
     _userId = userId;
     final prefs = await SharedPreferences.getInstance();
     final cached = _read(prefs);
@@ -70,9 +77,7 @@ class CurrentShop extends ChangeNotifier implements ShopScope {
   Future<void> refresh() async {
     final userId = _userId;
     if (userId == null) return;
-    final before = (_shop?.id, _shop?.role, _shops.length);
     await load(userId);
-    if ((_shop?.id, _shop?.role, _shops.length) != before) notifyListeners();
   }
 
   /// Works in [shopId] from now on; it must be one of [shops].

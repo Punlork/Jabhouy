@@ -96,6 +96,19 @@ void main() {
     expect(again.id, 'b');
   });
 
+  // Home is built while sign-in still loads, keyed on the empty shop. A
+  // silent load left that key stale, so the next rebuild of the route (the
+  // first pushed page) replaced Home and dropped the user back on Shop.
+  test('load notifies when it sets the shop, and only then', () async {
+    final shop = CurrentShop(_StubMeApi(const Ok([_home, _mum])));
+    var notified = 0;
+    shop.addListener(() => notified++);
+    await shop.load('u1');
+    expect((shop.id, notified), ('a', 1));
+    await shop.load('u1');
+    expect(notified, 1, reason: 'same shop and role: nothing to rebuild');
+  });
+
   test('refresh notifies only when the shop or role changed', () async {
     final api = _StubMeApi(const Ok([_home, _mum]));
     final shop = CurrentShop(api);
