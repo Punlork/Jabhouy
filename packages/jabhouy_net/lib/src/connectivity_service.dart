@@ -14,6 +14,15 @@ class ConnectivityService {
     return _hasConnection(results);
   }
 
+  /// Wi-Fi or a cable: for a large one-time download, such as the
+  /// assistant's model, that should not use mobile data.
+  Future<bool> get isOnWifi async {
+    final results = await _connectivity.checkConnectivity();
+    return results.any(
+      (r) => r == ConnectivityResult.wifi || r == ConnectivityResult.ethernet,
+    );
+  }
+
   bool _hasConnection(List<ConnectivityResult> results) {
     return results.any((result) => result != ConnectivityResult.none);
   }

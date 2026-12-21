@@ -2656,6 +2656,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit note'**
   String get notebookEditTitle;
+
+  /// Name of the assistant: sheet title and the centre button's label for screen readers
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Jabhouy'**
+  String get assistantTitle;
+
+  /// Hint in the assistant's text field
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a price or who owes…'**
+  String get assistantHint;
+
+  /// Example chip in the assistant
+  ///
+  /// In en, this message translates to:
+  /// **'How much is a case of water?'**
+  String get assistantExamplePrice;
+
+  /// Example chip in the assistant; Dara is a sample name
+  ///
+  /// In en, this message translates to:
+  /// **'How much does Dara owe?'**
+  String get assistantExampleOwes;
+
+  /// Example chip in the assistant
+  ///
+  /// In en, this message translates to:
+  /// **'Who still owes?'**
+  String get assistantExampleUnpaid;
+
+  /// Send button of the assistant
+  ///
+  /// In en, this message translates to:
+  /// **'Ask'**
+  String get assistantAsk;
+
+  /// While the assistant works out an answer
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking…'**
+  String get assistantThinking;
+
+  /// Setup sheet before the model download
+  ///
+  /// In en, this message translates to:
+  /// **'Ask about prices and who owes, by voice or by typing. It works without internet once its AI is on this phone: a one-time download of about 2.6 GB, on Wi-Fi.'**
+  String get assistantSetupBody;
+
+  /// Button that starts the model download
+  ///
+  /// In en, this message translates to:
+  /// **'Download on Wi-Fi'**
+  String get assistantDownload;
+
+  /// Download progress of the assistant's model
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {percent}%'**
+  String assistantDownloading(int percent);
+
+  /// When the model download is started without Wi-Fi
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to Wi-Fi first: the download is about 2.6 GB.'**
+  String get assistantNeedsWifi;
+
+  /// When the model download fails
+  ///
+  /// In en, this message translates to:
+  /// **'The download stopped. Try again on Wi-Fi.'**
+  String get assistantDownloadFailed;
+
+  /// When the phone cannot run the on-phone model
+  ///
+  /// In en, this message translates to:
+  /// **'This phone can\'t run Ask Jabhouy: it needs Android 11 or newer and about 4 GB of memory.'**
+  String get assistantNotSupported;
+
+  /// Balance answer when nothing is unpaid
+  ///
+  /// In en, this message translates to:
+  /// **'{name} owes nothing'**
+  String assistantOwesNothing(Object name);
+
+  /// Under a balance: the date of the oldest unpaid credit
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest unpaid: {date}'**
+  String assistantOldest(Object date);
+
+  /// Unpaid list answer when it is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody owes anything'**
+  String get assistantNobodyOwes;
+
+  /// When two customers match the name said
+  ///
+  /// In en, this message translates to:
+  /// **'Which {name}?'**
+  String assistantWhichCustomer(Object name);
+
+  /// When the customer said is not in the list
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is not in your customers yet.'**
+  String assistantNewCustomer(Object name);
+
+  /// When the item said is not in the price list
+  ///
+  /// In en, this message translates to:
+  /// **'No item called {name}.'**
+  String assistantNoItem(Object name);
+
+  /// When the customer said is not in the list
+  ///
+  /// In en, this message translates to:
+  /// **'No customer called {name}.'**
+  String assistantNoCustomer(Object name);
+
+  /// When the model proposes a change, which version 1 does not save
+  ///
+  /// In en, this message translates to:
+  /// **'Saving changes by voice comes in the next version. For now, use the Credit form.'**
+  String get assistantChangesSoon;
+
+  /// When the assistant's reply cannot be used
+  ///
+  /// In en, this message translates to:
+  /// **'I didn\'t catch that. Try again.'**
+  String get assistantDidntCatch;
+
+  /// When the on-phone model fails
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Jabhouy couldn\'t answer. Try again.'**
+  String get assistantFailed;
+
+  /// Developer page that runs the 50-command test set
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant test'**
+  String get assistantTestTitle;
+
+  /// Button on the developer test page
+  ///
+  /// In en, this message translates to:
+  /// **'Run 50 commands'**
+  String get assistantTestRun;
+
+  /// When the request is not offered, such as deleting or changing a price
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Jabhouy can look up prices and who owes. It can\'t delete anything or change prices.'**
+  String get assistantCantDoThat;
 }
 
 class _AppLocalizationsDelegate

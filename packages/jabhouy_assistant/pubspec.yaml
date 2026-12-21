@@ -1,0 +1,17 @@
+name: jabhouy_assistant
+description: Ask Jabhouy's tools, prompt, model interface and test-set grader. Pure Dart — no Flutter.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  http: ^1.3.0
+  jabhouy_core:
+    path: ../jabhouy_core
+
+dev_dependencies:
+  test: ^1.25.0
+  very_good_analysis: ^6.0.0

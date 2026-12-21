@@ -1401,4 +1401,102 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notebookEditTitle => 'Edit note';
+
+  @override
+  String get assistantTitle => 'Ask Jabhouy';
+
+  @override
+  String get assistantHint => 'Ask a price or who owes…';
+
+  @override
+  String get assistantExamplePrice => 'How much is a case of water?';
+
+  @override
+  String get assistantExampleOwes => 'How much does Dara owe?';
+
+  @override
+  String get assistantExampleUnpaid => 'Who still owes?';
+
+  @override
+  String get assistantAsk => 'Ask';
+
+  @override
+  String get assistantThinking => 'Thinking…';
+
+  @override
+  String get assistantSetupBody =>
+      'Ask about prices and who owes, by voice or by typing. It works without internet once its AI is on this phone: a one-time download of about 2.6 GB, on Wi-Fi.';
+
+  @override
+  String get assistantDownload => 'Download on Wi-Fi';
+
+  @override
+  String assistantDownloading(int percent) {
+    return 'Downloading $percent%';
+  }
+
+  @override
+  String get assistantNeedsWifi =>
+      'Connect to Wi-Fi first: the download is about 2.6 GB.';
+
+  @override
+  String get assistantDownloadFailed =>
+      'The download stopped. Try again on Wi-Fi.';
+
+  @override
+  String get assistantNotSupported =>
+      'This phone can\'t run Ask Jabhouy: it needs Android 11 or newer and about 4 GB of memory.';
+
+  @override
+  String assistantOwesNothing(Object name) {
+    return '$name owes nothing';
+  }
+
+  @override
+  String assistantOldest(Object date) {
+    return 'Oldest unpaid: $date';
+  }
+
+  @override
+  String get assistantNobodyOwes => 'Nobody owes anything';
+
+  @override
+  String assistantWhichCustomer(Object name) {
+    return 'Which $name?';
+  }
+
+  @override
+  String assistantNewCustomer(Object name) {
+    return '$name is not in your customers yet.';
+  }
+
+  @override
+  String assistantNoItem(Object name) {
+    return 'No item called $name.';
+  }
+
+  @override
+  String assistantNoCustomer(Object name) {
+    return 'No customer called $name.';
+  }
+
+  @override
+  String get assistantChangesSoon =>
+      'Saving changes by voice comes in the next version. For now, use the Credit form.';
+
+  @override
+  String get assistantDidntCatch => 'I didn\'t catch that. Try again.';
+
+  @override
+  String get assistantFailed => 'Ask Jabhouy couldn\'t answer. Try again.';
+
+  @override
+  String get assistantTestTitle => 'Assistant test';
+
+  @override
+  String get assistantTestRun => 'Run 50 commands';
+
+  @override
+  String get assistantCantDoThat =>
+      'Ask Jabhouy can look up prices and who owes. It can\'t delete anything or change prices.';
 }

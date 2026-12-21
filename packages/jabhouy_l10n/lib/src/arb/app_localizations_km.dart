@@ -1379,4 +1379,103 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get notebookEditTitle => 'កែកំណត់ចំណាំ';
+
+  @override
+  String get assistantTitle => 'សួរ Jabhouy';
+
+  @override
+  String get assistantHint => 'សួរតម្លៃ ឬអ្នកណាជំពាក់…';
+
+  @override
+  String get assistantExamplePrice => 'ទឹកមួយកេសថ្លៃប៉ុន្មាន?';
+
+  @override
+  String get assistantExampleOwes => 'ដារាជំពាក់ប៉ុន្មាន?';
+
+  @override
+  String get assistantExampleUnpaid => 'អ្នកណាខ្លះនៅជំពាក់?';
+
+  @override
+  String get assistantAsk => 'សួរ';
+
+  @override
+  String get assistantThinking => 'កំពុងគិត…';
+
+  @override
+  String get assistantSetupBody =>
+      'សួរអំពីតម្លៃ និងអ្នកជំពាក់ ដោយនិយាយ ឬវាយអក្សរ។ វាដំណើរការដោយគ្មានអ៊ីនធឺណិត ពេល AI របស់វានៅលើទូរស័ព្ទនេះ៖ ទាញយកតែម្តង ប្រហែល 2.6 GB តាម Wi-Fi។';
+
+  @override
+  String get assistantDownload => 'ទាញយកតាម Wi-Fi';
+
+  @override
+  String assistantDownloading(int percent) {
+    return 'កំពុងទាញយក $percent%';
+  }
+
+  @override
+  String get assistantNeedsWifi =>
+      'សូមភ្ជាប់ Wi-Fi ជាមុនសិន៖ ការទាញយកមានប្រហែល 2.6 GB។';
+
+  @override
+  String get assistantDownloadFailed =>
+      'ការទាញយកបានឈប់។ សូមព្យាយាមម្តងទៀតតាម Wi-Fi។';
+
+  @override
+  String get assistantNotSupported =>
+      'ទូរស័ព្ទនេះមិនអាចប្រើ សួរ Jabhouy បានទេ៖ ត្រូវការ Android 11 ឡើងទៅ និងអង្គចងចាំប្រហែល 4 GB។';
+
+  @override
+  String assistantOwesNothing(Object name) {
+    return '$name មិនជំពាក់ទេ';
+  }
+
+  @override
+  String assistantOldest(Object date) {
+    return 'ជំពាក់យូរបំផុត៖ $date';
+  }
+
+  @override
+  String get assistantNobodyOwes => 'គ្មាននរណាជំពាក់ទេ';
+
+  @override
+  String assistantWhichCustomer(Object name) {
+    return '$name មួយណា?';
+  }
+
+  @override
+  String assistantNewCustomer(Object name) {
+    return '$name មិនទាន់មានក្នុងបញ្ជីអតិថិជនទេ។';
+  }
+
+  @override
+  String assistantNoItem(Object name) {
+    return 'រកមិនឃើញទំនិញឈ្មោះ $name ទេ។';
+  }
+
+  @override
+  String assistantNoCustomer(Object name) {
+    return 'រកមិនឃើញអតិថិជនឈ្មោះ $name ទេ។';
+  }
+
+  @override
+  String get assistantChangesSoon =>
+      'ការរក្សាទុកដោយនិយាយ នឹងមកក្នុងកំណែបន្ទាប់។ ឥឡូវនេះ សូមប្រើទម្រង់ជំពាក់។';
+
+  @override
+  String get assistantDidntCatch => 'ស្តាប់មិនបានច្បាស់ទេ។ សូមព្យាយាមម្តងទៀត។';
+
+  @override
+  String get assistantFailed =>
+      'សួរ Jabhouy មិនអាចឆ្លើយបានទេ។ សូមព្យាយាមម្តងទៀត។';
+
+  @override
+  String get assistantTestTitle => 'តេស្តជំនួយការ';
+
+  @override
+  String get assistantTestRun => 'ដំណើរការ 50 ពាក្យបញ្ជា';
+
+  @override
+  String get assistantCantDoThat =>
+      'សួរ Jabhouy អាចរកតម្លៃ និងអ្នកជំពាក់បាន។ វាមិនអាចលុប ឬប្តូរតម្លៃបានទេ។';
 }

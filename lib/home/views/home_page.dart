@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jabhouy/app/app.dart';
+import 'package:jabhouy/assistant/assistant.dart';
 import 'package:jabhouy/auth/auth.dart';
 import 'package:jabhouy/credit/credit.dart';
 import 'package:jabhouy/home/home_tabs.dart';
@@ -28,6 +29,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin {
   final _searchController = TextEditingController();
   final _isBarcodeScanEnabled = getIt<FeatureFlags>().isEnabled(Feature.barcodeScan);
+  final _isAssistantEnabled = getIt<FeatureFlags>().isEnabled(Feature.assistant);
   late final List<ScrollController> _scrollControllers;
   int _selectedIndex = 0;
   late final PageController _pageController;
@@ -287,6 +289,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     _pageController = PageController(initialPage: _selectedIndex);
     // One per slot, not per visible tab: see HomeTab.
     _scrollControllers = [for (final _ in HomeTab.values) ScrollController()];
+    if (_isAssistantEnabled) unawaited(getIt<AssistantController>().check());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final authState = context.read<AuthBloc>().state;
@@ -521,8 +524,24 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
                 onTabChanged: onTabChanged,
                 actionLabel: bottomAction?.label,
                 onAction: bottomAction?.onPressed,
+                center: _isAssistantEnabled ? _assistantButton() : null,
               ),
       ),
+    );
+  }
+
+  /// The centre mic: hidden until the phone is checked, and on phones that
+  /// cannot run the on-phone model.
+  Widget _assistantButton() {
+    final controller = getIt<AssistantController>();
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => controller.showButton
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: AssistantButton(controller: controller),
+            )
+          : const SizedBox.shrink(),
     );
   }
 
