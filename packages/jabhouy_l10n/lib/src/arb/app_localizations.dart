@@ -2702,13 +2702,13 @@ abstract class AppLocalizations {
   /// Setup sheet before the model download
   ///
   /// In en, this message translates to:
-  /// **'Ask about prices and who owes, by voice or by typing. It works without internet once its AI is on this phone: a one-time download of about 2.6 GB, on Wi-Fi.'**
+  /// **'Ask about prices and who owes, by voice or by typing. It works without internet once its AI is on this phone: a one-time download of about 2.6 GB.'**
   String get assistantSetupBody;
 
   /// Button that starts the model download
   ///
   /// In en, this message translates to:
-  /// **'Download on Wi-Fi'**
+  /// **'Download (2.6 GB)'**
   String get assistantDownload;
 
   /// Download progress of the assistant's model
@@ -2717,16 +2717,34 @@ abstract class AppLocalizations {
   /// **'Downloading {percent}%'**
   String assistantDownloading(int percent);
 
-  /// When the model download is started without Wi-Fi
+  /// When the model download is started with no connection
   ///
   /// In en, this message translates to:
-  /// **'Connect to Wi-Fi first: the download is about 2.6 GB.'**
-  String get assistantNeedsWifi;
+  /// **'No internet. Connect and try again.'**
+  String get assistantNoInternet;
+
+  /// Dialog title before the model download on mobile data
+  ///
+  /// In en, this message translates to:
+  /// **'Download on mobile data?'**
+  String get assistantMobileDataTitle;
+
+  /// Dialog body before the model download on mobile data
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re not on Wi-Fi. The download is about 2.6 GB and uses your mobile data. If the connection drops, tap Download again.'**
+  String get assistantMobileDataBody;
+
+  /// Dialog button that starts the model download on mobile data
+  ///
+  /// In en, this message translates to:
+  /// **'Use mobile data'**
+  String get assistantDownloadAnyway;
 
   /// When the model download fails
   ///
   /// In en, this message translates to:
-  /// **'The download stopped. Try again on Wi-Fi.'**
+  /// **'The download stopped. Check your internet and tap Download again.'**
   String get assistantDownloadFailed;
 
   /// When the phone cannot run the on-phone model

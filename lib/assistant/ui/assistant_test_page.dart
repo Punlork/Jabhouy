@@ -69,7 +69,11 @@ class _AssistantTestPageState extends State<AssistantTestPage> {
                 FilledButton(
                   key: const Key('assistant-test-run'),
                   onPressed: _running ? null : _run,
-                  child: Text(_running ? '${_results.length}/${_cases.length}…' : context.l10n.assistantTestRun),
+                  child: Text(
+                    _running
+                        ? '${_results.length}/${_cases.length}…'
+                        : context.l10n.assistantTestRun,
+                  ),
                 ),
               ],
             ),
@@ -82,9 +86,18 @@ class _AssistantTestPageState extends State<AssistantTestPage> {
                 final r = _results[i];
                 return ListTile(
                   dense: true,
-                  leading: Icon(r.passed ? Icons.check_circle : Icons.cancel, color: r.passed ? t.successText : t.dangerText),
-                  title: Text('${r.testCase.id}  ${r.testCase.input}', style: AppTextTheme.body),
-                  subtitle: Text('${r.elapsed.inMilliseconds} ms · ${r.passed ? r.reply : r.why}', style: AppTextTheme.caption),
+                  leading: Icon(
+                    r.passed ? Icons.check_circle : Icons.cancel,
+                    color: r.passed ? t.successText : t.dangerText,
+                  ),
+                  title: Text(
+                    '${r.testCase.id}  ${r.testCase.input}',
+                    style: AppTextTheme.body,
+                  ),
+                  subtitle: Text(
+                    '${r.elapsed.inMilliseconds} ms · ${r.passed ? r.reply : r.why}',
+                    style: AppTextTheme.caption,
+                  ),
                 );
               },
             ),

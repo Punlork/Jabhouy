@@ -1862,11 +1862,11 @@
   "@assistantThinking": {
     "description": "While the assistant works out an answer"
   },
-  "assistantSetupBody": "Ask about prices and who owes, by voice or by typing. It works without internet once its AI is on this phone: a one-time download of about 2.6 GB, on Wi-Fi.",
+  "assistantSetupBody": "Ask about prices and who owes, by voice or by typing. It works without internet once its AI is on this phone: a one-time download of about 2.6 GB.",
   "@assistantSetupBody": {
     "description": "Setup sheet before the model download"
   },
-  "assistantDownload": "Download on Wi-Fi",
+  "assistantDownload": "Download (2.6 GB)",
   "@assistantDownload": {
     "description": "Button that starts the model download"
   },
@@ -1879,11 +1879,23 @@
       }
     }
   },
-  "assistantNeedsWifi": "Connect to Wi-Fi first: the download is about 2.6 GB.",
-  "@assistantNeedsWifi": {
-    "description": "When the model download is started without Wi-Fi"
+  "assistantNoInternet": "No internet. Connect and try again.",
+  "@assistantNoInternet": {
+    "description": "When the model download is started with no connection"
   },
-  "assistantDownloadFailed": "The download stopped. Try again on Wi-Fi.",
+  "assistantMobileDataTitle": "Download on mobile data?",
+  "@assistantMobileDataTitle": {
+    "description": "Dialog title before the model download on mobile data"
+  },
+  "assistantMobileDataBody": "You're not on Wi-Fi. The download is about 2.6 GB and uses your mobile data. If the connection drops, tap Download again.",
+  "@assistantMobileDataBody": {
+    "description": "Dialog body before the model download on mobile data"
+  },
+  "assistantDownloadAnyway": "Use mobile data",
+  "@assistantDownloadAnyway": {
+    "description": "Dialog button that starts the model download on mobile data"
+  },
+  "assistantDownloadFailed": "The download stopped. Check your internet and tap Download again.",
   "@assistantDownloadFailed": {
     "description": "When the model download fails"
   },

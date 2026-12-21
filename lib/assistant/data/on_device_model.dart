@@ -14,8 +14,8 @@ class OnDeviceModel implements AssistantModel {
 
   /// Registers the engine once per app run, and restores an installed
   /// model from an earlier run.
-  static Future<void> ensureInitialized() =>
-      _initializing ??= FlutterEdgeAi.initialize(inferenceEngines: const [LiteRtLmEngine()]);
+  static Future<void> ensureInitialized() => _initializing ??=
+      FlutterEdgeAi.initialize(inferenceEngines: const [LiteRtLmEngine()]);
 
   /// True once the model was downloaded and checked on this phone.
   static Future<bool> isInstalled() async {
@@ -29,8 +29,9 @@ class OnDeviceModel implements AssistantModel {
     CancelToken? cancelToken,
   }) async {
     await ensureInitialized();
-    var builder = FlutterEdgeAi.installModelFromCatalog(LiteRtLmModels.gemma4E2bIt.generic)
-        .withProgress(onProgress);
+    var builder = FlutterEdgeAi.installModelFromCatalog(
+      LiteRtLmModels.gemma4E2bIt.generic,
+    ).withProgress(onProgress);
     if (cancelToken != null) builder = builder.withCancelToken(cancelToken);
     await builder.install();
   }
@@ -48,13 +49,19 @@ class OnDeviceModel implements AssistantModel {
       systemInstruction: prompt.system,
       tools: [
         for (final t in prompt.tools)
-          Tool(name: t.name, description: t.description, parameters: t.parameters),
+          Tool(
+            name: t.name,
+            description: t.description,
+            parameters: t.parameters,
+          ),
       ],
       supportsFunctionCalls: true,
       maxOutputTokens: 256,
     );
     try {
-      await chat.addQueryChunk(Message.text(text: prompt.userText, isUser: true));
+      await chat.addQueryChunk(
+        Message.text(text: prompt.userText, isUser: true),
+      );
       final text = StringBuffer();
       await for (final response in chat.generateChatResponseAsync()) {
         switch (response) {

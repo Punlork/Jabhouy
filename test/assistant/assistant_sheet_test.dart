@@ -30,7 +30,11 @@ Future<_FixedModel> _pump(WidgetTester tester, ModelReply reply) async {
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: BlocProvider(
-          create: (_) => AssistantCubit(model: model, data: FixtureShopData.fromJson(), canWrite: true),
+          create: (_) => AssistantCubit(
+            model: model,
+            data: FixtureShopData.fromJson(),
+            canWrite: true,
+          ),
           child: const AssistantSheet(),
         ),
       ),
@@ -40,8 +44,13 @@ Future<_FixedModel> _pump(WidgetTester tester, ModelReply reply) async {
 }
 
 void main() {
-  testWidgets('a balance is drawn from the shop data, not the model', (tester) async {
-    final model = await _pump(tester, const ToolCallReply('customer_balance', {'customer': 'ដារា'}));
+  testWidgets('a balance is drawn from the shop data, not the model', (
+    tester,
+  ) async {
+    final model = await _pump(
+      tester,
+      const ToolCallReply('customer_balance', {'customer': 'ដារា'}),
+    );
     await tester.tap(find.text('How much does Dara owe?'));
     await tester.pumpAndSettle();
     expect(model.asked, ['How much does Dara owe?']);
@@ -49,8 +58,13 @@ void main() {
     expect(find.text('Owes 25,000 ៛'), findsOneWidget);
   });
 
-  testWidgets('two customers with one name ask which, and a pick asks again', (tester) async {
-    final model = await _pump(tester, const ToolCallReply('customer_balance', {'customer': 'សុខ'}));
+  testWidgets('two customers with one name ask which, and a pick asks again', (
+    tester,
+  ) async {
+    final model = await _pump(
+      tester,
+      const ToolCallReply('customer_balance', {'customer': 'សុខ'}),
+    );
     await tester.enterText(find.byType(TextField), 'សុខជំពាក់ប៉ុន្មាន?');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pumpAndSettle();
@@ -61,15 +75,28 @@ void main() {
   });
 
   testWidgets('a proposed change is not saved in this version', (tester) async {
-    await _pump(tester, const ToolCallReply('add_credit', {'customer': 'ដារា', 'amount': 5000}));
+    await _pump(
+      tester,
+      const ToolCallReply('add_credit', {'customer': 'ដារា', 'amount': 5000}),
+    );
     await tester.enterText(find.byType(TextField), 'ដារាជំពាក់ 5000');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Saving changes by voice comes in the next version'), findsOneWidget);
+    expect(
+      find.textContaining('Saving changes by voice comes in the next version'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a price shows the tier and the unit asked for', (tester) async {
-    await _pump(tester, const ToolCallReply('item_price', {'item': 'Kulen', 'tier': 'wholesale', 'unit': 'case'}));
+    await _pump(
+      tester,
+      const ToolCallReply('item_price', {
+        'item': 'Kulen',
+        'tier': 'wholesale',
+        'unit': 'case',
+      }),
+    );
     await tester.tap(find.text('How much is a case of water?'));
     await tester.pumpAndSettle();
     expect(find.text('ទឹកសុទ្ធ'), findsOneWidget);

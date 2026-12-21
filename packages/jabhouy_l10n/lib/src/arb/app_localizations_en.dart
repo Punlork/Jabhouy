@@ -1425,10 +1425,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantSetupBody =>
-      'Ask about prices and who owes, by voice or by typing. It works without internet once its AI is on this phone: a one-time download of about 2.6 GB, on Wi-Fi.';
+      'Ask about prices and who owes, by voice or by typing. It works without internet once its AI is on this phone: a one-time download of about 2.6 GB.';
 
   @override
-  String get assistantDownload => 'Download on Wi-Fi';
+  String get assistantDownload => 'Download (2.6 GB)';
 
   @override
   String assistantDownloading(int percent) {
@@ -1436,12 +1436,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get assistantNeedsWifi =>
-      'Connect to Wi-Fi first: the download is about 2.6 GB.';
+  String get assistantNoInternet => 'No internet. Connect and try again.';
+
+  @override
+  String get assistantMobileDataTitle => 'Download on mobile data?';
+
+  @override
+  String get assistantMobileDataBody =>
+      'You\'re not on Wi-Fi. The download is about 2.6 GB and uses your mobile data. If the connection drops, tap Download again.';
+
+  @override
+  String get assistantDownloadAnyway => 'Use mobile data';
 
   @override
   String get assistantDownloadFailed =>
-      'The download stopped. Try again on Wi-Fi.';
+      'The download stopped. Check your internet and tap Download again.';
 
   @override
   String get assistantNotSupported =>

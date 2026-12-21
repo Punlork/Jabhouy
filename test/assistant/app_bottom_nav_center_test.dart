@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
 
 void main() {
-  testWidgets('the centre widget sits between two equal halves of the tabs', (tester) async {
+  testWidgets('the centre widget sits between two equal halves of the tabs', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,

@@ -2,7 +2,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jabhouy_assistant/jabhouy_assistant.dart';
 
 class AssistantState {
-  const AssistantState({this.question = '', this.busy = false, this.outcome, this.failed = false});
+  const AssistantState({
+    this.question = '',
+    this.busy = false,
+    this.outcome,
+    this.failed = false,
+  });
 
   final String question;
   final bool busy;
@@ -15,8 +20,11 @@ class AssistantState {
 /// One question at a time: the seller's words to one model call, then the
 /// tool run on the phone's own data.
 class AssistantCubit extends Cubit<AssistantState> {
-  AssistantCubit({required this._model, required this._data, required this._canWrite})
-    : super(const AssistantState());
+  AssistantCubit({
+    required this._model,
+    required this._data,
+    required this._canWrite,
+  }) : super(const AssistantState());
 
   final AssistantModel _model;
   final AssistantShopData _data;

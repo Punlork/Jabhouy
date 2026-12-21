@@ -1403,10 +1403,10 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get assistantSetupBody =>
-      'សួរអំពីតម្លៃ និងអ្នកជំពាក់ ដោយនិយាយ ឬវាយអក្សរ។ វាដំណើរការដោយគ្មានអ៊ីនធឺណិត ពេល AI របស់វានៅលើទូរស័ព្ទនេះ៖ ទាញយកតែម្តង ប្រហែល 2.6 GB តាម Wi-Fi។';
+      'សួរអំពីតម្លៃ និងអ្នកជំពាក់ ដោយនិយាយ ឬវាយអក្សរ។ វាដំណើរការដោយគ្មានអ៊ីនធឺណិត ពេល AI របស់វានៅលើទូរស័ព្ទនេះ៖ ទាញយកតែម្តង ប្រហែល 2.6 GB។';
 
   @override
-  String get assistantDownload => 'ទាញយកតាម Wi-Fi';
+  String get assistantDownload => 'ទាញយក (2.6 GB)';
 
   @override
   String assistantDownloading(int percent) {
@@ -1414,12 +1414,22 @@ class AppLocalizationsKm extends AppLocalizations {
   }
 
   @override
-  String get assistantNeedsWifi =>
-      'សូមភ្ជាប់ Wi-Fi ជាមុនសិន៖ ការទាញយកមានប្រហែល 2.6 GB។';
+  String get assistantNoInternet =>
+      'គ្មានអ៊ីនធឺណិត។ សូមភ្ជាប់ ហើយព្យាយាមម្តងទៀត។';
+
+  @override
+  String get assistantMobileDataTitle => 'ទាញយកតាមទិន្នន័យទូរស័ព្ទ?';
+
+  @override
+  String get assistantMobileDataBody =>
+      'អ្នកមិនបានភ្ជាប់ Wi-Fi ទេ។ ការទាញយកមានប្រហែល 2.6 GB ហើយប្រើទិន្នន័យទូរស័ព្ទរបស់អ្នក។ បើការតភ្ជាប់ដាច់ សូមចុច ទាញយក ម្តងទៀត។';
+
+  @override
+  String get assistantDownloadAnyway => 'ប្រើទិន្នន័យទូរស័ព្ទ';
 
   @override
   String get assistantDownloadFailed =>
-      'ការទាញយកបានឈប់។ សូមព្យាយាមម្តងទៀតតាម Wi-Fi។';
+      'ការទាញយកបានឈប់។ សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច ទាញយក ម្តងទៀត។';
 
   @override
   String get assistantNotSupported =>

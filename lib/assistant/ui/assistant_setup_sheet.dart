@@ -19,15 +19,53 @@ class _SetupSheet extends StatelessWidget {
 
   Future<void> _download(BuildContext context) async {
     final l10n = context.l10n;
+    final network = await controller.network();
+    if (!context.mounted) return;
+    if (network == AssistantNetwork.offline) {
+      showErrorSnackBar(context, l10n.assistantNoInternet);
+      return;
+    }
+    if (network == AssistantNetwork.mobileData &&
+        !await _confirmMobileData(context)) {
+      return;
+    }
     final started = await controller.download();
     if (!context.mounted) return;
     if (!started) {
-      showErrorSnackBar(context, l10n.assistantNeedsWifi);
+      showErrorSnackBar(context, l10n.assistantNoInternet);
     } else if (controller.status == AssistantModelStatus.failed) {
       showErrorSnackBar(context, l10n.assistantDownloadFailed);
     } else if (controller.status == AssistantModelStatus.ready) {
-      Navigator.of(context).maybePop();
+      await Navigator.of(context).maybePop();
     }
+  }
+
+  /// The model is about 2.6 GB, so say so before it uses mobile data.
+  static Future<bool> _confirmMobileData(BuildContext context) async {
+    final l10n = context.l10n;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('assistant-mobile-data-dialog'),
+        title: Text(l10n.assistantMobileDataTitle, style: AppTextTheme.title),
+        content: Text(l10n.assistantMobileDataBody, style: AppTextTheme.body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel, style: AppTextTheme.caption),
+          ),
+          TextButton(
+            key: const Key('assistant-use-mobile-data'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(
+              l10n.assistantDownloadAnyway,
+              style: AppTextTheme.caption,
+            ),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
   }
 
   @override
@@ -40,7 +78,8 @@ class _SetupSheet extends StatelessWidget {
       footer: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
-          final downloading = controller.status == AssistantModelStatus.downloading;
+          final downloading =
+              controller.status == AssistantModelStatus.downloading;
           return FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: t.textPrimary,
@@ -50,7 +89,9 @@ class _SetupSheet extends StatelessWidget {
             ),
             onPressed: downloading ? null : () => _download(context),
             child: Text(
-              downloading ? l10n.assistantDownloading(controller.percent) : l10n.assistantDownload,
+              downloading
+                  ? l10n.assistantDownloading(controller.percent)
+                  : l10n.assistantDownload,
               style: AppTextTheme.label,
             ),
           );
@@ -63,12 +104,23 @@ class _SetupSheet extends StatelessWidget {
           children: [
             Icon(Icons.mic_rounded, size: 40, color: t.textPrimary),
             const SizedBox(height: 12),
-            Text(l10n.assistantSetupBody, style: AppTextTheme.body.copyWith(color: t.textPrimary, height: 1.6)),
+            Text(
+              l10n.assistantSetupBody,
+              style: AppTextTheme.body.copyWith(
+                color: t.textPrimary,
+                height: 1.6,
+              ),
+            ),
             const SizedBox(height: 12),
             ListenableBuilder(
               listenable: controller,
-              builder: (context, _) => controller.status == AssistantModelStatus.downloading
-                  ? LinearProgressIndicator(value: controller.percent / 100, color: t.textPrimary, backgroundColor: t.border)
+              builder: (context, _) =>
+                  controller.status == AssistantModelStatus.downloading
+                  ? LinearProgressIndicator(
+                      value: controller.percent / 100,
+                      color: t.textPrimary,
+                      backgroundColor: t.border,
+                    )
                   : const SizedBox.shrink(),
             ),
           ],

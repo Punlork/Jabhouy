@@ -2,7 +2,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 
 class ConnectivityService {
   ConnectivityService([Connectivity? connectivity])
-      : _connectivity = connectivity ?? Connectivity();
+    : _connectivity = connectivity ?? Connectivity();
 
   final Connectivity _connectivity;
 
@@ -14,8 +14,8 @@ class ConnectivityService {
     return _hasConnection(results);
   }
 
-  /// Wi-Fi or a cable: for a large one-time download, such as the
-  /// assistant's model, that should not use mobile data.
+  /// Wi-Fi or a cable, so a large one-time download, such as the
+  /// assistant's model, can warn before it uses mobile data.
   Future<bool> get isOnWifi async {
     final results = await _connectivity.checkConnectivity();
     return results.any(

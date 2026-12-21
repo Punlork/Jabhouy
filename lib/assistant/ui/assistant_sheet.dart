@@ -33,7 +33,11 @@ Future<void> showAssistantSheet(
 );
 
 class AssistantSheet extends StatefulWidget {
-  const AssistantSheet({this.scrollController, this.autofocus = false, super.key});
+  const AssistantSheet({
+    this.scrollController,
+    this.autofocus = false,
+    super.key,
+  });
 
   final ScrollController? scrollController;
   final bool autofocus;
@@ -75,7 +79,10 @@ class _AssistantSheetState extends State<AssistantSheet> {
               style: AppTextTheme.body.copyWith(color: t.textPrimary),
               decoration: InputDecoration(
                 hintText: l10n.assistantHint,
-                suffixIcon: MicButton(fieldLabel: l10n.assistantTitle, controller: _controller),
+                suffixIcon: MicButton(
+                  fieldLabel: l10n.assistantTitle,
+                  controller: _controller,
+                ),
               ),
             ),
           ),
@@ -103,31 +110,57 @@ class _AssistantSheetState extends State<AssistantSheet> {
               Align(
                 alignment: Alignment.centerRight,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(color: t.surfaceMuted, borderRadius: BorderRadius.circular(16)),
-                  child: Text(state.question, style: AppTextTheme.body.copyWith(color: t.textPrimary)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.surfaceMuted,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    state.question,
+                    style: AppTextTheme.body.copyWith(color: t.textPrimary),
+                  ),
                 ),
               ),
             const SizedBox(height: 12),
             if (state.busy)
               Row(
                 children: [
-                  const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                   const SizedBox(width: 10),
-                  Text(l10n.assistantThinking, style: AppTextTheme.body.copyWith(color: t.textSecondary)),
+                  Text(
+                    l10n.assistantThinking,
+                    style: AppTextTheme.body.copyWith(color: t.textSecondary),
+                  ),
                 ],
               )
             else if (state.failed)
               _Line(l10n.assistantFailed)
             else if (state.outcome case final outcome?)
-              _OutcomeView(outcome: outcome, question: state.question, onAsk: _ask)
+              _OutcomeView(
+                outcome: outcome,
+                question: state.question,
+                onAsk: _ask,
+              )
             else
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final example in [l10n.assistantExamplePrice, l10n.assistantExampleOwes, l10n.assistantExampleUnpaid])
-                    ActionChip(label: Text(example, style: AppTextTheme.label), onPressed: () => _ask(example)),
+                  for (final example in [
+                    l10n.assistantExamplePrice,
+                    l10n.assistantExampleOwes,
+                    l10n.assistantExampleUnpaid,
+                  ])
+                    ActionChip(
+                      label: Text(example, style: AppTextTheme.label),
+                      onPressed: () => _ask(example),
+                    ),
                 ],
               ),
             const SizedBox(height: 16),
@@ -149,7 +182,10 @@ class _Line extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Text(
       text,
-      style: (big ? AppTextTheme.title : AppTextTheme.body).copyWith(color: context.tokens.textPrimary, height: 1.5),
+      style: (big ? AppTextTheme.title : AppTextTheme.body).copyWith(
+        color: context.tokens.textPrimary,
+        height: 1.5,
+      ),
     ),
   );
 }
@@ -157,7 +193,11 @@ class _Line extends StatelessWidget {
 /// Every answer is drawn from the outcome in code, with the app's own
 /// wording; the model's words are never shown as fact.
 class _OutcomeView extends StatelessWidget {
-  const _OutcomeView({required this.outcome, required this.question, required this.onAsk});
+  const _OutcomeView({
+    required this.outcome,
+    required this.question,
+    required this.onAsk,
+  });
 
   final AssistantOutcome outcome;
   final String question;
@@ -191,51 +231,68 @@ class _OutcomeView extends StatelessWidget {
             ),
         ],
       ),
-      BalanceOutcome(:final customer, :final open) => open.isEmpty
-          ? _Line(l10n.assistantOwesNothing(customer.name), big: true)
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Line(customer.name, big: true),
-                _Line(l10n.creditOwes(_totals(open))),
-                if (open.any((c) => c.amount == null)) _Line(l10n.creditNoAmount),
-                _Line(l10n.assistantOldest(open.first.takenAt.toIsoDate())),
-              ],
-            ),
-      UnpaidOutcome(:final rows) => rows.isEmpty
-          ? _Line(l10n.assistantNobodyOwes, big: true)
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Line(l10n.creditSummaryPeople(rows.length), big: true),
-                for (final row in rows) _Line('${row.customer.name}: ${_totals(row.open)}'),
-              ],
-            ),
-      AskUserOutcome(:final reason, :final choices, :final said) => switch (reason) {
-        AskReason.twoMatch when choices.isNotEmpty => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Line(l10n.assistantWhichCustomer(said ?? choices.first.name), big: true),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final c in choices)
-                  ActionChip(
-                    label: Text(c.note == null ? c.name : '${c.name} · ${c.note}', style: AppTextTheme.label),
-                    onPressed: () => onAsk('$question ${c.note ?? ''}'.trim()),
-                  ),
-              ],
-            ),
-          ],
-        ),
-        AskReason.newCustomer => _Line(l10n.assistantNewCustomer(said ?? '')),
-        _ => _Line(l10n.assistantDidntCatch),
-      },
+      BalanceOutcome(:final customer, :final open) =>
+        open.isEmpty
+            ? _Line(l10n.assistantOwesNothing(customer.name), big: true)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Line(customer.name, big: true),
+                  _Line(l10n.creditOwes(_totals(open))),
+                  if (open.any((c) => c.amount == null))
+                    _Line(l10n.creditNoAmount),
+                  _Line(l10n.assistantOldest(open.first.takenAt.toIsoDate())),
+                ],
+              ),
+      UnpaidOutcome(:final rows) =>
+        rows.isEmpty
+            ? _Line(l10n.assistantNobodyOwes, big: true)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Line(l10n.creditSummaryPeople(rows.length), big: true),
+                  for (final row in rows)
+                    _Line('${row.customer.name}: ${_totals(row.open)}'),
+                ],
+              ),
+      AskUserOutcome(:final reason, :final choices, :final said) =>
+        switch (reason) {
+          AskReason.twoMatch when choices.isNotEmpty => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Line(
+                l10n.assistantWhichCustomer(said ?? choices.first.name),
+                big: true,
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in choices)
+                    ActionChip(
+                      label: Text(
+                        c.note == null ? c.name : '${c.name} · ${c.note}',
+                        style: AppTextTheme.label,
+                      ),
+                      onPressed: () =>
+                          onAsk('$question ${c.note ?? ''}'.trim()),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          AskReason.newCustomer => _Line(l10n.assistantNewCustomer(said ?? '')),
+          _ => _Line(l10n.assistantDidntCatch),
+        },
       NotFoundOutcome(:final kind, :final said) => _Line(
-        kind == NotFoundKind.item ? l10n.assistantNoItem(said) : l10n.assistantNoCustomer(said),
+        kind == NotFoundKind.item
+            ? l10n.assistantNoItem(said)
+            : l10n.assistantNoCustomer(said),
       ),
-      ProposalOutcome() => Text(l10n.assistantChangesSoon, style: AppTextTheme.body.copyWith(color: t.textPrimary)),
+      ProposalOutcome() => Text(
+        l10n.assistantChangesSoon,
+        style: AppTextTheme.body.copyWith(color: t.textPrimary),
+      ),
       TextOutcome() => _Line(l10n.assistantCantDoThat),
       InvalidOutcome() => _Line(l10n.assistantDidntCatch),
     };
@@ -245,8 +302,13 @@ class _OutcomeView extends StatelessWidget {
   static String _totals(List<AssistantCredit> credits) {
     final sums = <Currency, int>{};
     for (final c in credits) {
-      if (c.amount case final Money m) sums[m.currency] = (sums[m.currency] ?? 0) + m.amount;
+      if (c.amount case final Money m) {
+        sums[m.currency] = (sums[m.currency] ?? 0) + m.amount;
+      }
     }
-    return [for (final MapEntry(:key, :value) in sums.entries) Money(value, key).format()].join(' + ');
+    return [
+      for (final MapEntry(:key, :value) in sums.entries)
+        Money(value, key).format(),
+    ].join(' + ');
   }
 }

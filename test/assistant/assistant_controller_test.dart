@@ -12,12 +12,16 @@ class _Device extends AssistantDevice {
 }
 
 class _Connectivity extends ConnectivityService {
-  _Connectivity({required this.wifi});
+  _Connectivity({required this.wifi, bool? online}) : online = online ?? wifi;
 
   final bool wifi;
+  final bool online;
 
   @override
   Future<bool> get isOnWifi async => wifi;
+
+  @override
+  Future<bool> get isOnline async => online;
 }
 
 void main() {
@@ -33,18 +37,21 @@ void main() {
     expect(controller.showButton, isFalse);
   });
 
-  test('a supported phone without the model shows the button for setup', () async {
-    final controller = AssistantController(
-      _Device(AssistantSupport.supported),
-      _Connectivity(wifi: true),
-      isInstalled: () async => false,
-    );
-    await controller.check();
-    expect(controller.status, AssistantModelStatus.notInstalled);
-    expect(controller.showButton, isTrue);
-  });
+  test(
+    'a supported phone without the model shows the button for setup',
+    () async {
+      final controller = AssistantController(
+        _Device(AssistantSupport.supported),
+        _Connectivity(wifi: true),
+        isInstalled: () async => false,
+      );
+      await controller.check();
+      expect(controller.status, AssistantModelStatus.notInstalled);
+      expect(controller.showButton, isTrue);
+    },
+  );
 
-  test('the download waits for Wi-Fi', () async {
+  test('with no internet the download does not start', () async {
     var installs = 0;
     final controller = AssistantController(
       _Device(AssistantSupport.supported),
@@ -53,9 +60,25 @@ void main() {
       install: ({required onProgress}) async => installs++,
     );
     await controller.check();
+    expect(await controller.network(), AssistantNetwork.offline);
     expect(await controller.download(), isFalse);
     expect(installs, 0);
     expect(controller.status, AssistantModelStatus.notInstalled);
+  });
+
+  test('on mobile data it downloads too', () async {
+    var installs = 0;
+    final controller = AssistantController(
+      _Device(AssistantSupport.supported),
+      _Connectivity(wifi: false, online: true),
+      isInstalled: () async => false,
+      install: ({required onProgress}) async => installs++,
+    );
+    await controller.check();
+    expect(await controller.network(), AssistantNetwork.mobileData);
+    expect(await controller.download(), isTrue);
+    expect(installs, 1);
+    expect(controller.status, AssistantModelStatus.ready);
   });
 
   test('on Wi-Fi it downloads with progress, then is ready', () async {

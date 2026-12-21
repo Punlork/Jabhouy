@@ -18,7 +18,8 @@ class AppShopData implements AssistantShopData {
   @override
   DateTime get today => _clock();
 
-  Future<List<Item>> _allItems() async => _itemCache ??= await _items.watchItems().first;
+  Future<List<Item>> _allItems() async =>
+      _itemCache ??= await _items.watchItems().first;
 
   @override
   Future<List<AssistantItem>> items() async => [

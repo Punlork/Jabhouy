@@ -18,7 +18,11 @@ class AssistantButton extends StatelessWidget {
   Future<void> _open(BuildContext context, {required bool typing}) async {
     switch (controller.status) {
       case AssistantModelStatus.ready:
-        await showAssistantSheet(context, controller: controller, typing: typing);
+        await showAssistantSheet(
+          context,
+          controller: controller,
+          typing: typing,
+        );
       case AssistantModelStatus.notInstalled ||
           AssistantModelStatus.failed ||
           AssistantModelStatus.downloading:
@@ -36,7 +40,8 @@ class AssistantButton extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final downloading = controller.status == AssistantModelStatus.downloading;
+        final downloading =
+            controller.status == AssistantModelStatus.downloading;
         return Semantics(
           button: true,
           label: context.l10n.assistantTitle,
@@ -65,7 +70,11 @@ class AssistantButton extends StatelessWidget {
                     onLongPress: () => _open(context, typing: true),
                     child: SizedBox.square(
                       dimension: size,
-                      child: Icon(Icons.mic_rounded, color: t.onPrimary, size: 28),
+                      child: Icon(
+                        Icons.mic_rounded,
+                        color: t.onPrimary,
+                        size: 28,
+                      ),
                     ),
                   ),
                 ),
