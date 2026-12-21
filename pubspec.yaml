@@ -6,6 +6,7 @@ publish_to: none
 # Workspace members. Each package declares what it imports; list a
 # dependency here only when lib/ or test/ imports it.
 workspace:
+  - packages/jabhouy_assistant
   - packages/jabhouy_core
   - packages/jabhouy_l10n
   - packages/jabhouy_net
@@ -21,6 +22,8 @@ dependencies:
     sdk: flutter
 
   # Workspace packages
+  jabhouy_assistant:
+    path: packages/jabhouy_assistant
   jabhouy_core:
     path: packages/jabhouy_core
   jabhouy_l10n:
@@ -90,6 +93,8 @@ dependencies:
   share_plus: ^13.3.1
   in_app_update: ^5.0.0
   shorebird_code_push: ^2.0.7
+  flutter_edge_ai: ^2.9.4
+  flutter_edge_ai_litertlm: ^1.25.0
 
 dev_dependencies:
   # Testing

@@ -52,6 +52,11 @@ enum Feature {
   /// `customerId` on notes; before that it stays on the phone it was
   /// written on.
   notebookCustomer,
+
+  /// Ask Jabhouy: the centre mic button, the assistant sheet and its
+  /// on-phone model (Gemma 4 E2B, downloaded once on Wi-Fi). Off in
+  /// production until the Khmer test set passes on a real phone.
+  assistant,
 }
 
 /// Answers whether a [Feature] is on.
@@ -95,6 +100,7 @@ final class BuildTimeFeatureFlags implements FeatureFlags {
           const bool.fromEnvironment('FEATURE_NOTEBOOK_KINDS'),
         Feature.notebookCustomer =>
           const bool.fromEnvironment('FEATURE_NOTEBOOK_CUSTOMER'),
+        Feature.assistant => const bool.fromEnvironment('FEATURE_ASSISTANT'),
       };
 }
 

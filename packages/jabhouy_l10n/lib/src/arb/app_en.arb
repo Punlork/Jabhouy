@@ -1833,5 +1833,144 @@
   "notebookEditTitle": "Edit note",
   "@notebookEditTitle": {
     "description": "Title of the window that changes a note's words."
+  },
+  "assistantTitle": "Ask Jabhouy",
+  "@assistantTitle": {
+    "description": "Name of the assistant: sheet title and the centre button's label for screen readers"
+  },
+  "assistantHint": "Ask a price or who owes…",
+  "@assistantHint": {
+    "description": "Hint in the assistant's text field"
+  },
+  "assistantExamplePrice": "How much is a case of water?",
+  "@assistantExamplePrice": {
+    "description": "Example chip in the assistant"
+  },
+  "assistantExampleOwes": "How much does Dara owe?",
+  "@assistantExampleOwes": {
+    "description": "Example chip in the assistant; Dara is a sample name"
+  },
+  "assistantExampleUnpaid": "Who still owes?",
+  "@assistantExampleUnpaid": {
+    "description": "Example chip in the assistant"
+  },
+  "assistantAsk": "Ask",
+  "@assistantAsk": {
+    "description": "Send button of the assistant"
+  },
+  "assistantThinking": "Thinking…",
+  "@assistantThinking": {
+    "description": "While the assistant works out an answer"
+  },
+  "assistantSetupBody": "Ask about prices and who owes, by voice or by typing. It works without internet once its AI is on this phone: a one-time download of about 2.6 GB.",
+  "@assistantSetupBody": {
+    "description": "Setup sheet before the model download"
+  },
+  "assistantDownload": "Download (2.6 GB)",
+  "@assistantDownload": {
+    "description": "Button that starts the model download"
+  },
+  "assistantDownloading": "Downloading {percent}%",
+  "@assistantDownloading": {
+    "description": "Download progress of the assistant's model",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantNoInternet": "No internet. Connect and try again.",
+  "@assistantNoInternet": {
+    "description": "When the model download is started with no connection"
+  },
+  "assistantMobileDataTitle": "Download on mobile data?",
+  "@assistantMobileDataTitle": {
+    "description": "Dialog title before the model download on mobile data"
+  },
+  "assistantMobileDataBody": "You're not on Wi-Fi. The download is about 2.6 GB and uses your mobile data. If the connection drops, tap Download again.",
+  "@assistantMobileDataBody": {
+    "description": "Dialog body before the model download on mobile data"
+  },
+  "assistantDownloadAnyway": "Use mobile data",
+  "@assistantDownloadAnyway": {
+    "description": "Dialog button that starts the model download on mobile data"
+  },
+  "assistantDownloadFailed": "The download stopped. Check your internet and tap Download again.",
+  "@assistantDownloadFailed": {
+    "description": "When the model download fails"
+  },
+  "assistantNotSupported": "This phone can't run Ask Jabhouy: it needs Android 11 or newer and about 4 GB of memory.",
+  "@assistantNotSupported": {
+    "description": "When the phone cannot run the on-phone model"
+  },
+  "assistantOwesNothing": "{name} owes nothing",
+  "@assistantOwesNothing": {
+    "description": "Balance answer when nothing is unpaid",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantOldest": "Oldest unpaid: {date}",
+  "@assistantOldest": {
+    "description": "Under a balance: the date of the oldest unpaid credit",
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "assistantNobodyOwes": "Nobody owes anything",
+  "@assistantNobodyOwes": {
+    "description": "Unpaid list answer when it is empty"
+  },
+  "assistantWhichCustomer": "Which {name}?",
+  "@assistantWhichCustomer": {
+    "description": "When two customers match the name said",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantNewCustomer": "{name} is not in your customers yet.",
+  "@assistantNewCustomer": {
+    "description": "When the customer said is not in the list",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantNoItem": "No item called {name}.",
+  "@assistantNoItem": {
+    "description": "When the item said is not in the price list",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantNoCustomer": "No customer called {name}.",
+  "@assistantNoCustomer": {
+    "description": "When the customer said is not in the list",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantChangesSoon": "Saving changes by voice comes in the next version. For now, use the Credit form.",
+  "@assistantChangesSoon": {
+    "description": "When the model proposes a change, which version 1 does not save"
+  },
+  "assistantDidntCatch": "I didn't catch that. Try again.",
+  "@assistantDidntCatch": {
+    "description": "When the assistant's reply cannot be used"
+  },
+  "assistantFailed": "Ask Jabhouy couldn't answer. Try again.",
+  "@assistantFailed": {
+    "description": "When the on-phone model fails"
+  },
+  "assistantTestTitle": "Assistant test",
+  "@assistantTestTitle": {
+    "description": "Developer page that runs the 50-command test set"
+  },
+  "assistantTestRun": "Run 50 commands",
+  "@assistantTestRun": {
+    "description": "Button on the developer test page"
+  },
+  "assistantCantDoThat": "Ask Jabhouy can look up prices and who owes. It can't delete anything or change prices.",
+  "@assistantCantDoThat": {
+    "description": "When the request is not offered, such as deleting or changing a price"
   }
 }
