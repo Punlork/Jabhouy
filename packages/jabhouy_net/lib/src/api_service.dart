@@ -73,7 +73,12 @@ class ApiService {
 
       final response = await interceptRequest(
         uri,
-        () => _client.get(uri, headers: tempHeaders).timeout(_timeout),
+        () => _client
+            .get(
+              uri,
+              headers: tempHeaders,
+            )
+            .timeout(_timeout),
         headers: tempHeaders,
         method: 'GET',
       );
@@ -140,7 +145,12 @@ class ApiService {
           );
         } else if (bodyParser != null) {
           request.fields.addAll(
-            bodyParser().map((key, value) => MapEntry(key, value.toString())),
+            bodyParser().map(
+              (key, value) => MapEntry(
+                key,
+                value.toString(),
+              ),
+            ),
           );
         }
 
@@ -151,9 +161,8 @@ class ApiService {
             return http.Response.fromStream(streamedResponse);
           },
           headers: tempHeaders,
-          requestBody: request.fields.isEmpty
-              ? null
-              : jsonEncode(request.fields),
+          requestBody:
+              request.fields.isEmpty ? null : jsonEncode(request.fields),
           method: 'POST',
         );
       } else {
@@ -168,7 +177,11 @@ class ApiService {
         response = await interceptRequest(
           uri,
           () => _client
-              .post(uri, headers: tempHeaders, body: encodeBody)
+              .post(
+                uri,
+                headers: tempHeaders,
+                body: encodeBody,
+              )
               .timeout(_timeout),
           headers: tempHeaders,
           requestBody: encodeBody,
@@ -225,7 +238,11 @@ class ApiService {
       final response = await interceptRequest(
         uri,
         () => _client
-            .put(uri, headers: tempHeaders, body: encodeBody)
+            .put(
+              uri,
+              headers: tempHeaders,
+              body: encodeBody,
+            )
             .timeout(_timeout),
         headers: tempHeaders,
         method: 'PUT',

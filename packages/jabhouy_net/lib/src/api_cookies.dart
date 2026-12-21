@@ -17,7 +17,9 @@ class ApiCookies {
           (key, value) => MapEntry(key, (value as Map).cast<String, String>()),
         );
       } catch (e) {
-        logger.e('Failed to load cookies: $e');
+        logger.e(
+          'Failed to load cookies: $e',
+        );
         _cookies = <String, Map<String, String>>{};
       }
     }

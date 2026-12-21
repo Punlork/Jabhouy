@@ -27,7 +27,10 @@ extension ApiResponseToVoidResult on ApiResponse<dynamic> {
   Result<void> toVoidResult() {
     if (success) return const Ok<void>(null);
     return Err(
-      AppException(message ?? 'Request failed.', statusCode: statusCode),
+      AppException(
+        message ?? 'Request failed.',
+        statusCode: statusCode,
+      ),
     );
   }
 }

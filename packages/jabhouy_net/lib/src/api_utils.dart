@@ -42,9 +42,7 @@ ApiResponse<T> handleResponse<T>(
           ? responseBody['message'].toString()
           : 'Error: $statusCode',
       statusCode: statusCode,
-      code: responseBody is Map<String, dynamic>
-          ? responseBody['code']?.toString()
-          : null,
+      code: responseBody is Map<String, dynamic> ? responseBody['code']?.toString() : null,
       stackTrace: StackTrace.current,
     );
   }
@@ -57,11 +55,12 @@ Future<http.Response> interceptRequest(
   String? requestBody,
   String? method,
 }) async {
-  final logger = LoggerFactory.createLogger(methodCount: 0, printTime: false);
+  final logger = LoggerFactory.createLogger(
+    methodCount: 0,
+    printTime: false,
+  );
   final inspector = NetworkInspectorService.instance;
-  final pathWithQuery = uri.query.isNotEmpty
-      ? '${uri.path}?${uri.query}'
-      : uri.path;
+  final pathWithQuery = uri.query.isNotEmpty ? '${uri.path}?${uri.query}' : uri.path;
   final startTime = DateTime.now();
   final normalizedMethod = method ?? 'REQUEST';
   final debugRequestId = Debugger.startNetwork(
@@ -94,16 +93,10 @@ Future<http.Response> interceptRequest(
 
     if (response.bodyBytes.isNotEmpty) {
       try {
-        final decoded = jsonDecode(
-          utf8.decode(response.bodyBytes, allowMalformed: true),
-        );
-        formattedResponseBody = const JsonEncoder.withIndent('  ')
-            .convert(decoded);
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
+        formattedResponseBody = const JsonEncoder.withIndent('  ').convert(decoded);
       } catch (_) {
-        formattedResponseBody = utf8.decode(
-          response.bodyBytes,
-          allowMalformed: true,
-        );
+        formattedResponseBody = utf8.decode(response.bodyBytes, allowMalformed: true);
       }
     }
 
@@ -129,9 +122,7 @@ Future<http.Response> interceptRequest(
       requestBody: requestBody,
       statusCode: response.statusCode,
       responseHeaders: response.headers,
-      responseBody: response.bodyBytes.isEmpty
-          ? null
-          : utf8.decode(response.bodyBytes, allowMalformed: true),
+      responseBody: response.bodyBytes.isEmpty ? null : utf8.decode(response.bodyBytes, allowMalformed: true),
     );
     return response;
   } catch (error, stackTrace) {
