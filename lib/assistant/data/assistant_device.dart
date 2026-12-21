@@ -37,16 +37,24 @@ class AssistantDevice {
     if (_support case final known?) return known;
     if (!Platform.isAndroid) return _support = AssistantSupport.otherPlatform;
     try {
-      final info = await _channel.invokeMapMethod<String, Object?>('deviceInfo') ?? const {};
+      final info =
+          await _channel.invokeMapMethod<String, Object?>('deviceInfo') ??
+          const {};
       final sdk = (info['sdkInt'] as int?) ?? 0;
-      final abis = [for (final a in (info['abis'] as List<Object?>?) ?? const []) '$a'];
+      final abis = [
+        for (final a in (info['abis'] as List<Object?>?) ?? const []) '$a',
+      ];
       final ram = (info['totalRamMb'] as int?) ?? 0;
+      // The ABI the app runs as, not just what the device lists: an x86_64
+      // emulator or Chromebook also lists arm64-v8a (translation), but an
+      // x86_64 install can't load LiteRT-LM, which ships arm64 only.
+      final appAbi = info['appAbi'] as String?;
+      final runsArm64 = appAbi != null
+          ? appAbi == 'arm64'
+          : abis.firstOrNull == 'arm64-v8a';
       return _support = switch (true) {
         _ when sdk < 30 => AssistantSupport.oldAndroid,
-        // The first ABI is the one the app runs as. An x86_64 emulator or
-        // Chromebook also lists arm64-v8a (translation), but the app is then
-        // built x86_64 and LiteRT-LM ships no x86_64 library, so it can't load.
-        _ when abis.firstOrNull != 'arm64-v8a' => AssistantSupport.notArm64,
+        _ when !runsArm64 => AssistantSupport.notArm64,
         _ when ram < minRamMbForAssistant => AssistantSupport.lowMemory,
         _ => AssistantSupport.supported,
       };

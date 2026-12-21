@@ -46,6 +46,8 @@ class MainActivity: FlutterActivity() {
                         mapOf(
                             "sdkInt" to Build.VERSION.SDK_INT,
                             "abis" to Build.SUPPORTED_ABIS.toList(),
+                            // The ABI this install runs as: lib/arm64, lib/x86_64, ...
+                            "appAbi" to java.io.File(applicationInfo.nativeLibraryDir).name,
                             "totalRamMb" to (memory.totalMem / (1024 * 1024)).toInt(),
                         )
                     )
