@@ -43,7 +43,10 @@ class AssistantDevice {
       final ram = (info['totalRamMb'] as int?) ?? 0;
       return _support = switch (true) {
         _ when sdk < 30 => AssistantSupport.oldAndroid,
-        _ when !abis.contains('arm64-v8a') => AssistantSupport.notArm64,
+        // The first ABI is the one the app runs as. An x86_64 emulator or
+        // Chromebook also lists arm64-v8a (translation), but the app is then
+        // built x86_64 and LiteRT-LM ships no x86_64 library, so it can't load.
+        _ when abis.firstOrNull != 'arm64-v8a' => AssistantSupport.notArm64,
         _ when ram < minRamMbForAssistant => AssistantSupport.lowMemory,
         _ => AssistantSupport.supported,
       };
