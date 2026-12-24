@@ -306,6 +306,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       NotFoundAnswer(:final said, :final isItem) => _line(
         isItem ? l10n.assistantNoItem(said) : l10n.assistantNoCustomer(said),
       ),
+      OtherShop() => _line(l10n.assistantOtherShop),
       NotOffered() => _line(l10n.assistantNotOffered),
       NotAllowed() => _line(l10n.assistantViewerOnly),
       ProposalAnswer(:final action) => _lines([

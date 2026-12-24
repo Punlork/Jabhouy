@@ -2903,6 +2903,12 @@ abstract class AppLocalizations {
   /// **'Ask Jabhouy can\'t do that. It can look up prices and who owes, and fill in a credit, a payment, a note or an item for you to check.'**
   String get assistantNotOffered;
 
+  /// The question was about another shop
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Jabhouy only knows your own shop, so it can\'t answer about another one.'**
+  String get assistantOtherShop;
+
   /// A viewer asked for a change
   ///
   /// In en, this message translates to:

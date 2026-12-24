@@ -1556,6 +1556,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Ask Jabhouy can\'t do that. It can look up prices and who owes, and fill in a credit, a payment, a note or an item for you to check.';
 
   @override
+  String get assistantOtherShop =>
+      'Ask Jabhouy only knows your own shop, so it can\'t answer about another one.';
+
+  @override
   String get assistantViewerOnly => 'Your role can only look things up.';
 
   @override

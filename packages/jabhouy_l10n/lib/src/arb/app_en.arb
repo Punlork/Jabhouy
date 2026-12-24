@@ -2031,6 +2031,10 @@
   "@assistantNotOffered": {
     "description": "The request is not offered, such as deleting"
   },
+  "assistantOtherShop": "Ask Jabhouy only knows your own shop, so it can't answer about another one.",
+  "@assistantOtherShop": {
+    "description": "The question was about another shop"
+  },
   "assistantViewerOnly": "Your role can only look things up.",
   "@assistantViewerOnly": {
     "description": "A viewer asked for a change"

@@ -199,6 +199,13 @@ void main() {
     );
   });
 
+  testWidgets('a question about another shop is refused', (tester) async {
+    await open(tester);
+    reply = (_) => {'type': 'other_shop'};
+    await say(tester, 'x');
+    expect(find.textContaining('only knows your own shop'), findsOneWidget);
+  });
+
   testWidgets('picking one of two customers asks again with their id', (
     tester,
   ) async {

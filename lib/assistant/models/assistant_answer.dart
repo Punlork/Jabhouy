@@ -80,6 +80,7 @@ sealed class AssistantAnswer {
       isItem: j['kind'] == 'item',
     ),
     'proposal' => ProposalAnswer(ProposedAction.fromJson(_map(j['action']))),
+    'other_shop' => const OtherShop(),
     'not_offered' => const NotOffered(),
     'not_allowed' => const NotAllowed(),
     // Also for an answer a newer server knows and this app does not.
@@ -212,6 +213,11 @@ final class NotFoundAnswer extends AssistantAnswer {
 
   final String said;
   final bool isItem;
+}
+
+/// Asked about another shop: refused, never answered from this one.
+final class OtherShop extends AssistantAnswer {
+  const OtherShop();
 }
 
 final class NotOffered extends AssistantAnswer {

@@ -1535,6 +1535,10 @@ class AppLocalizationsKm extends AppLocalizations {
       'សួរ Jabhouy ធ្វើបែបនោះមិនបានទេ។ វាអាចរកតម្លៃ រកអ្នកជំពាក់ និងបំពេញជំពាក់ ការសង កំណត់ចំណាំ ឬទំនិញ ឱ្យអ្នកពិនិត្យ។';
 
   @override
+  String get assistantOtherShop =>
+      'សួរ Jabhouy ដឹងតែអំពីហាងរបស់អ្នកប៉ុណ្ណោះ ដូច្នេះមិនអាចឆ្លើយអំពីហាងផ្សេងបានទេ។';
+
+  @override
   String get assistantViewerOnly => 'តួនាទីរបស់អ្នកអាចមើលបានតែប៉ុណ្ណោះ។';
 
   @override
