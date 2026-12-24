@@ -74,7 +74,7 @@ jobs:
         shell: bash
         env:
           DEV_DOTENV: ${{ secrets.DEV_DOTENV }}
-          # Optional: without it the assistant uses the on-phone model.
+          # Optional: without it the assistant button stays hidden.
           ASSISTANT_URL: ${{ secrets.ASSISTANT_URL }}
         run: |
           if [ -z "$DEV_DOTENV" ]; then

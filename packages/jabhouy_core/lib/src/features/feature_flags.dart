@@ -53,9 +53,9 @@ enum Feature {
   /// written on.
   notebookCustomer,
 
-  /// Ask Jabhouy: the centre mic button, the assistant sheet and its
-  /// on-phone model (Gemma 4 E2B, downloaded once on Wi-Fi). Off in
-  /// production until the Khmer test set passes on a real phone.
+  /// Ask Jabhouy: the centre mic button and its chat with the assistant
+  /// server (`ASSISTANT_URL`; without it the button stays hidden). Off in
+  /// production until the server is ready for every shop.
   assistant,
 }
 

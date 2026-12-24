@@ -1402,40 +1402,6 @@ class AppLocalizationsKm extends AppLocalizations {
   String get assistantThinking => 'កំពុងគិត…';
 
   @override
-  String get assistantSetupBody =>
-      'សួរអំពីតម្លៃ និងអ្នកជំពាក់ ដោយនិយាយ ឬវាយអក្សរ។ វាដំណើរការដោយគ្មានអ៊ីនធឺណិត ពេល AI របស់វានៅលើទូរស័ព្ទនេះ៖ ទាញយកតែម្តង ប្រហែល 2.6 GB។';
-
-  @override
-  String get assistantDownload => 'ទាញយក (2.6 GB)';
-
-  @override
-  String assistantDownloading(int percent) {
-    return 'កំពុងទាញយក $percent%';
-  }
-
-  @override
-  String get assistantNoInternet =>
-      'គ្មានអ៊ីនធឺណិត។ សូមភ្ជាប់ ហើយព្យាយាមម្តងទៀត។';
-
-  @override
-  String get assistantMobileDataTitle => 'ទាញយកតាមទិន្នន័យទូរស័ព្ទ?';
-
-  @override
-  String get assistantMobileDataBody =>
-      'អ្នកមិនបានភ្ជាប់ Wi-Fi ទេ។ ការទាញយកមានប្រហែល 2.6 GB ហើយប្រើទិន្នន័យទូរស័ព្ទរបស់អ្នក។ បើការតភ្ជាប់ដាច់ សូមចុច ទាញយក ម្តងទៀត។';
-
-  @override
-  String get assistantDownloadAnyway => 'ប្រើទិន្នន័យទូរស័ព្ទ';
-
-  @override
-  String get assistantDownloadFailed =>
-      'ការទាញយកបានឈប់។ សូមពិនិត្យអ៊ីនធឺណិត ហើយចុច ទាញយក ម្តងទៀត។';
-
-  @override
-  String get assistantNotSupported =>
-      'ទូរស័ព្ទនេះមិនអាចប្រើ សួរ Jabhouy បានទេ៖ ត្រូវការ Android 11 ឡើងទៅ និងអង្គចងចាំប្រហែល 4 GB។';
-
-  @override
   String assistantOwesNothing(Object name) {
     return '$name មិនជំពាក់ទេ';
   }
@@ -1454,11 +1420,6 @@ class AppLocalizationsKm extends AppLocalizations {
   }
 
   @override
-  String assistantNewCustomer(Object name) {
-    return '$name មិនទាន់មានក្នុងបញ្ជីអតិថិជនទេ។';
-  }
-
-  @override
   String assistantNoItem(Object name) {
     return 'រកមិនឃើញទំនិញឈ្មោះ $name ទេ។';
   }
@@ -1469,25 +1430,11 @@ class AppLocalizationsKm extends AppLocalizations {
   }
 
   @override
-  String get assistantChangesSoon =>
-      'ការរក្សាទុកដោយនិយាយ នឹងមកក្នុងកំណែបន្ទាប់។ ឥឡូវនេះ សូមប្រើទម្រង់ជំពាក់។';
-
-  @override
   String get assistantDidntCatch => 'ស្តាប់មិនបានច្បាស់ទេ។ សូមព្យាយាមម្តងទៀត។';
 
   @override
   String get assistantFailed =>
       'សួរ Jabhouy មិនអាចឆ្លើយបានទេ។ សូមព្យាយាមម្តងទៀត។';
-
-  @override
-  String get assistantTestTitle => 'តេស្តជំនួយការ';
-
-  @override
-  String get assistantTestRun => 'ដំណើរការ 50 ពាក្យបញ្ជា';
-
-  @override
-  String get assistantCantDoThat =>
-      'សួរ Jabhouy អាចរកតម្លៃ និងអ្នកជំពាក់បាន។ វាមិនអាចលុប ឬប្តូរតម្លៃបានទេ។';
 
   @override
   String get assistantServerOff =>

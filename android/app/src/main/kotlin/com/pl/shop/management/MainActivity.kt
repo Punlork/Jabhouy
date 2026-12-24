@@ -1,8 +1,5 @@
 package com.pl.shop.management
 
-import android.app.ActivityManager
-import android.content.Context
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
@@ -31,30 +28,6 @@ class MainActivity: FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-
-        // What the assistant's on-phone model needs to know before it is
-        // offered: LiteRT-LM runs on Android 11+ (API 30) and arm64 only.
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "jabhouy/assistant/device"
-        ).setMethodCallHandler { call, result ->
-            when (call.method) {
-                "deviceInfo" -> {
-                    val memory = ActivityManager.MemoryInfo()
-                    (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
-                    result.success(
-                        mapOf(
-                            "sdkInt" to Build.VERSION.SDK_INT,
-                            "abis" to Build.SUPPORTED_ABIS.toList(),
-                            // The ABI this install runs as: lib/arm64, lib/x86_64, ...
-                            "appAbi" to java.io.File(applicationInfo.nativeLibraryDir).name,
-                            "totalRamMb" to (memory.totalMem / (1024 * 1024)).toInt(),
-                        )
-                    )
-                }
-                else -> result.notImplemented()
-            }
-        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

@@ -2,7 +2,6 @@ import 'package:get_it/get_it.dart';
 import 'package:jabhouy/app/app.dart';
 import 'package:jabhouy/app/service/database/database_connection.dart';
 import 'package:jabhouy/app/service/user_scoped_shop_sync_api.dart';
-import 'package:jabhouy/assistant/assistant.dart';
 import 'package:jabhouy/auth/auth.dart';
 import 'package:jabhouy/credit/credit.dart';
 import 'package:jabhouy/income/income.dart';
@@ -159,13 +158,6 @@ Future<void> setupDependencies() async {
         getIt<CurrentShop>(),
         getIt<SyncEngine>(),
         getIt<ConnectivityService>(),
-      ),
-    )
-    ..registerLazySingleton(
-      () => AssistantController(
-        AssistantDevice(),
-        getIt<ConnectivityService>(),
-        serverUrl: AssistantServer.configuredUrl(),
       ),
     )
     ..registerLazySingleton(

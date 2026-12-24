@@ -2699,60 +2699,6 @@ abstract class AppLocalizations {
   /// **'Thinking…'**
   String get assistantThinking;
 
-  /// Setup sheet before the model download
-  ///
-  /// In en, this message translates to:
-  /// **'Ask about prices and who owes, by voice or by typing. It works without internet once its AI is on this phone: a one-time download of about 2.6 GB.'**
-  String get assistantSetupBody;
-
-  /// Button that starts the model download
-  ///
-  /// In en, this message translates to:
-  /// **'Download (2.6 GB)'**
-  String get assistantDownload;
-
-  /// Download progress of the assistant's model
-  ///
-  /// In en, this message translates to:
-  /// **'Downloading {percent}%'**
-  String assistantDownloading(int percent);
-
-  /// When the model download is started with no connection
-  ///
-  /// In en, this message translates to:
-  /// **'No internet. Connect and try again.'**
-  String get assistantNoInternet;
-
-  /// Dialog title before the model download on mobile data
-  ///
-  /// In en, this message translates to:
-  /// **'Download on mobile data?'**
-  String get assistantMobileDataTitle;
-
-  /// Dialog body before the model download on mobile data
-  ///
-  /// In en, this message translates to:
-  /// **'You\'re not on Wi-Fi. The download is about 2.6 GB and uses your mobile data. If the connection drops, tap Download again.'**
-  String get assistantMobileDataBody;
-
-  /// Dialog button that starts the model download on mobile data
-  ///
-  /// In en, this message translates to:
-  /// **'Use mobile data'**
-  String get assistantDownloadAnyway;
-
-  /// When the model download fails
-  ///
-  /// In en, this message translates to:
-  /// **'The download stopped. Check your internet and tap Download again.'**
-  String get assistantDownloadFailed;
-
-  /// When the phone cannot run the on-phone model
-  ///
-  /// In en, this message translates to:
-  /// **'This phone can\'t run Ask Jabhouy: it needs Android 11 or newer and about 4 GB of memory.'**
-  String get assistantNotSupported;
-
   /// Balance answer when nothing is unpaid
   ///
   /// In en, this message translates to:
@@ -2777,12 +2723,6 @@ abstract class AppLocalizations {
   /// **'Which {name}?'**
   String assistantWhichCustomer(Object name);
 
-  /// When the customer said is not in the list
-  ///
-  /// In en, this message translates to:
-  /// **'{name} is not in your customers yet.'**
-  String assistantNewCustomer(Object name);
-
   /// When the item said is not in the price list
   ///
   /// In en, this message translates to:
@@ -2795,41 +2735,17 @@ abstract class AppLocalizations {
   /// **'No customer called {name}.'**
   String assistantNoCustomer(Object name);
 
-  /// When the model proposes a change, which version 1 does not save
-  ///
-  /// In en, this message translates to:
-  /// **'Saving changes by voice comes in the next version. For now, use the Credit form.'**
-  String get assistantChangesSoon;
-
   /// When the assistant's reply cannot be used
   ///
   /// In en, this message translates to:
   /// **'I didn\'t catch that. Try again.'**
   String get assistantDidntCatch;
 
-  /// When the on-phone model fails
+  /// When the assistant server fails
   ///
   /// In en, this message translates to:
   /// **'Ask Jabhouy couldn\'t answer. Try again.'**
   String get assistantFailed;
-
-  /// Developer page that runs the 50-command test set
-  ///
-  /// In en, this message translates to:
-  /// **'Assistant test'**
-  String get assistantTestTitle;
-
-  /// Button on the developer test page
-  ///
-  /// In en, this message translates to:
-  /// **'Run 50 commands'**
-  String get assistantTestRun;
-
-  /// When the request is not offered, such as deleting or changing a price
-  ///
-  /// In en, this message translates to:
-  /// **'Ask Jabhouy can look up prices and who owes. It can\'t delete anything or change prices.'**
-  String get assistantCantDoThat;
 
   /// The assistant's computer did not answer
   ///

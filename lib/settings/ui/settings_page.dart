@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jabhouy/app/app.dart';
-import 'package:jabhouy/assistant/assistant.dart';
 import 'package:jabhouy/auth/auth.dart';
 import 'package:jabhouy/credit/credit.dart';
 import 'package:jabhouy/income/income.dart';
@@ -30,10 +29,6 @@ class _SettingsPageState extends State<SettingsPage> {
   final _isDiagnosticsEnabled = getIt<FeatureFlags>().isEnabled(
     Feature.diagnostics,
   );
-  // The 50-command test runs only where diagnostics are on (development).
-  final _showAssistantTest =
-      getIt<FeatureFlags>().isEnabled(Feature.assistant) &&
-      getIt<FeatureFlags>().isEnabled(Feature.diagnostics);
   // Switching, joining and members need the API's Shops.
   final _hasServerShops = getIt<FeatureFlags>().isEnabled(Feature.serverShops);
 
@@ -279,14 +274,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 builder: (context, state) => _Section(
                   title: l10n.settingsAppSection,
                   rows: [
-                    if (_showAssistantTest)
-                      _Row(
-                        icon: Icons.mic_rounded,
-                        title: l10n.assistantTestTitle,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(builder: (_) => const AssistantTestPage()),
-                        ),
-                      ),
                     _Row(
                       icon: Icons.language_rounded,
                       title: l10n.settingsLanguage,

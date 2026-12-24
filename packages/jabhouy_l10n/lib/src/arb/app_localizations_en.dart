@@ -1424,39 +1424,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantThinking => 'Thinking…';
 
   @override
-  String get assistantSetupBody =>
-      'Ask about prices and who owes, by voice or by typing. It works without internet once its AI is on this phone: a one-time download of about 2.6 GB.';
-
-  @override
-  String get assistantDownload => 'Download (2.6 GB)';
-
-  @override
-  String assistantDownloading(int percent) {
-    return 'Downloading $percent%';
-  }
-
-  @override
-  String get assistantNoInternet => 'No internet. Connect and try again.';
-
-  @override
-  String get assistantMobileDataTitle => 'Download on mobile data?';
-
-  @override
-  String get assistantMobileDataBody =>
-      'You\'re not on Wi-Fi. The download is about 2.6 GB and uses your mobile data. If the connection drops, tap Download again.';
-
-  @override
-  String get assistantDownloadAnyway => 'Use mobile data';
-
-  @override
-  String get assistantDownloadFailed =>
-      'The download stopped. Check your internet and tap Download again.';
-
-  @override
-  String get assistantNotSupported =>
-      'This phone can\'t run Ask Jabhouy: it needs Android 11 or newer and about 4 GB of memory.';
-
-  @override
   String assistantOwesNothing(Object name) {
     return '$name owes nothing';
   }
@@ -1475,11 +1442,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String assistantNewCustomer(Object name) {
-    return '$name is not in your customers yet.';
-  }
-
-  @override
   String assistantNoItem(Object name) {
     return 'No item called $name.';
   }
@@ -1490,24 +1452,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get assistantChangesSoon =>
-      'Saving changes by voice comes in the next version. For now, use the Credit form.';
-
-  @override
   String get assistantDidntCatch => 'I didn\'t catch that. Try again.';
 
   @override
   String get assistantFailed => 'Ask Jabhouy couldn\'t answer. Try again.';
-
-  @override
-  String get assistantTestTitle => 'Assistant test';
-
-  @override
-  String get assistantTestRun => 'Run 50 commands';
-
-  @override
-  String get assistantCantDoThat =>
-      'Ask Jabhouy can look up prices and who owes. It can\'t delete anything or change prices.';
 
   @override
   String get assistantServerOff =>

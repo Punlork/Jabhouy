@@ -20,15 +20,13 @@ Why it took this shape, and what it cost to get here, is in [the restructure rec
 graph TD
   app["jabhouy (app shell, lib/)"]
   shop[jabhouy_shop]
-  assistant[jabhouy_assistant]
   sync[jabhouy_sync]
   net[jabhouy_net]
   ui[jabhouy_ui]
   l10n[jabhouy_l10n]
   core[jabhouy_core]
 
-  app --> shop & sync & net & ui & l10n & core & assistant
-  assistant --> core
+  app --> shop & sync & net & ui & l10n & core
   shop --> sync & net & ui & l10n & core
   sync --> core
   net --> ui & core
@@ -43,7 +41,6 @@ graph TD
 | `jabhouy_ui` | Theme, assets, shared widgets, `TabScrollManager`, `UploadBloc` | Yes |
 | `jabhouy_l10n` | The ARB catalog (English, Khmer) and `context.l10n` | Yes |
 | `jabhouy_shop` | The shop and category feature, the one feature extracted as a package | Yes |
-| `jabhouy_assistant` | Ask Jabhouy's tools, prompt, model interface and the 50-command test-set grader; the app's `lib/assistant/` adds the screens, the on-phone model and the wiring to its repositories | No |
 
 Edges come from each package's `pubspec.yaml`.
 No package imports `package:jabhouy/`; workspace members share one package config, so the pubspec cannot enforce that, and `test/architecture/package_independence_test.dart` does.
