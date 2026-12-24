@@ -40,7 +40,9 @@ class CreditFormPage extends StatefulWidget {
 
 class _CreditFormPageState extends State<CreditFormPage> {
   late final _cubit = context.read<CreditFormCubit>();
-  late final _note = TextEditingController(text: _cubit.existing?.note);
+  late final _note = TextEditingController(
+    text: _cubit.existing?.note ?? _cubit.start?.note,
+  );
 
   @override
   void dispose() {
@@ -117,6 +119,11 @@ class _CreditFormPageState extends State<CreditFormPage> {
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                     children: [
+                      if (_cubit.start?.notices case final notices?
+                          when notices.isNotEmpty) ...[
+                        FormNotice(notices),
+                        const SizedBox(height: AppSizes.sectionGap),
+                      ],
                       _customer(state),
                       const SizedBox(height: AppSizes.sectionGap),
                       _lines(state),

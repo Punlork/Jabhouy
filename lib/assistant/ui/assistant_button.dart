@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jabhouy/assistant/ui/assistant_chat_page.dart';
 import 'package:jabhouy/assistant/ui/assistant_controller.dart';
 import 'package:jabhouy/assistant/ui/assistant_setup_sheet.dart';
 import 'package:jabhouy/assistant/ui/assistant_sheet.dart';
@@ -16,6 +17,9 @@ class AssistantButton extends StatelessWidget {
   static const size = 56.0;
 
   Future<void> _open(BuildContext context, {required bool typing}) async {
+    if (controller.serverUrl case final url?) {
+      return openAssistantChat(context, url, typing: typing);
+    }
     switch (controller.status) {
       case AssistantModelStatus.ready:
         await showAssistantSheet(

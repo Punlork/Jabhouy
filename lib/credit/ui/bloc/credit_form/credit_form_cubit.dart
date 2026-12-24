@@ -9,12 +9,41 @@ import 'package:jabhouy_core/jabhouy_core.dart';
 part 'credit_form_state.dart';
 part 'credit_form_cubit.g.dart';
 
+/// What a new Credit's form opens with when something else filled it in
+/// (Ask Jabhouy). Nothing is saved until the seller taps Save.
+class CreditStart {
+  const CreditStart({
+    this.customer,
+    this.lines = const [],
+    this.amount,
+    this.currency,
+    this.dueDate,
+    this.note,
+    this.notices = const [],
+  });
+
+  final CreditCustomer? customer;
+  final List<CreditLine> lines;
+
+  /// Whole riel or cents; ignored with [lines].
+  final int? amount;
+
+  /// Null takes the shop's currency.
+  final Currency? currency;
+  final DateTime? dueDate;
+  final String? note;
+
+  /// Shown above the form, e.g. what could not be filled in.
+  final List<String> notices;
+}
+
 /// Add or edit a Credit (canvas ៩, ៩ខ, ១០). A new one takes the shop's
 /// currency and rate; an edited one keeps the rate it was made at.
 class CreditFormCubit extends Cubit<CreditFormState> {
   CreditFormCubit(
     this._repository, {
     this.existing,
+    this.start,
     DateTime Function() clock = DateTime.now,
   }) : _clock = clock,
        super(
@@ -44,15 +73,25 @@ class CreditFormCubit extends Cubit<CreditFormState> {
   /// The Credit being edited; null when adding.
   final Credit? existing;
 
+  /// What a new Credit starts with; null for an empty form.
+  final CreditStart? start;
+
+  /// The Credit as stored, once [save] worked.
+  Credit? saved;
+
   Future<void> load() async {
     if (existing != null) return;
     final rates = await _repository.currentRates();
     emit(
       state.copyWith(
         status: CreditFormStatus.ready,
-        currency: rates.currency,
+        currency: start?.currency ?? rates.currency,
         khrPerUsd: rates.khrPerUsd,
         takenAt: _clock().toUtc(),
+        customer: start?.customer,
+        lines: start?.lines ?? const [],
+        amount: (start?.lines.isEmpty ?? true) ? start?.amount : null,
+        dueDate: start?.dueDate,
       ),
     );
   }
@@ -127,7 +166,8 @@ class CreditFormCubit extends Cubit<CreditFormState> {
       ),
     );
     switch (result) {
-      case Ok():
+      case Ok(:final value):
+        saved = value;
         emit(state.copyWith(status: CreditFormStatus.saved));
       case Err(:final error):
         emit(state.copyWith(error: error.message));

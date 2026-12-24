@@ -2830,6 +2830,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ask Jabhouy can look up prices and who owes. It can\'t delete anything or change prices.'**
   String get assistantCantDoThat;
+
+  /// The assistant's computer did not answer
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach Ask Jabhouy. Check that the computer and Tailscale are on, then try again.'**
+  String get assistantServerOff;
+
+  /// The assistant refused an old sign-in
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again, then ask.'**
+  String get assistantSignInAgain;
+
+  /// The assistant's question limit was reached
+  ///
+  /// In en, this message translates to:
+  /// **'Too many questions. Wait a little, then ask again.'**
+  String get assistantTooMany;
+
+  /// The item is not sold in the unit asked for; its other units follow
+  ///
+  /// In en, this message translates to:
+  /// **'No price for that unit. Its other prices:'**
+  String get assistantNoUnit;
+
+  /// Several items match
+  ///
+  /// In en, this message translates to:
+  /// **'Which item?'**
+  String get assistantWhichItem;
+
+  /// The item has several units
+  ///
+  /// In en, this message translates to:
+  /// **'Which unit of {name}?'**
+  String assistantWhichUnit(String name);
+
+  /// The customer has several unpaid credits
+  ///
+  /// In en, this message translates to:
+  /// **'Which of {name}\'s credits?'**
+  String assistantWhichCredit(String name);
+
+  /// Chip that picks every credit
+  ///
+  /// In en, this message translates to:
+  /// **'All of them'**
+  String get assistantAllCredits;
+
+  /// A price is needed to add or change an item
+  ///
+  /// In en, this message translates to:
+  /// **'What price? Say the item and its price together.'**
+  String get assistantMissingPrice;
+
+  /// A credit needs an amount or items
+  ///
+  /// In en, this message translates to:
+  /// **'How much, or which items? Say it together with the name.'**
+  String get assistantMissingAmount;
+
+  /// The customer said is new
+  ///
+  /// In en, this message translates to:
+  /// **'That customer isn\'t in your list yet. Add them in Credit first.'**
+  String get assistantUnknownCustomer;
+
+  /// The request is not offered, such as deleting
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Jabhouy can\'t do that. It can look up prices and who owes, and fill in a credit, a payment, a note or an item for you to check.'**
+  String get assistantNotOffered;
+
+  /// A viewer asked for a change
+  ///
+  /// In en, this message translates to:
+  /// **'Your role can only look things up.'**
+  String get assistantViewerOnly;
+
+  /// Above a form the assistant filled in
+  ///
+  /// In en, this message translates to:
+  /// **'Filled in by Ask Jabhouy. Check it before you save.'**
+  String get assistantFilledIn;
+
+  /// Items the assistant could not match
+  ///
+  /// In en, this message translates to:
+  /// **'Not added, please choose: {items}'**
+  String assistantNotAdded(String items);
+
+  /// Above a credit form without a customer
+  ///
+  /// In en, this message translates to:
+  /// **'{name} isn\'t in your customers. Choose or add them.'**
+  String assistantChooseCustomer(String name);
+
+  /// A price for a unit the item did not have
+  ///
+  /// In en, this message translates to:
+  /// **'New unit: {unit}'**
+  String assistantNewUnit(String unit);
+
+  /// Opens the filled-in form
+  ///
+  /// In en, this message translates to:
+  /// **'Check and save'**
+  String get assistantOpenForm;
+
+  /// An old price and the new one filled in
+  ///
+  /// In en, this message translates to:
+  /// **'{what}: {before} → {after}'**
+  String assistantPriceChange(String what, String before, String after);
+
+  /// The form was closed without saving
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was saved.'**
+  String get assistantNothingSaved;
+
+  /// After saving a filled-in form
+  ///
+  /// In en, this message translates to:
+  /// **'Saved: {what}'**
+  String assistantSaved(String what);
+
+  /// The change was reversed
+  ///
+  /// In en, this message translates to:
+  /// **'Undone.'**
+  String get assistantUndone;
+
+  /// Undo refused because the record changed since
+  ///
+  /// In en, this message translates to:
+  /// **'This was changed again after you saved it, so Undo is too late.'**
+  String get assistantUndoTooLate;
+
+  /// Title of the sheet that confirms a payment
+  ///
+  /// In en, this message translates to:
+  /// **'{name} paid these?'**
+  String assistantMarkPaidTitle(String name);
+
+  /// Sum of the credits in the payment sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Total: {amount}'**
+  String assistantTotal(String amount);
+
+  /// The proposed change is about a record the phone cannot find
+  ///
+  /// In en, this message translates to:
+  /// **'This phone doesn\'t have that record yet, or it already changed. Refresh, then ask again.'**
+  String get assistantNotOnPhone;
 }
 
 class _AppLocalizationsDelegate

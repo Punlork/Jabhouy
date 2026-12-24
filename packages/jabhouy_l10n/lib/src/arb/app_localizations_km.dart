@@ -1488,4 +1488,108 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get assistantCantDoThat =>
       'សួរ Jabhouy អាចរកតម្លៃ និងអ្នកជំពាក់បាន។ វាមិនអាចលុប ឬប្តូរតម្លៃបានទេ។';
+
+  @override
+  String get assistantServerOff =>
+      'ភ្ជាប់ទៅ សួរ Jabhouy មិនបានទេ។ សូមពិនិត្យថាកុំព្យូទ័រ និង Tailscale បើកហើយ រួចព្យាយាមម្តងទៀត។';
+
+  @override
+  String get assistantSignInAgain => 'សូមចូលគណនីម្តងទៀត រួចសួរ។';
+
+  @override
+  String get assistantTooMany => 'សួរញឹកពេក។ សូមរង់ចាំបន្តិច រួចសួរម្តងទៀត។';
+
+  @override
+  String get assistantNoUnit => 'មិនមានតម្លៃសម្រាប់ឯកតានោះទេ។ តម្លៃផ្សេងទៀត៖';
+
+  @override
+  String get assistantWhichItem => 'ទំនិញមួយណា?';
+
+  @override
+  String assistantWhichUnit(String name) {
+    return '$name ឯកតាមួយណា?';
+  }
+
+  @override
+  String assistantWhichCredit(String name) {
+    return 'បំណុលមួយណារបស់ $name?';
+  }
+
+  @override
+  String get assistantAllCredits => 'ទាំងអស់';
+
+  @override
+  String get assistantMissingPrice =>
+      'តម្លៃប៉ុន្មាន? សូមប្រាប់ឈ្មោះទំនិញ និងតម្លៃជាមួយគ្នា។';
+
+  @override
+  String get assistantMissingAmount =>
+      'ប៉ុន្មាន ឬទំនិញអ្វី? សូមប្រាប់ជាមួយឈ្មោះ។';
+
+  @override
+  String get assistantUnknownCustomer =>
+      'អតិថិជននោះមិនទាន់មានក្នុងបញ្ជីទេ។ សូមបន្ថែមក្នុងជំពាក់ជាមុនសិន។';
+
+  @override
+  String get assistantNotOffered =>
+      'សួរ Jabhouy ធ្វើបែបនោះមិនបានទេ។ វាអាចរកតម្លៃ រកអ្នកជំពាក់ និងបំពេញជំពាក់ ការសង កំណត់ចំណាំ ឬទំនិញ ឱ្យអ្នកពិនិត្យ។';
+
+  @override
+  String get assistantViewerOnly => 'តួនាទីរបស់អ្នកអាចមើលបានតែប៉ុណ្ណោះ។';
+
+  @override
+  String get assistantFilledIn =>
+      'សួរ Jabhouy បានបំពេញឱ្យ។ សូមពិនិត្យមុនរក្សាទុក។';
+
+  @override
+  String assistantNotAdded(String items) {
+    return 'មិនបានបន្ថែមទេ សូមជ្រើសរើស៖ $items';
+  }
+
+  @override
+  String assistantChooseCustomer(String name) {
+    return '$name មិនមានក្នុងបញ្ជីអតិថិជនទេ។ សូមជ្រើសរើស ឬបន្ថែម។';
+  }
+
+  @override
+  String assistantNewUnit(String unit) {
+    return 'ឯកតាថ្មី៖ $unit';
+  }
+
+  @override
+  String get assistantOpenForm => 'ពិនិត្យ និងរក្សាទុក';
+
+  @override
+  String assistantPriceChange(String what, String before, String after) {
+    return '$what: $before → $after';
+  }
+
+  @override
+  String get assistantNothingSaved => 'មិនបានរក្សាទុកអ្វីទេ។';
+
+  @override
+  String assistantSaved(String what) {
+    return 'បានរក្សាទុក៖ $what';
+  }
+
+  @override
+  String get assistantUndone => 'បានត្រឡប់វិញ។';
+
+  @override
+  String get assistantUndoTooLate =>
+      'វាត្រូវបានកែម្តងទៀតក្រោយពេលរក្សាទុក ដូច្នេះត្រឡប់វិញមិនបានទេ។';
+
+  @override
+  String assistantMarkPaidTitle(String name) {
+    return '$name សងទាំងនេះហើយ?';
+  }
+
+  @override
+  String assistantTotal(String amount) {
+    return 'សរុប៖ $amount';
+  }
+
+  @override
+  String get assistantNotOnPhone =>
+      'ទូរស័ព្ទនេះមិនទាន់មានទិន្នន័យនោះ ឬវាបានប្តូរហើយ។ សូមផ្ទុកឡើងវិញ រួចសួរម្តងទៀត។';
 }

@@ -1508,4 +1508,109 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantCantDoThat =>
       'Ask Jabhouy can look up prices and who owes. It can\'t delete anything or change prices.';
+
+  @override
+  String get assistantServerOff =>
+      'Can\'t reach Ask Jabhouy. Check that the computer and Tailscale are on, then try again.';
+
+  @override
+  String get assistantSignInAgain => 'Sign in again, then ask.';
+
+  @override
+  String get assistantTooMany =>
+      'Too many questions. Wait a little, then ask again.';
+
+  @override
+  String get assistantNoUnit => 'No price for that unit. Its other prices:';
+
+  @override
+  String get assistantWhichItem => 'Which item?';
+
+  @override
+  String assistantWhichUnit(String name) {
+    return 'Which unit of $name?';
+  }
+
+  @override
+  String assistantWhichCredit(String name) {
+    return 'Which of $name\'s credits?';
+  }
+
+  @override
+  String get assistantAllCredits => 'All of them';
+
+  @override
+  String get assistantMissingPrice =>
+      'What price? Say the item and its price together.';
+
+  @override
+  String get assistantMissingAmount =>
+      'How much, or which items? Say it together with the name.';
+
+  @override
+  String get assistantUnknownCustomer =>
+      'That customer isn\'t in your list yet. Add them in Credit first.';
+
+  @override
+  String get assistantNotOffered =>
+      'Ask Jabhouy can\'t do that. It can look up prices and who owes, and fill in a credit, a payment, a note or an item for you to check.';
+
+  @override
+  String get assistantViewerOnly => 'Your role can only look things up.';
+
+  @override
+  String get assistantFilledIn =>
+      'Filled in by Ask Jabhouy. Check it before you save.';
+
+  @override
+  String assistantNotAdded(String items) {
+    return 'Not added, please choose: $items';
+  }
+
+  @override
+  String assistantChooseCustomer(String name) {
+    return '$name isn\'t in your customers. Choose or add them.';
+  }
+
+  @override
+  String assistantNewUnit(String unit) {
+    return 'New unit: $unit';
+  }
+
+  @override
+  String get assistantOpenForm => 'Check and save';
+
+  @override
+  String assistantPriceChange(String what, String before, String after) {
+    return '$what: $before → $after';
+  }
+
+  @override
+  String get assistantNothingSaved => 'Nothing was saved.';
+
+  @override
+  String assistantSaved(String what) {
+    return 'Saved: $what';
+  }
+
+  @override
+  String get assistantUndone => 'Undone.';
+
+  @override
+  String get assistantUndoTooLate =>
+      'This was changed again after you saved it, so Undo is too late.';
+
+  @override
+  String assistantMarkPaidTitle(String name) {
+    return '$name paid these?';
+  }
+
+  @override
+  String assistantTotal(String amount) {
+    return 'Total: $amount';
+  }
+
+  @override
+  String get assistantNotOnPhone =>
+      'This phone doesn\'t have that record yet, or it already changed. Refresh, then ask again.';
 }

@@ -32,6 +32,9 @@ class NotebookCubit extends Cubit<NotebookState> {
   /// The customer picked on the write page and not saved yet.
   NotebookCustomer? draftCustomer;
 
+  /// The last note [write] saved, so its caller can undo it.
+  NotebookEntry? lastWritten;
+
   /// Starts reading once the Current Shop is known (after sign-in), and
   /// reads again when the Current Shop has changed since.
   void start() {
@@ -105,13 +108,17 @@ class NotebookCubit extends Cubit<NotebookState> {
     bool pinned = false,
     DateTime? writtenAt,
     String? customerId,
-  }) => _repository.write(
-    body: body,
-    kind: kind,
-    pinned: pinned,
-    writtenAt: writtenAt,
-    customerId: customerId,
-  );
+  }) async {
+    final result = await _repository.write(
+      body: body,
+      kind: kind,
+      pinned: pinned,
+      writtenAt: writtenAt,
+      customerId: customerId,
+    );
+    if (result case Ok(:final value)) lastWritten = value;
+    return result;
+  }
 
   Future<Result<void>> edit(
     String id,

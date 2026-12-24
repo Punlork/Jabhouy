@@ -23,8 +23,13 @@ class AssistantController extends ChangeNotifier {
     this._connectivity, {
     Future<bool> Function()? isInstalled,
     Future<void> Function({required void Function(int) onProgress})? install,
+    this.serverUrl,
   }) : _isInstalled = isInstalled ?? OnDeviceModel.isInstalled,
        _install = install ?? _defaultInstall;
+
+  /// The assistant server to use instead of an on-phone model; null when
+  /// `ASSISTANT_URL` is not set.
+  final Uri? serverUrl;
 
   final AssistantDevice _device;
   final ConnectivityService _connectivity;
@@ -50,6 +55,10 @@ class AssistantController extends ChangeNotifier {
       _status != AssistantModelStatus.unsupported;
 
   Future<void> check() async {
+    if (serverUrl != null) {
+      _set(AssistantModelStatus.ready);
+      return;
+    }
     _support = await _device.support();
     if (_support != AssistantSupport.supported) {
       _set(AssistantModelStatus.unsupported);

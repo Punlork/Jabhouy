@@ -1972,5 +1972,160 @@
   "assistantCantDoThat": "Ask Jabhouy can look up prices and who owes. It can't delete anything or change prices.",
   "@assistantCantDoThat": {
     "description": "When the request is not offered, such as deleting or changing a price"
+  },
+  "assistantServerOff": "Can't reach Ask Jabhouy. Check that the computer and Tailscale are on, then try again.",
+  "@assistantServerOff": {
+    "description": "The assistant's computer did not answer"
+  },
+  "assistantSignInAgain": "Sign in again, then ask.",
+  "@assistantSignInAgain": {
+    "description": "The assistant refused an old sign-in"
+  },
+  "assistantTooMany": "Too many questions. Wait a little, then ask again.",
+  "@assistantTooMany": {
+    "description": "The assistant's question limit was reached"
+  },
+  "assistantNoUnit": "No price for that unit. Its other prices:",
+  "@assistantNoUnit": {
+    "description": "The item is not sold in the unit asked for; its other units follow"
+  },
+  "assistantWhichItem": "Which item?",
+  "@assistantWhichItem": {
+    "description": "Several items match"
+  },
+  "assistantWhichUnit": "Which unit of {name}?",
+  "@assistantWhichUnit": {
+    "description": "The item has several units",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantWhichCredit": "Which of {name}'s credits?",
+  "@assistantWhichCredit": {
+    "description": "The customer has several unpaid credits",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantAllCredits": "All of them",
+  "@assistantAllCredits": {
+    "description": "Chip that picks every credit"
+  },
+  "assistantMissingPrice": "What price? Say the item and its price together.",
+  "@assistantMissingPrice": {
+    "description": "A price is needed to add or change an item"
+  },
+  "assistantMissingAmount": "How much, or which items? Say it together with the name.",
+  "@assistantMissingAmount": {
+    "description": "A credit needs an amount or items"
+  },
+  "assistantUnknownCustomer": "That customer isn't in your list yet. Add them in Credit first.",
+  "@assistantUnknownCustomer": {
+    "description": "The customer said is new"
+  },
+  "assistantNotOffered": "Ask Jabhouy can't do that. It can look up prices and who owes, and fill in a credit, a payment, a note or an item for you to check.",
+  "@assistantNotOffered": {
+    "description": "The request is not offered, such as deleting"
+  },
+  "assistantViewerOnly": "Your role can only look things up.",
+  "@assistantViewerOnly": {
+    "description": "A viewer asked for a change"
+  },
+  "assistantFilledIn": "Filled in by Ask Jabhouy. Check it before you save.",
+  "@assistantFilledIn": {
+    "description": "Above a form the assistant filled in"
+  },
+  "assistantNotAdded": "Not added, please choose: {items}",
+  "@assistantNotAdded": {
+    "description": "Items the assistant could not match",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantChooseCustomer": "{name} isn't in your customers. Choose or add them.",
+  "@assistantChooseCustomer": {
+    "description": "Above a credit form without a customer",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantNewUnit": "New unit: {unit}",
+  "@assistantNewUnit": {
+    "description": "A price for a unit the item did not have",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantOpenForm": "Check and save",
+  "@assistantOpenForm": {
+    "description": "Opens the filled-in form"
+  },
+  "assistantPriceChange": "{what}: {before} → {after}",
+  "@assistantPriceChange": {
+    "description": "An old price and the new one filled in",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantNothingSaved": "Nothing was saved.",
+  "@assistantNothingSaved": {
+    "description": "The form was closed without saving"
+  },
+  "assistantSaved": "Saved: {what}",
+  "@assistantSaved": {
+    "description": "After saving a filled-in form",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantUndone": "Undone.",
+  "@assistantUndone": {
+    "description": "The change was reversed"
+  },
+  "assistantUndoTooLate": "This was changed again after you saved it, so Undo is too late.",
+  "@assistantUndoTooLate": {
+    "description": "Undo refused because the record changed since"
+  },
+  "assistantMarkPaidTitle": "{name} paid these?",
+  "@assistantMarkPaidTitle": {
+    "description": "Title of the sheet that confirms a payment",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantTotal": "Total: {amount}",
+  "@assistantTotal": {
+    "description": "Sum of the credits in the payment sheet",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantNotOnPhone": "This phone doesn't have that record yet, or it already changed. Refresh, then ask again.",
+  "@assistantNotOnPhone": {
+    "description": "The proposed change is about a record the phone cannot find"
   }
 }

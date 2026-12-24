@@ -37,6 +37,7 @@ export 'src/widget/custom_outline_border.dart';
 export 'src/widget/custom_text_form_field.dart';
 export 'src/widget/date_time_field.dart';
 export 'src/widget/empty_view.dart';
+export 'src/widget/form_notice.dart';
 export 'src/widget/icon_button.dart';
 export 'src/widget/infinite_end_widget.dart';
 export 'src/widget/labeled_field.dart';

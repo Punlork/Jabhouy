@@ -162,7 +162,11 @@ Future<void> setupDependencies() async {
       ),
     )
     ..registerLazySingleton(
-      () => AssistantController(AssistantDevice(), getIt<ConnectivityService>()),
+      () => AssistantController(
+        AssistantDevice(),
+        getIt<ConnectivityService>(),
+        serverUrl: AssistantServer.configuredUrl(),
+      ),
     )
     ..registerLazySingleton(
       () => NotebookRepository(

@@ -14,7 +14,14 @@ import 'package:jabhouy_ui/jabhouy_ui.dart';
 /// Expects an [ItemFormCubit] above it; edits when the cubit has
 /// `existing`. Pops once saved.
 class ItemFormPage extends StatefulWidget {
-  const ItemFormPage({this.scanBarcode, this.barcode, this.name, super.key});
+  const ItemFormPage({
+    this.scanBarcode,
+    this.barcode,
+    this.name,
+    this.startRows,
+    this.notices = const [],
+    super.key,
+  });
 
   /// Opens the scanner for a row's barcode; null hides the button (flag
   /// off).
@@ -25,6 +32,13 @@ class ItemFormPage extends StatefulWidget {
 
   /// The name a search found nothing for: a new Item starts with it.
   final String? name;
+
+  /// Price rows to open with instead of the Item's own: filled in by Ask
+  /// Jabhouy, saved only when the user taps Save.
+  final List<PriceRowDraft>? startRows;
+
+  /// Shown above the form, e.g. each old price next to its new one.
+  final List<String> notices;
 
   static const nameKey = Key('item-form-name');
 
@@ -41,7 +55,8 @@ class _ItemFormPageState extends State<ItemFormPage> {
   late final _note = TextEditingController(text: _cubit.existing?.note);
   late final _nicknames = [...?_cubit.existing?.nicknames];
   late final List<PriceRowDraft> _rows = [
-    ...?_cubit.existing?.prices.map(PriceRowDraft.from),
+    ...widget.startRows ??
+        [...?_cubit.existing?.prices.map(PriceRowDraft.from)],
   ];
 
   /// Scroll targets for the first problem: `name`, `rows`, or a row id.
@@ -151,6 +166,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                     children: [
+                      if (widget.notices.isNotEmpty) ...[
+                        FormNotice(widget.notices),
+                        const SizedBox(height: AppSizes.sectionGap),
+                      ],
                       _nameSection(state),
                       const SizedBox(height: AppSizes.sectionGap),
                       LabeledField(
