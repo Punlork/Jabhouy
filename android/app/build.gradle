@@ -187,6 +187,17 @@ android {
         checkReleaseBuilds = !fastDevBuild
     }
 
+    // Native libraries are stored uncompressed by default, which puts the dev
+    // APK over the 50 MB a Telegram bot may send. Compressed ones are unpacked
+    // at install, so only the dev Telegram build trades phone space for size.
+    if (fastDevBuild) {
+        packaging {
+            jniLibs {
+                useLegacyPackaging = true
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled true

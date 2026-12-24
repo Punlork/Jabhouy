@@ -2,7 +2,7 @@
 # test, build the development APK, and send it to the testers' Telegram chat.
 #
 # Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, DEV_DOTENV (.env.dev),
-# DEV_GOOGLE_SERVICES_JSON (Firebase), and
+# DEV_GOOGLE_SERVICES_JSON (Firebase), ASSISTANT_URL (optional), and
 # the dev signing key: ANDROID_DEV_KEYSTORE_BASE64, _ALIAS, _PASSWORD and
 # _PRIVATE_KEY_PASSWORD. The dev APK must carry the dev key: its SHA-1 is the
 # one registered for com.pl.shop.management.dev in Google Cloud (Google
@@ -74,12 +74,17 @@ jobs:
         shell: bash
         env:
           DEV_DOTENV: ${{ secrets.DEV_DOTENV }}
+          # Optional: without it the assistant uses the on-phone model.
+          ASSISTANT_URL: ${{ secrets.ASSISTANT_URL }}
         run: |
           if [ -z "$DEV_DOTENV" ]; then
             echo "Missing DEV_DOTENV secret."
             exit 1
           fi
-          printf '%s' "$DEV_DOTENV" > .env.dev
+          printf '%s\n' "$DEV_DOTENV" > .env.dev
+          if [ -n "$ASSISTANT_URL" ]; then
+            printf 'ASSISTANT_URL=%s\n' "$ASSISTANT_URL" >> .env.dev
+          fi
           # Declared as an asset; the development flavor reads .env.dev.
           touch .env
 
@@ -126,7 +131,8 @@ jobs:
       # only one sent, so the other ABIs are not compiled.
       - name: Build development APK
         env:
-          # Read by android/app/build.gradle: skips lint-vital here only.
+          # Read by android/app/build.gradle: skips lint-vital and compresses
+          # the native libraries (Telegram's size limit) here only.
           FAST_DEV_BUILD: "true"
         run: >
           flutter build apk --release --split-per-abi
