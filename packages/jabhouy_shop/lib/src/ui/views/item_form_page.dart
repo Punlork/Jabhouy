@@ -30,7 +30,8 @@ class ItemFormPage extends StatefulWidget {
   /// A scanned code nobody uses yet: a new Item's first row starts with it.
   final String? barcode;
 
-  /// The name a search found nothing for: a new Item starts with it.
+  /// The name to open with instead of the Item's own: one a search found
+  /// nothing for, or a new name from Ask Jabhouy.
   final String? name;
 
   /// Price rows to open with instead of the Item's own: filled in by Ask
@@ -50,7 +51,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
   late final _cubit = context.read<ItemFormCubit>();
   late final _id = _cubit.existing?.id ?? newId();
   late final _name = TextEditingController(
-    text: _cubit.existing?.name ?? widget.name,
+    text: widget.name ?? _cubit.existing?.name,
   );
   late final _note = TextEditingController(text: _cubit.existing?.note);
   late final _nicknames = [...?_cubit.existing?.nicknames];

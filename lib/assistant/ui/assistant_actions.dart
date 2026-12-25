@@ -4,18 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jabhouy/assistant/models/assistant_answer.dart';
 import 'package:jabhouy/assistant/ui/mark_paid_sheet.dart';
+import 'package:jabhouy/assistant/ui/notes_sheet.dart';
 import 'package:jabhouy/credit/credit.dart';
 import 'package:jabhouy/notebook/notebook.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_shop/jabhouy_shop.dart';
+import 'package:jabhouy_ui/jabhouy_ui.dart';
 
 /// A change the seller saved from a form the assistant filled in.
 class SavedChange {
-  const SavedChange(this.what, this.undo);
+  const SavedChange(this.what, this.undo, {this.deleted = false});
 
   /// In short, e.g. `ដារា · 40,000 ៛`.
   final String what;
+  final bool deleted;
 
   /// Reverses it with a new change. False when the record was changed again
   /// since: then it is left alone.
@@ -41,8 +44,19 @@ final class ActionNotOnPhone extends ActionResult {
   const ActionNotOnPhone();
 }
 
+/// No note on this phone fits what was said.
+final class ActionNoNote extends ActionResult {
+  const ActionNoNote();
+}
+
+/// Notes were shown; nothing to save.
+final class ActionLooked extends ActionResult {
+  const ActionLooked();
+}
+
 /// Opens each proposed change in the app's own form. The assistant never
 /// saves: the form does, with its usual checks, offline and sync included.
+/// A delete is always confirmed first, and Undo brings the record back.
 class AssistantActions {
   AssistantActions({
     required this._credits,
@@ -65,7 +79,13 @@ class AssistantActions {
         AddNoteAction() => _addNote(context, action),
         CreateItemAction() => _createItem(context, action),
         CreateCustomerAction() => _createCustomer(context, action),
-        UpdatePriceAction() => _updatePrice(context, action),
+        UpdateItemAction() => _updateItem(context, action),
+        DeleteItemAction() => _deleteItem(context, action),
+        RenameCustomerAction() => _renameCustomer(context, action),
+        DeleteCustomerAction() => _deleteCustomer(context, action),
+        EditCreditAction() => _editCredit(context, action),
+        DeleteCreditsAction() => _deleteCredits(context, action),
+        FindNotesAction() => _notes(context, action),
       };
 
   Future<CreditCustomer?> _customer(NamedRef? ref) async {
@@ -129,6 +149,32 @@ class AssistantActions {
         ],
       ),
     );
+    await _creditForm(context, cubit);
+    final saved = cubit.saved;
+    if (saved == null) return const ActionCancelled();
+    final stored = await _credits.credit(saved.id);
+    return ActionSaved(
+      SavedChange(
+        [
+          stored?.customerName ?? '',
+          if (saved.amount case final amount?)
+            Money(amount, saved.currency).format(),
+        ].where((s) => s.isNotEmpty).join(' · '),
+        () async {
+          final now = await _credits.credit(saved.id);
+          if (now == null) return true;
+          if (now.status != saved.status ||
+              now.amount != saved.amount ||
+              now.currency != saved.currency) {
+            return false;
+          }
+          return await _credits.deleteCredit(saved.id) is Ok;
+        },
+      ),
+    );
+  }
+
+  Future<void> _creditForm(BuildContext context, CreditFormCubit cubit) async {
     unawaited(cubit.load());
     await _slideUp(
       context,
@@ -151,28 +197,6 @@ class AssistantActions {
                 initial: initial,
               ),
         ),
-      ),
-    );
-    final saved = cubit.saved;
-    if (saved == null) return const ActionCancelled();
-    final stored = await _credits.credit(saved.id);
-    return ActionSaved(
-      SavedChange(
-        [
-          stored?.customerName ?? '',
-          if (saved.amount case final amount?)
-            Money(amount, saved.currency).format(),
-        ].where((s) => s.isNotEmpty).join(' · '),
-        () async {
-          final now = await _credits.credit(saved.id);
-          if (now == null) return true;
-          if (now.status != saved.status ||
-              now.amount != saved.amount ||
-              now.currency != saved.currency) {
-            return false;
-          }
-          return await _credits.deleteCredit(saved.id) is Ok;
-        },
       ),
     );
   }
@@ -241,14 +265,7 @@ class AssistantActions {
         create: (_) => cubit,
         child: NoteWritePage(
           kinds: _noteKinds,
-          pickCustomer: (context, selectedId) async {
-            final picked = await showCustomerPicker(
-              context,
-              _credits,
-              selectedId: selectedId,
-            );
-            return picked == null ? null : (id: picked.id, name: picked.name);
-          },
+          pickCustomer: _pickNoteCustomer,
         ),
       ),
     );
@@ -311,9 +328,9 @@ class AssistantActions {
     return const ActionCancelled();
   }
 
-  Future<ActionResult> _updatePrice(
+  Future<ActionResult> _updateItem(
     BuildContext context,
-    UpdatePriceAction action,
+    UpdateItemAction action,
   ) async {
     final l10n = context.l10n;
     final before = await _item(action.item.id);
@@ -323,45 +340,339 @@ class AssistantActions {
     }
     if (!context.mounted) return const ActionCancelled();
     final after = action.after;
-    final label = unitLabel(after.unit, after.packQty);
-    final changed = _row(old?.id ?? newId(), after, barcode: old?.barcode);
+    final label = after == null ? null : unitLabel(after.unit, after.packQty);
+    final changed = after == null
+        ? null
+        : _row(old?.id ?? newId(), after, barcode: old?.barcode);
+    final newName = action.newName;
     String text(int? amount, Currency currency) =>
         amount == null ? '—' : Money(amount, currency).format();
     final saved = await _itemForm(
       context,
       existing: before,
+      name: newName,
       rows: [
         for (final p in before.prices)
-          if (p.id == old?.id) changed else PriceRowDraft.from(p),
-        if (old == null) changed,
+          if (changed != null && p.id == old?.id)
+            changed
+          else
+            PriceRowDraft.from(p),
+        if (changed != null && old == null) changed,
       ],
       notices: [
         l10n.assistantFilledIn,
-        if (old == null) l10n.assistantNewUnit(label),
-        for (final (name, was, now) in [
-          (l10n.priceSelling, old?.price, after.selling),
-          (l10n.priceWholesale, old?.wholesale, after.wholesale),
-          (l10n.priceCost, old?.cost, after.cost),
-        ])
-          if (old == null && now != null)
-            '$name: ${text(now, after.currency)}'
-          else if (old != null &&
-              (was != now || (now != null && old.currency != after.currency)))
-            l10n.assistantPriceChange(
-              '$label · $name',
-              text(was, old.currency),
-              text(now, after.currency),
-            ),
+        if (newName != null)
+          l10n.assistantPriceChange(l10n.itemName, before.name, newName),
+        if (after != null) ...[
+          if (old == null) l10n.assistantNewUnit(label!),
+          for (final (name, was, now) in [
+            (l10n.priceSelling, old?.price, after.selling),
+            (l10n.priceWholesale, old?.wholesale, after.wholesale),
+            (l10n.priceCost, old?.cost, after.cost),
+          ])
+            if (old == null && now != null)
+              '$name: ${text(now, after.currency)}'
+            else if (old != null &&
+                (was != now || (now != null && old.currency != after.currency)))
+              l10n.assistantPriceChange(
+                '$label · $name',
+                text(was, old.currency),
+                text(now, after.currency),
+              ),
+        ],
       ],
     );
     if (saved == null) return const ActionCancelled();
     return ActionSaved(
-      SavedChange('${saved.name} · $label', () async {
+      SavedChange([saved.name, ?label].join(' · '), () async {
         final now = await _item(saved.id);
         if (now == null || !_sameItem(now, saved)) return false;
         return await _items.saveItem(before) is Ok;
       }),
     );
+  }
+
+  Future<ActionResult> _deleteItem(
+    BuildContext context,
+    DeleteItemAction action,
+  ) async {
+    final before = await _item(action.item.id);
+    if (before == null) return const ActionNotOnPhone();
+    if (!context.mounted ||
+        !await _confirmDelete(
+          context,
+          context.l10n.confirmDeleteMessage(before.name),
+        )) {
+      return const ActionCancelled();
+    }
+    if (await _items.deleteItem(before.id) is! Ok) {
+      return const ActionCancelled();
+    }
+    return ActionSaved(
+      SavedChange(
+        before.name,
+        () async => await _items.saveItem(before) is Ok,
+        deleted: true,
+      ),
+    );
+  }
+
+  Future<ActionResult> _renameCustomer(
+    BuildContext context,
+    RenameCustomerAction action,
+  ) async {
+    final before = await _customer(action.customer);
+    if (before == null) return const ActionNotOnPhone();
+    if (!context.mounted) return const ActionCancelled();
+    final name = await showAddCustomerDialog(
+      context,
+      existing: before,
+      name: action.newName,
+    );
+    if (name == null || name == before.name) return const ActionCancelled();
+    final result = await _credits.saveCustomer(
+      CreditCustomer(
+        id: before.id,
+        name: name,
+        phone: before.phone,
+        note: before.note,
+      ),
+    );
+    if (result is! Ok) return const ActionCancelled();
+    return ActionSaved(
+      SavedChange('${before.name} → $name', () async {
+        final now = await _customer(action.customer);
+        if (now == null || now.name != name) return false;
+        return await _credits.saveCustomer(before) is Ok;
+      }),
+    );
+  }
+
+  Future<ActionResult> _deleteCustomer(
+    BuildContext context,
+    DeleteCustomerAction action,
+  ) async {
+    final before = await _customer(action.customer);
+    if (before == null) return const ActionNotOnPhone();
+    if (!context.mounted) return const ActionCancelled();
+    final l10n = context.l10n;
+    if (!await _confirmDelete(
+      context,
+      l10n.confirmDeleteMessage(before.name),
+    )) {
+      return const ActionCancelled();
+    }
+    // Refused for a customer with any credit, paid ones included.
+    if (await _credits.deleteCustomer(before.id) is! Ok) {
+      if (context.mounted) showErrorSnackBar(context, l10n.customerHasCredits);
+      return const ActionCancelled();
+    }
+    return ActionSaved(
+      SavedChange(
+        before.name,
+        () async => await _credits.saveCustomer(before) is Ok,
+        deleted: true,
+      ),
+    );
+  }
+
+  Future<ActionResult> _editCredit(
+    BuildContext context,
+    EditCreditAction action,
+  ) async {
+    final l10n = context.l10n;
+    final before = await _credits.credit(action.creditId);
+    if (before == null || before.isPaid) return const ActionNotOnPhone();
+    if (!context.mounted) return const ActionCancelled();
+    final (:amount, :dueDate, :note) = action.change;
+    final old = before.amount == null
+        ? '—'
+        : Money(before.amount!, before.currency).format();
+    final cubit = CreditFormCubit(
+      _credits,
+      existing: before,
+      start: CreditStart(
+        amount: amount?.amount,
+        currency: amount?.currency,
+        dueDate: dueDate,
+        note: note,
+        notices: [
+          l10n.assistantFilledIn,
+          if (amount != null)
+            if (before.lines.isEmpty)
+              '$old → ${amount.format()}'
+            else
+              l10n.assistantAmountFromItems(amount.format()),
+        ],
+      ),
+    );
+    await _creditForm(context, cubit);
+    final saved = cubit.saved;
+    if (saved == null) return const ActionCancelled();
+    return ActionSaved(
+      SavedChange(
+        [
+          before.customerName,
+          if (saved.amount case final amount?)
+            Money(amount, saved.currency).format(),
+        ].join(' · '),
+        () async {
+          final now = await _credits.credit(saved.id);
+          if (now == null || _creditText(now) != _creditText(saved)) {
+            return false;
+          }
+          return await _credits.saveCredit(before) is Ok;
+        },
+      ),
+    );
+  }
+
+  Future<ActionResult> _deleteCredits(
+    BuildContext context,
+    DeleteCreditsAction action,
+  ) async {
+    final credits = <Credit>[];
+    for (final id in action.creditIds) {
+      final credit = await _credits.credit(id);
+      // All or none, as for paid.
+      if (credit == null || credit.isPaid) return const ActionNotOnPhone();
+      credits.add(credit);
+    }
+    if (credits.isEmpty) return const ActionNotOnPhone();
+    if (!context.mounted) return const ActionCancelled();
+    final confirmed = await showMarkPaidSheet(
+      context,
+      customerName: credits.first.customerName,
+      credits: credits,
+      delete: true,
+    );
+    if (confirmed != true) return const ActionCancelled();
+    final deleted = <Credit>[];
+    for (final credit in credits) {
+      if (await _credits.deleteCredit(credit.id) is Ok) deleted.add(credit);
+    }
+    if (deleted.isEmpty) return const ActionCancelled();
+    return ActionSaved(
+      SavedChange(
+        [
+          deleted.first.customerName,
+          totalsOf(deleted),
+        ].where((s) => s.isNotEmpty).join(' · '),
+        () async {
+          var all = true;
+          for (final credit in deleted) {
+            all = await _credits.saveCredit(credit) is Ok && all;
+          }
+          return all;
+        },
+        deleted: true,
+      ),
+    );
+  }
+
+  Future<ActionResult> _notes(
+    BuildContext context,
+    FindNotesAction action,
+  ) async {
+    final all = await _notebook.watchEntries().first;
+    final found = findNotes(all, action.find, customerId: action.customer?.id);
+    if (found.isEmpty) return const ActionNoNote();
+    if (!context.mounted) return const ActionCancelled();
+    final l10n = context.l10n;
+    if (action.use == NoteUse.read) {
+      await showNotesSheet(context, title: l10n.notebook, notes: found);
+      return const ActionLooked();
+    }
+    final before = found.length == 1
+        ? found.single
+        : await showNotesSheet(
+            context,
+            title: l10n.assistantWhichNote,
+            notes: found,
+            choose: true,
+          );
+    if (before == null || !context.mounted) return const ActionCancelled();
+    return action.use == NoteUse.delete
+        ? _deleteNote(context, before)
+        : _editNote(context, before, action.text);
+  }
+
+  Future<NotebookEntry?> _note(String id) async =>
+      (await _notebook.watchEntries().first)
+          .where((e) => e.id == id)
+          .firstOrNull;
+
+  Future<ActionResult> _deleteNote(
+    BuildContext context,
+    NotebookEntry before,
+  ) async {
+    if (!await _confirmDelete(
+      context,
+      before.body,
+      title: context.l10n.notebookDeleteConfirm,
+    )) {
+      return const ActionCancelled();
+    }
+    if (await _notebook.delete(before.id) is! Ok) {
+      return const ActionCancelled();
+    }
+    return ActionSaved(
+      SavedChange(
+        before.body,
+        () async => await _notebook.restore(before.id) is Ok,
+        deleted: true,
+      ),
+    );
+  }
+
+  Future<ActionResult> _editNote(
+    BuildContext context,
+    NotebookEntry before,
+    String? words,
+  ) async {
+    await _slideUp(
+      context,
+      BlocProvider(
+        create: (_) => NotebookCubit(_notebook),
+        child: NoteWritePage(
+          kinds: _noteKinds,
+          editing: before,
+          words: words,
+          pickCustomer: _pickNoteCustomer,
+        ),
+      ),
+    );
+    final saved = await _note(before.id);
+    if (saved == null ||
+        (saved.body == before.body && saved.customerId == before.customerId)) {
+      return const ActionCancelled();
+    }
+    return ActionSaved(
+      SavedChange(saved.body, () async {
+        final now = await _note(before.id);
+        if (now?.body != saved.body || now?.customerId != saved.customerId) {
+          return false;
+        }
+        return await _notebook.edit(
+          before.id,
+          before.body,
+          changeCustomer: true,
+          customerId: before.customerId,
+        ) is Ok;
+      }),
+    );
+  }
+
+  Future<NotebookCustomer?> _pickNoteCustomer(
+    BuildContext context,
+    String? selectedId,
+  ) async {
+    final picked = await showCustomerPicker(
+      context,
+      _credits,
+      selectedId: selectedId,
+    );
+    return picked == null ? null : (id: picked.id, name: picked.name);
   }
 
   Future<Item?> _itemForm(
@@ -402,6 +713,12 @@ class AssistantActions {
     );
   }
 
+  static String _creditText(Credit c) => [
+    c.customerId, c.amount, c.currency.name, c.status.name, c.dueDate, //
+    c.note, c.takenAt.toUtc(),
+    for (final l in c.lines) [l.priceId, l.name, l.unit, l.qty, l.unitPrice],
+  ].toString();
+
   /// Everything the form can change, so an undo never drops a later edit.
   static bool _sameItem(Item a, Item b) => _itemText(a) == _itemText(b);
 
@@ -417,6 +734,37 @@ class AssistantActions {
       ],
   ].toString();
 }
+
+/// The app's usual question before a delete. True once confirmed.
+Future<bool> _confirmDelete(
+  BuildContext context,
+  String message, {
+  String? title,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final l10n = context.l10n;
+        return AlertDialog(
+          title: Text(title ?? l10n.confirmDelete),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(
+                l10n.delete,
+                style: TextStyle(color: context.tokens.dangerText),
+              ),
+            ),
+          ],
+        );
+      },
+    ) ??
+    false;
 
 /// A full screen that slides up over the chat.
 Future<void> _slideUp(BuildContext context, Widget page) =>

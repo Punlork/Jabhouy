@@ -1972,11 +1972,11 @@
       }
     }
   },
-  "assistantMissingPrice": "What price? Say the item and its price together.",
+  "assistantMissingPrice": "What price?",
   "@assistantMissingPrice": {
     "description": "A price is needed to add or change an item"
   },
-  "assistantMissingAmount": "How much, or which items? Say it together with the name.",
+  "assistantMissingAmount": "How much, or which items?",
   "@assistantMissingAmount": {
     "description": "A credit needs an amount or items"
   },
@@ -2088,5 +2088,64 @@
   "assistantNotOnPhone": "This phone doesn't have that record yet, or it already changed. Refresh, then ask again.",
   "@assistantNotOnPhone": {
     "description": "The proposed change is about a record the phone cannot find"
+  },
+  "assistantMissingCustomer": "Which customer?",
+  "@assistantMissingCustomer": {
+    "description": "Asks for the customer a request left out"
+  },
+  "assistantGreeting": "Hello! Ask me a price or who owes, or tell me what to add, change or delete.",
+  "@assistantGreeting": {
+    "description": "Reply to a greeting"
+  },
+  "assistantThanks": "You're welcome.",
+  "@assistantThanks": {
+    "description": "Reply to thanks"
+  },
+  "assistantBye": "Goodbye!",
+  "@assistantBye": {
+    "description": "Reply to goodbye"
+  },
+  "assistantHelp": "I can look up prices, who owes and your notes. I can also add, change or delete items, customers, credits and notes. You check everything before it is saved.",
+  "@assistantHelp": {
+    "description": "What the assistant can do"
+  },
+  "assistantShowNotes": "Show notes",
+  "@assistantShowNotes": {
+    "description": "Opens the notes that were found"
+  },
+  "assistantWhichNote": "Which note?",
+  "@assistantWhichNote": {
+    "description": "Title when several notes fit"
+  },
+  "assistantNoNote": "No note about that on this phone.",
+  "@assistantNoNote": {
+    "description": "No note fits what was said"
+  },
+  "assistantDeleted": "Deleted: {what}",
+  "@assistantDeleted": {
+    "description": "What was deleted after the seller confirmed",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantDeleteCreditsTitle": "Delete these credits of {name}?",
+  "@assistantDeleteCreditsTitle": {
+    "description": "Title above the credits about to be deleted",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantAmountFromItems": "You said {amount}, but this amount is the sum of its items. Change the items below.",
+  "@assistantAmountFromItems": {
+    "description": "A credit with items has no typed amount",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }

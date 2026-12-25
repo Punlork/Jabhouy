@@ -160,9 +160,13 @@ void main() {
     await settle(tester);
   }
 
-  Map<String, dynamic> proposal(Map<String, dynamic> action) => {
+  Map<String, dynamic> proposal(String action, Map<String, dynamic> fields) => {
     'type': 'proposal',
-    'action': action,
+    'action': {
+      'entity': action.split('.').first,
+      'operation': action.split('.').last,
+      'fields': fields,
+    },
   };
   const dara = {'id': 'c3', 'name': 'ដារា', 'note': null};
   Map<String, dynamic> credit(String id, int amount) => {
@@ -174,7 +178,6 @@ void main() {
     'lines': <Object>[],
   };
   final addCredit = {
-    'tool': 'add_credit',
     'customer': dara,
     'customerSaid': 'ដារា',
     'lines': [
@@ -246,7 +249,7 @@ void main() {
     await tester.tap(find.text('ដារា · market'));
     await settle(tester);
     expect(asked.last, {
-      'v': 2,
+      'v': 3,
       'text': 'q',
       'history': <Object>[],
       'customerId': 'c3',
@@ -258,7 +261,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    reply = (_) => proposal(addCredit);
+    reply = (_) => proposal('credit.create', addCredit);
     await say(tester, 'x');
     expect(find.byType(CreditFormPage), findsOneWidget);
     expect(find.text('ដារា'), findsOneWidget);
@@ -282,7 +285,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    reply = (_) => proposal(addCredit);
+    reply = (_) => proposal('credit.create', addCredit);
     await say(tester, 'x');
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await settle(tester);
@@ -295,7 +298,7 @@ void main() {
 
   testWidgets('undo leaves a credit that changed since alone', (tester) async {
     await open(tester);
-    reply = (_) => proposal(addCredit);
+    reply = (_) => proposal('credit.create', addCredit);
     await say(tester, 'x');
     await tester.tap(find.text('Save'));
     await settle(tester);
@@ -311,8 +314,8 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    reply = (_) => proposal({
-      'tool': 'mark_paid',
+    reply = (_) => proposal('credit.update', {
+      'paid': true,
       'customer': dara,
       'credits': [credit('k1', 25000), credit('k2', 9000)],
       'totals': <Object>[],
@@ -335,8 +338,8 @@ void main() {
   testWidgets('a credit already paid here is not offered', (tester) async {
     await open(tester);
     await real(tester, () => credits.markPaid('k1'));
-    reply = (_) => proposal({
-      'tool': 'mark_paid',
+    reply = (_) => proposal('credit.update', {
+      'paid': true,
       'customer': dara,
       'credits': [credit('k1', 25000), credit('k2', 9000)],
       'totals': <Object>[],
@@ -353,8 +356,11 @@ void main() {
       'reason': 'which_credit',
       'customer': dara,
       'credits': [credit('k1', 25000), credit('k2', 9000)],
+      'operation': 'update',
+      'fields': {'paid': true},
     };
     await say(tester, 'x');
+    expect(find.text('All of them'), findsOneWidget);
     await tester.tap(find.textContaining('9,000 ៛'));
     await settle(tester);
     await tester.tap(find.text('Mark as paid'));
@@ -366,8 +372,8 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    reply = (_) => proposal({
-      'tool': 'update_item_price',
+    reply = (_) => proposal('item.update', {
+      'newName': null,
       'item': {'id': 'i1', 'name': 'ទឹកសុទ្ធ'},
       'priceId': 'p1',
       'before': null,
@@ -400,8 +406,7 @@ void main() {
 
   testWidgets('a new item opens with its price rows', (tester) async {
     await open(tester);
-    reply = (_) => proposal({
-      'tool': 'create_item',
+    reply = (_) => proposal('item.create', {
       'name': 'សាប៊ូ',
       'prices': [
         {
@@ -425,11 +430,8 @@ void main() {
 
   testWidgets('a note opens with its words and customer', (tester) async {
     await open(tester);
-    reply = (_) => proposal({
-      'tool': 'add_note',
-      'text': 'ដារាសងថ្ងៃសៅរ៍',
-      'customer': dara,
-    });
+    reply = (_) =>
+        proposal('note.create', {'text': 'ដារាសងថ្ងៃសៅរ៍', 'customer': dara});
     await say(tester, 'x');
     expect(find.byType(NoteWritePage), findsOneWidget);
     await tester.tap(find.text('Save'));
@@ -443,7 +445,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    reply = (_) => proposal({'tool': 'create_customer', 'name': 'សុខា'});
+    reply = (_) => proposal('customer.create', {'name': 'សុខា'});
     Future<List<String>> names() async => [
       for (final b in await real(tester, () => credits.watchCustomers().first))
         b.customer.name,
@@ -460,11 +462,265 @@ void main() {
     expect(await names(), ['ដារា']);
   });
 
+  const water = {'id': 'i1', 'name': 'ទឹកសុទ្ធ'};
+
+  testWidgets('deleting an item asks first, and undo brings it back', (
+    tester,
+  ) async {
+    await open(tester);
+    reply = (_) => proposal('item.delete', {'item': water});
+    Future<List<Item>> all() => real(tester, () => items.watchItems().first);
+    await say(tester, 'x');
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+    expect(find.text('Nothing was saved.'), findsOneWidget);
+    expect(await all(), hasLength(1));
+
+    await tester.tap(find.widgetWithText(ActionChip, 'Delete'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await settle(tester);
+    expect(find.text('Deleted: ទឹកសុទ្ធ'), findsOneWidget);
+    expect(await all(), isEmpty);
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect((await all()).single.prices.single.cost, 15000);
+  });
+
+  testWidgets('a new name for an item keeps its prices, and undoes', (
+    tester,
+  ) async {
+    await open(tester);
+    reply = (_) => proposal('item.update', {
+      'item': water,
+      'newName': 'ទឹកបរិសុទ្ធ',
+      'priceId': null,
+      'before': null,
+      'after': null,
+    });
+    Future<Item> one() async =>
+        (await real(tester, () => items.watchItems().first)).single;
+    await say(tester, 'x');
+    expect(find.text('Item name: ទឹកសុទ្ធ → ទឹកបរិសុទ្ធ'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect((await one()).name, 'ទឹកបរិសុទ្ធ');
+    expect((await one()).prices.single.price, 20000);
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect((await one()).name, 'ទឹកសុទ្ធ');
+  });
+
+  testWidgets('a customer: renamed in the form, not deleted with credits', (
+    tester,
+  ) async {
+    await open(tester);
+    Future<String> name() async => (await real(
+      tester,
+      () => credits.watchCustomers().first,
+    )).single.customer.name;
+    reply = (_) =>
+        proposal('customer.update', {'customer': dara, 'newName': 'ដារ៉ា'});
+    await say(tester, 'x');
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(await name(), 'ដារ៉ា');
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(await name(), 'ដារា');
+
+    // The server may not know of a credit still waiting on this phone.
+    reply = (_) => proposal('customer.delete', {'customer': dara});
+    await say(tester, 'y');
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await settle(tester);
+    expect(await name(), 'ដារា');
+    expect(find.text('Nothing was saved.'), findsOneWidget);
+
+    reply = (_) => {'type': 'has_credits', 'customer': dara};
+    await say(tester, 'z');
+    expect(find.textContaining('still has credits'), findsWidgets);
+  });
+
+  testWidgets('a customer without credits is deleted and comes back', (
+    tester,
+  ) async {
+    await open(tester);
+    await real(
+      tester,
+      () => credits.saveCustomer(
+        const CreditCustomer(id: 'c9', name: 'Lina', phone: '012'),
+      ),
+    );
+    reply = (_) => proposal('customer.delete', {
+      'customer': {'id': 'c9', 'name': 'Lina', 'note': null},
+    });
+    Future<List<CreditCustomer>> all() async => [
+      for (final b in await real(tester, () => credits.watchCustomers().first))
+        b.customer,
+    ];
+    await say(tester, 'x');
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await settle(tester);
+    expect(await all(), hasLength(1));
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect((await all()).firstWhere((c) => c.id == 'c9').phone, '012');
+  });
+
+  testWidgets('deleting credits lists them first, and undo restores them', (
+    tester,
+  ) async {
+    await open(tester);
+    reply = (_) => {
+      'type': 'ask',
+      'reason': 'which_credit',
+      'customer': dara,
+      'credits': [credit('k1', 25000), credit('k2', 9000)],
+      'operation': 'delete',
+      'fields': <String, dynamic>{},
+    };
+    await say(tester, 'x');
+    expect(find.text('All of them'), findsNothing);
+    await tester.tap(find.textContaining('9,000 ៛'));
+    await settle(tester);
+    expect(find.text('Delete these credits of ដារា?'), findsOneWidget);
+    expect(await unpaid(tester), hasLength(2));
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await settle(tester);
+    expect((await unpaid(tester)).map((c) => c.id), ['k1']);
+    expect(find.text('Deleted: ដារា · 9,000 ៛'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(await unpaid(tester), hasLength(2));
+  });
+
+  testWidgets('correcting a credit opens it with the new amount', (
+    tester,
+  ) async {
+    await open(tester);
+    reply = (_) => proposal('credit.update', {
+      'customer': dara,
+      'credits': [credit('k1', 25000)],
+      'changes': {
+        'amount': 20000,
+        'currency': 'KHR',
+        'dueDate': '2026-12-31',
+        'note': null,
+      },
+    });
+    Future<Credit> k1() =>
+        real(tester, () async => (await credits.credit('k1'))!);
+    await say(tester, 'x');
+    expect(find.byType(CreditFormPage), findsOneWidget);
+    expect(find.text('25,000 ៛ → 20,000 ៛'), findsOneWidget);
+    expect((await k1()).amount, 25000);
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect((await k1()).amount, 20000);
+    expect((await k1()).dueDate, '2026-12-31');
+    expect(await unpaid(tester), hasLength(2), reason: 'not a second credit');
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect((await k1()).amount, 25000);
+    expect((await k1()).dueDate, isNull);
+  });
+
+  testWidgets('notes are found on the phone: read, change, delete', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.runAsync(() async {
+      for (final (body, customer) in [
+        ('ទិញ ទឹកកក ស្អែក', null),
+        ('សងថ្ងៃសៅរ៍', 'c3'),
+        ('យកឥវ៉ាន់', 'c3'),
+      ]) {
+        await notebook.write(
+          body: body,
+          kind: NotebookKind.note,
+          customerId: customer,
+        );
+      }
+    });
+    Future<Set<String>> bodies() async => {
+      for (final e in await real(tester, () => notebook.watchEntries().first))
+        e.body,
+    };
+    reply = (_) => proposal('note.read', {'find': '', 'customer': dara});
+    await say(tester, 'a');
+    expect(find.byType(NotesSheet), findsOneWidget);
+    expect(find.text('សងថ្ងៃសៅរ៍'), findsOneWidget);
+    expect(find.text('ទិញ ទឹកកក ស្អែក'), findsNothing);
+    Navigator.of(tester.element(find.byType(NotesSheet))).pop();
+    await settle(tester);
+
+    // Typed without the spaces.
+    reply = (_) =>
+        proposal('note.delete', {'find': 'ទិញទឹកកក', 'customer': null});
+    await say(tester, 'b');
+    expect(find.text('Delete this note?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await settle(tester);
+    expect(await bodies(), {'សងថ្ងៃសៅរ៍', 'យកឥវ៉ាន់'});
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(await bodies(), hasLength(3));
+
+    // Two fit: choose one, then its words are changed in the form.
+    reply = (_) => proposal('note.update', {
+      'find': '',
+      'customer': dara,
+      'text': 'សងថ្ងៃអាទិត្យ',
+    });
+    await say(tester, 'c');
+    expect(find.text('Which note?'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NotesSheet),
+        matching: find.text('សងថ្ងៃសៅរ៍'),
+      ),
+    );
+    await settle(tester);
+    expect(find.byType(NoteWritePage), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(await bodies(), contains('សងថ្ងៃអាទិត្យ'));
+    expect(await bodies(), isNot(contains('សងថ្ងៃសៅរ៍')));
+
+    reply = (_) => proposal('note.read', {'find': 'មិនមាន', 'customer': null});
+    await say(tester, 'd');
+    expect(find.textContaining('No note about that'), findsOneWidget);
+  });
+
+  testWidgets('small talk and missing details get their own words', (
+    tester,
+  ) async {
+    await open(tester);
+    reply = (_) => {'type': 'chat', 'kind': 'greeting'};
+    await say(tester, 'hello');
+    expect(find.textContaining('Hello! Ask me a price'), findsOneWidget);
+    reply = (_) => {'type': 'ask', 'reason': 'missing_customer'};
+    await say(tester, 'x');
+    expect(find.text('Which customer?'), findsOneWidget);
+    expect((asked.last['history'] as List<dynamic>).last, {
+      'said': 'hello',
+      'type': 'chat',
+    });
+    await say(tester, 'y');
+    expect((asked.last['history'] as List<dynamic>).last, {
+      'said': 'x',
+      'type': 'ask',
+      'reason': 'missing_customer',
+    });
+  });
+
   testWidgets('the next question carries what was said and done', (
     tester,
   ) async {
     await open(tester);
-    reply = (_) => proposal(addCredit);
+    reply = (_) => proposal('credit.create', addCredit);
     await say(tester, 'first');
     await tester.tap(find.text('Save'));
     await settle(tester);
@@ -475,7 +731,7 @@ void main() {
       {
         'said': 'first',
         'type': 'proposal',
-        'tool': 'add_credit',
+        'tool': 'credit.create',
         'name': 'ដារា',
         'step': 'saved',
       },

@@ -59,18 +59,25 @@ sealed class AssistantAnswer {
       'which_unit' => ChooseUnit(NamedRef.fromJson(_map(j['item'])), [
         for (final u in j['units'] as List<dynamic>) u as String,
       ]),
-      'which_credit' => ChooseCredit(NamedRef.fromJson(_map(j['customer'])), [
-        for (final c in _maps(j['credits']))
-          CreditRef(
-            id: c['id'] as String,
-            takenAt: DateTime.parse(c['takenAt'] as String),
-            amount: _money(c['amount'], c['currency']),
-            items: [
-              for (final l in _maps(c['lines'])) '${l['name']} ×${l['qty']}',
-            ],
-          ),
-      ]),
+      'which_credit' => ChooseCredit(
+        NamedRef.fromJson(_map(j['customer'])),
+        [
+          for (final c in _maps(j['credits']))
+            CreditRef(
+              id: c['id'] as String,
+              takenAt: DateTime.parse(c['takenAt'] as String),
+              amount: _money(c['amount'], c['currency']),
+              items: [
+                for (final l in _maps(c['lines'])) '${l['name']} ×${l['qty']}',
+              ],
+            ),
+        ],
+        delete: j['operation'] == 'delete',
+        change: _change(_map(j['fields'])['changes']),
+      ),
       'new_customer' => const SayMore(SayMoreReason.newCustomer),
+      'missing_item' => const SayMore(SayMoreReason.missingItem),
+      'missing_customer' => const SayMore(SayMoreReason.missingCustomer),
       'missing_amount' => const SayMore(SayMoreReason.missingAmount),
       'missing_price' => const SayMore(SayMoreReason.missingPrice),
       'missing_note' => const SayMore(SayMoreReason.missingNote),
@@ -81,6 +88,8 @@ sealed class AssistantAnswer {
       isItem: j['kind'] == 'item',
     ),
     'proposal' => ProposalAnswer(ProposedAction.fromJson(_map(j['action']))),
+    'chat' => ChatAnswer(ChatKind.values.byNameOr(j['kind'], ChatKind.help)),
+    'has_credits' => HasCredits(NamedRef.fromJson(_map(j['customer']))),
     'other_shop' => const OtherShop(),
     'not_offered' => const NotOffered(),
     'not_allowed' => const NotAllowed(),
@@ -194,15 +203,36 @@ class CreditRef {
   final List<String> items;
 }
 
+/// Which credit was paid, is to be deleted ([delete]) or corrected
+/// ([change]).
 final class ChooseCredit extends AssistantAnswer {
-  const ChooseCredit(this.customer, this.credits);
+  const ChooseCredit(
+    this.customer,
+    this.credits, {
+    this.delete = false,
+    this.change,
+  });
 
   final NamedRef customer;
   final List<CreditRef> credits;
+  final bool delete;
+  final CreditChange? change;
+
+  /// Only "paid" makes sense for all at once with one tap.
+  bool get allowsAll => !delete && change == null;
+
+  /// What a tap on these credits opens.
+  ProposedAction pick(List<String> ids) => switch (change) {
+    _ when delete => DeleteCreditsAction(customer, ids),
+    final change? => EditCreditAction(customer, ids.single, change),
+    null => MarkPaidAction(customer, ids),
+  };
 }
 
 enum SayMoreReason {
   newCustomer,
+  missingItem,
+  missingCustomer,
   missingAmount,
   missingPrice,
   missingNote,
@@ -220,6 +250,22 @@ final class NotFoundAnswer extends AssistantAnswer {
 
   final String said;
   final bool isItem;
+}
+
+enum ChatKind { greeting, thanks, bye, help }
+
+/// Small talk; the app has the words.
+final class ChatAnswer extends AssistantAnswer {
+  const ChatAnswer(this.kind);
+
+  final ChatKind kind;
+}
+
+/// A customer with credits cannot be deleted.
+final class HasCredits extends AssistantAnswer {
+  const HasCredits(this.customer);
+
+  final NamedRef customer;
 }
 
 /// Asked about another shop: refused, never answered from this one.
@@ -241,46 +287,81 @@ final class ProposalAnswer extends AssistantAnswer {
   final ProposedAction action;
 }
 
-/// A change to open in the app's own form. Nothing has been saved.
+/// A change to open in the app's own form, or a delete to confirm. Nothing
+/// has been done.
 sealed class ProposedAction {
   const ProposedAction();
 
-  factory ProposedAction.fromJson(Map<String, dynamic> j) =>
-      switch (j['tool']) {
-        'add_credit' => AddCreditAction(
-          customer: _ref(j['customer']),
-          customerSaid: j['customerSaid'] as String,
-          lines: [
-            for (final l in _maps(j['lines']))
-              (
-                priceId: l['priceId'] as String?,
-                name: l['name'] as String,
-                unit: l['unit'] as String,
-                qty: l['qty'] as int,
-              ),
-          ],
-          amount: j['amount'] as int?,
-          currency: _currency(j['currency']),
-          dueDate: j['dueDate'] == null
-              ? null
-              : DateTime.parse(j['dueDate'] as String),
-          note: j['note'] as String?,
+  factory ProposedAction.fromJson(Map<String, dynamic> j) {
+    final f = _map(j['fields']);
+    NamedRef ref(String key) => NamedRef.fromJson(_map(f[key]));
+    List<String> credits() => [
+      for (final c in _maps(f['credits'])) c['id'] as String,
+    ];
+    return switch ('${j['entity']}.${j['operation']}') {
+      'credit.create' => AddCreditAction(
+        customer: _ref(f['customer']),
+        customerSaid: f['customerSaid'] as String,
+        lines: [
+          for (final l in _maps(f['lines']))
+            (
+              priceId: l['priceId'] as String?,
+              name: l['name'] as String,
+              unit: l['unit'] as String,
+              qty: l['qty'] as int,
+            ),
+        ],
+        amount: f['amount'] as int?,
+        currency: _currency(f['currency']),
+        dueDate: _day(f['dueDate']),
+        note: f['note'] as String?,
+      ),
+      'credit.update' => switch (_change(f['changes'])) {
+        final change? => EditCreditAction(
+          ref('customer'),
+          credits().single,
+          change,
         ),
-        'mark_paid' => MarkPaidAction(NamedRef.fromJson(_map(j['customer'])), [
-          for (final c in _maps(j['credits'])) c['id'] as String,
-        ]),
-        'add_note' => AddNoteAction(j['text'] as String, _ref(j['customer'])),
-        'create_item' => CreateItemAction(j['name'] as String, [
-          for (final p in _maps(j['prices'])) PriceSet.fromJson(p),
-        ]),
-        'create_customer' => CreateCustomerAction(j['name'] as String),
-        'update_item_price' => UpdatePriceAction(
-          item: NamedRef.fromJson(_map(j['item'])),
-          priceId: j['priceId'] as String?,
-          after: PriceSet.fromJson(_map(j['after'])),
-        ),
-        final other => throw FormatException('unknown action $other'),
-      };
+        null => MarkPaidAction(ref('customer'), credits()),
+      },
+      'credit.delete' => DeleteCreditsAction(ref('customer'), credits()),
+      'note.create' => AddNoteAction(f['text'] as String, _ref(f['customer'])),
+      'note.read' => _notes(NoteUse.read, f),
+      'note.update' => _notes(NoteUse.edit, f),
+      'note.delete' => _notes(NoteUse.delete, f),
+      'item.create' => CreateItemAction(f['name'] as String, [
+        for (final p in _maps(f['prices'])) PriceSet.fromJson(p),
+      ]),
+      'item.update' => UpdateItemAction(
+        item: ref('item'),
+        priceId: f['priceId'] as String?,
+        after: f['after'] == null ? null : PriceSet.fromJson(_map(f['after'])),
+        newName: f['newName'] as String?,
+      ),
+      'item.delete' => DeleteItemAction(ref('item')),
+      'customer.create' => CreateCustomerAction(f['name'] as String),
+      'customer.update' => RenameCustomerAction(
+        ref('customer'),
+        f['newName'] as String?,
+      ),
+      'customer.delete' => DeleteCustomerAction(ref('customer')),
+      final other => throw FormatException('unknown action $other'),
+    };
+  }
+
+  static FindNotesAction _notes(NoteUse use, Map<String, dynamic> f) =>
+      FindNotesAction(
+        use,
+        find: f['find'] as String,
+        customer: _ref(f['customer']),
+        text: f['text'] as String?,
+      );
+
+  /// `entity.operation`, for the server's memory of the chat.
+  String get key;
+
+  /// Who or what it is about.
+  String get about;
 }
 
 typedef ProposedLine = ({String? priceId, String name, String unit, int qty});
@@ -306,6 +387,12 @@ final class AddCreditAction extends ProposedAction {
   final Currency currency;
   final DateTime? dueDate;
   final String? note;
+
+  @override
+  String get key => 'credit.create';
+
+  @override
+  String get about => customer?.name ?? customerSaid;
 }
 
 final class MarkPaidAction extends ProposedAction {
@@ -313,6 +400,12 @@ final class MarkPaidAction extends ProposedAction {
 
   final NamedRef customer;
   final List<String> creditIds;
+
+  @override
+  String get key => 'credit.paid';
+
+  @override
+  String get about => customer.name;
 }
 
 final class AddNoteAction extends ProposedAction {
@@ -320,6 +413,12 @@ final class AddNoteAction extends ProposedAction {
 
   final String text;
   final NamedRef? customer;
+
+  @override
+  String get key => 'note.create';
+
+  @override
+  String get about => customer?.name ?? '';
 }
 
 final class CreateItemAction extends ProposedAction {
@@ -327,6 +426,12 @@ final class CreateItemAction extends ProposedAction {
 
   final String name;
   final List<PriceSet> prices;
+
+  @override
+  String get key => 'item.create';
+
+  @override
+  String get about => name;
 }
 
 final class CreateCustomerAction extends ProposedAction {
@@ -334,20 +439,130 @@ final class CreateCustomerAction extends ProposedAction {
 
   /// Empty when none was said.
   final String name;
+
+  @override
+  String get key => 'customer.create';
+
+  @override
+  String get about => name;
 }
 
-final class UpdatePriceAction extends ProposedAction {
-  const UpdatePriceAction({
+/// New prices, a new name, or both.
+final class UpdateItemAction extends ProposedAction {
+  const UpdateItemAction({
     required this.item,
-    required this.after,
+    this.after,
     this.priceId,
+    this.newName,
   });
 
   final NamedRef item;
 
   /// The price row to change; null adds a new unit.
   final String? priceId;
-  final PriceSet after;
+
+  /// Null leaves the prices as they are.
+  final PriceSet? after;
+  final String? newName;
+
+  @override
+  String get key => 'item.update';
+
+  @override
+  String get about => item.name;
+}
+
+final class DeleteItemAction extends ProposedAction {
+  const DeleteItemAction(this.item);
+
+  final NamedRef item;
+
+  @override
+  String get key => 'item.delete';
+
+  @override
+  String get about => item.name;
+}
+
+final class RenameCustomerAction extends ProposedAction {
+  const RenameCustomerAction(this.customer, this.newName);
+
+  final NamedRef customer;
+  final String? newName;
+
+  @override
+  String get key => 'customer.update';
+
+  @override
+  String get about => customer.name;
+}
+
+final class DeleteCustomerAction extends ProposedAction {
+  const DeleteCustomerAction(this.customer);
+
+  final NamedRef customer;
+
+  @override
+  String get key => 'customer.delete';
+
+  @override
+  String get about => customer.name;
+}
+
+/// What to correct on a credit; null leaves it as it is.
+typedef CreditChange = ({Money? amount, DateTime? dueDate, String? note});
+
+final class EditCreditAction extends ProposedAction {
+  const EditCreditAction(this.customer, this.creditId, this.change);
+
+  final NamedRef customer;
+  final String creditId;
+  final CreditChange change;
+
+  @override
+  String get key => 'credit.update';
+
+  @override
+  String get about => customer.name;
+}
+
+final class DeleteCreditsAction extends ProposedAction {
+  const DeleteCreditsAction(this.customer, this.creditIds);
+
+  final NamedRef customer;
+  final List<String> creditIds;
+
+  @override
+  String get key => 'credit.delete';
+
+  @override
+  String get about => customer.name;
+}
+
+enum NoteUse { read, edit, delete }
+
+/// Notes are not sent to the server, so the phone finds them.
+final class FindNotesAction extends ProposedAction {
+  const FindNotesAction(this.use, {this.find = '', this.customer, this.text});
+
+  final NoteUse use;
+
+  /// Words of the note; empty when none were said.
+  final String find;
+  final NamedRef? customer;
+
+  /// Its new words, when said.
+  final String? text;
+
+  @override
+  String get key => switch (use) {
+    NoteUse.read => 'note.read',
+    NoteUse.edit => 'note.update',
+    NoteUse.delete => 'note.delete',
+  };
+
+  @override
+  String get about => customer?.name ?? find;
 }
 
 /// One unit's prices, in whole riel or cents.
@@ -389,6 +604,18 @@ NamedRef? _ref(Object? v) => v == null ? null : NamedRef.fromJson(_map(v));
 List<NamedRef> _refs(Object? v) => [
   for (final j in _maps(v)) NamedRef.fromJson(j),
 ];
+
+DateTime? _day(Object? v) => v == null ? null : DateTime.parse(v as String);
+
+CreditChange? _change(Object? v) {
+  if (v == null) return null;
+  final j = _map(v);
+  return (
+    amount: _money(j['amount'], j['currency']),
+    dueDate: _day(j['dueDate']),
+    note: j['note'] as String?,
+  );
+}
 
 Currency _currency(Object? v) => switch (v) {
   'KHR' => Currency.khr,

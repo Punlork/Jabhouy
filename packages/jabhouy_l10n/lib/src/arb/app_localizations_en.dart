@@ -1503,12 +1503,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get assistantMissingPrice =>
-      'What price? Say the item and its price together.';
+  String get assistantMissingPrice => 'What price?';
 
   @override
-  String get assistantMissingAmount =>
-      'How much, or which items? Say it together with the name.';
+  String get assistantMissingAmount => 'How much, or which items?';
 
   @override
   String get assistantUnknownCustomer =>
@@ -1580,4 +1578,45 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantNotOnPhone =>
       'This phone doesn\'t have that record yet, or it already changed. Refresh, then ask again.';
+
+  @override
+  String get assistantMissingCustomer => 'Which customer?';
+
+  @override
+  String get assistantGreeting =>
+      'Hello! Ask me a price or who owes, or tell me what to add, change or delete.';
+
+  @override
+  String get assistantThanks => 'You\'re welcome.';
+
+  @override
+  String get assistantBye => 'Goodbye!';
+
+  @override
+  String get assistantHelp =>
+      'I can look up prices, who owes and your notes. I can also add, change or delete items, customers, credits and notes. You check everything before it is saved.';
+
+  @override
+  String get assistantShowNotes => 'Show notes';
+
+  @override
+  String get assistantWhichNote => 'Which note?';
+
+  @override
+  String get assistantNoNote => 'No note about that on this phone.';
+
+  @override
+  String assistantDeleted(String what) {
+    return 'Deleted: $what';
+  }
+
+  @override
+  String assistantDeleteCreditsTitle(String name) {
+    return 'Delete these credits of $name?';
+  }
+
+  @override
+  String assistantAmountFromItems(String amount) {
+    return 'You said $amount, but this amount is the sum of its items. Change the items below.';
+  }
 }

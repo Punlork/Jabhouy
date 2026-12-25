@@ -21,25 +21,33 @@ String totalsOf(List<Credit> credits) => moneyText([
     if (c.amount case final amount?) Money(amount, c.currency),
 ]);
 
-/// Lists every credit about to be marked paid. True once confirmed.
+/// Lists every credit about to be marked paid, or deleted with [delete].
+/// True once confirmed.
 Future<bool?> showMarkPaidSheet(
   BuildContext context, {
   required String customerName,
   required List<Credit> credits,
+  bool delete = false,
 }) => showFitSheet<bool>(
   context,
-  builder: (_) => MarkPaidSheet(customerName: customerName, credits: credits),
+  builder: (_) => MarkPaidSheet(
+    customerName: customerName,
+    credits: credits,
+    delete: delete,
+  ),
 );
 
 class MarkPaidSheet extends StatelessWidget {
   const MarkPaidSheet({
     required this.customerName,
     required this.credits,
+    this.delete = false,
     super.key,
   });
 
   final String customerName;
   final List<Credit> credits;
+  final bool delete;
 
   @override
   Widget build(BuildContext context) {
@@ -48,13 +56,18 @@ class MarkPaidSheet extends StatelessWidget {
     final total = totalsOf(credits);
     return AppSheet(
       fit: true,
-      title: l10n.assistantMarkPaidTitle(customerName),
+      title: delete
+          ? l10n.assistantDeleteCreditsTitle(customerName)
+          : l10n.assistantMarkPaidTitle(customerName),
       footer: SizedBox(
         width: double.infinity,
         height: AppSizes.buttonHeight,
         child: FilledButton(
+          style: delete
+              ? FilledButton.styleFrom(backgroundColor: t.dangerText)
+              : null,
           onPressed: () => Navigator.pop(context, true),
-          child: Text(l10n.creditMarkPaid),
+          child: Text(delete ? l10n.delete : l10n.creditMarkPaid),
         ),
       ),
       child: Column(

@@ -6,3 +6,4 @@ export 'ui/assistant_button.dart';
 export 'ui/assistant_chat_cubit.dart';
 export 'ui/assistant_chat_page.dart';
 export 'ui/mark_paid_sheet.dart';
+export 'ui/notes_sheet.dart';

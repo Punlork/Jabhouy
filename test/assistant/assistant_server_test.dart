@@ -60,7 +60,7 @@ void main() {
     expect(sent.headers['Cookie'], 's=1');
     expect(sent.followRedirects, isFalse);
     expect(jsonDecode(sent.body), {
-      'v': 2,
+      'v': 3,
       'text': 'សួរ',
       'history': <Object>[],
       'customerId': 'c1',

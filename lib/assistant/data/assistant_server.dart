@@ -83,7 +83,7 @@ class AssistantServer {
       'application/json',
       utf8.encode(
         jsonEncode({
-          'v': 2,
+          'v': 3,
           'text': text,
           'history': history,
           'customerId': ?customerId,

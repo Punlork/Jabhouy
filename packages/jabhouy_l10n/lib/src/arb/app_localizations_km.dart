@@ -1481,12 +1481,10 @@ class AppLocalizationsKm extends AppLocalizations {
   }
 
   @override
-  String get assistantMissingPrice =>
-      'តម្លៃប៉ុន្មាន? សូមប្រាប់ឈ្មោះទំនិញ និងតម្លៃជាមួយគ្នា។';
+  String get assistantMissingPrice => 'តម្លៃប៉ុន្មាន?';
 
   @override
-  String get assistantMissingAmount =>
-      'ប៉ុន្មាន ឬទំនិញអ្វី? សូមប្រាប់ជាមួយឈ្មោះ។';
+  String get assistantMissingAmount => 'ប៉ុន្មាន ឬទំនិញអ្វី?';
 
   @override
   String get assistantUnknownCustomer =>
@@ -1558,4 +1556,46 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get assistantNotOnPhone =>
       'ទូរស័ព្ទនេះមិនទាន់មានទិន្នន័យនោះ ឬវាបានប្តូរហើយ។ សូមផ្ទុកឡើងវិញ រួចសួរម្តងទៀត។';
+
+  @override
+  String get assistantMissingCustomer => 'អតិថិជនណា?';
+
+  @override
+  String get assistantGreeting =>
+      'សួស្តី! សួរតម្លៃ ឬអ្នកណាជំពាក់ ឬប្រាប់ខ្ញុំថាចង់បន្ថែម កែ ឬលុបអ្វី។';
+
+  @override
+  String get assistantThanks => 'មិនអីទេ។';
+
+  @override
+  String get assistantBye => 'លាសិនហើយ!';
+
+  @override
+  String get assistantHelp =>
+      'ខ្ញុំអាចរកតម្លៃ អ្នកជំពាក់ និងកំណត់ចំណាំ។ ខ្ញុំក៏អាចបន្ថែម កែ ឬលុបទំនិញ អតិថិជន ការជំពាក់ និងកំណត់ចំណាំដែរ។ អ្នកពិនិត្យជាមុន ទើបរក្សាទុក។';
+
+  @override
+  String get assistantShowNotes => 'បង្ហាញកំណត់ចំណាំ';
+
+  @override
+  String get assistantWhichNote => 'កំណត់ចំណាំមួយណា?';
+
+  @override
+  String get assistantNoNote =>
+      'រកមិនឃើញកំណត់ចំណាំអំពីរឿងនោះក្នុងទូរស័ព្ទនេះទេ។';
+
+  @override
+  String assistantDeleted(String what) {
+    return 'បានលុប៖ $what';
+  }
+
+  @override
+  String assistantDeleteCreditsTitle(String name) {
+    return 'លុបការជំពាក់ទាំងនេះរបស់ $name?';
+  }
+
+  @override
+  String assistantAmountFromItems(String amount) {
+    return 'អ្នកបានប្រាប់ $amount ប៉ុន្តែចំនួននេះគិតពីទំនិញ។ សូមកែទំនិញខាងក្រោម។';
+  }
 }

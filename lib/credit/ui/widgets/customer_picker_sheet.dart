@@ -29,15 +29,16 @@ Future<CreditCustomer?> showCustomerPicker(
   ),
 );
 
-/// The add-customer form alone, with [name] filled in. Returns the name to
-/// save, or null.
+/// The customer form alone, with [name] filled in; with [existing] it
+/// renames them. Returns the name to save, or null.
 Future<String?> showAddCustomerDialog(
   BuildContext context, {
-  String name = '',
+  String? name,
+  CreditCustomer? existing,
 }) async {
   final edit = await showDialog<_Edit>(
     context: context,
-    builder: (_) => _CustomerDialog(name: name),
+    builder: (_) => _CustomerDialog(name: name, existing: existing),
   );
   return edit?.name.trim();
 }
@@ -256,7 +257,7 @@ class _CustomerDialog extends StatefulWidget {
 
   final CreditCustomer? existing;
 
-  /// Filled in for a new one.
+  /// Filled in instead of the name it has.
   final String? name;
   final bool canDelete;
   final bool hasCredits;
@@ -267,7 +268,7 @@ class _CustomerDialog extends StatefulWidget {
 
 class _CustomerDialogState extends State<_CustomerDialog> {
   late final _name = TextEditingController(
-    text: widget.existing?.name ?? widget.name,
+    text: widget.name ?? widget.existing?.name,
   );
 
   @override

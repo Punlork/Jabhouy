@@ -9,8 +9,8 @@ import 'package:jabhouy_core/jabhouy_core.dart';
 part 'credit_form_state.dart';
 part 'credit_form_cubit.g.dart';
 
-/// What a new Credit's form opens with when something else filled it in
-/// (Ask Jabhouy). Nothing is saved until the seller taps Save.
+/// What a Credit's form opens with when something else filled it in (Ask
+/// Jabhouy). When editing, only the amount, due date and note count. Nothing is saved until the seller taps Save.
 class CreditStart {
   const CreditStart({
     this.customer,
@@ -56,13 +56,19 @@ class CreditFormCubit extends Cubit<CreditFormState> {
                    name: existing.customerName,
                  ),
                  lines: existing.lines,
-                 currency: existing.currency,
-                 amount: existing.lines.isEmpty ? existing.amount : null,
+                 currency: existing.lines.isEmpty && start?.amount != null
+                     ? start?.currency ?? existing.currency
+                     : existing.currency,
+                 amount: existing.lines.isEmpty
+                     ? start?.amount ?? existing.amount
+                     : null,
                  khrPerUsd: existing.khrPerUsd,
                  takenAt: existing.takenAt,
-                 dueDate: existing.dueDate == null
-                     ? null
-                     : DateTime.parse(existing.dueDate!),
+                 dueDate:
+                     start?.dueDate ??
+                     (existing.dueDate == null
+                         ? null
+                         : DateTime.parse(existing.dueDate!)),
                  creditStatus: existing.status,
                ),
        );
@@ -73,7 +79,7 @@ class CreditFormCubit extends Cubit<CreditFormState> {
   /// The Credit being edited; null when adding.
   final Credit? existing;
 
-  /// What a new Credit starts with; null for an empty form.
+  /// What was filled in; null for the plain form.
   final CreditStart? start;
 
   /// The Credit as stored, once [save] worked.

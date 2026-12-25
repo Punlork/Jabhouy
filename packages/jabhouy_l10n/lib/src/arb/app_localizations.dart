@@ -2822,13 +2822,13 @@ abstract class AppLocalizations {
   /// A price is needed to add or change an item
   ///
   /// In en, this message translates to:
-  /// **'What price? Say the item and its price together.'**
+  /// **'What price?'**
   String get assistantMissingPrice;
 
   /// A credit needs an amount or items
   ///
   /// In en, this message translates to:
-  /// **'How much, or which items? Say it together with the name.'**
+  /// **'How much, or which items?'**
   String get assistantMissingAmount;
 
   /// The customer said is new
@@ -2932,6 +2932,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This phone doesn\'t have that record yet, or it already changed. Refresh, then ask again.'**
   String get assistantNotOnPhone;
+
+  /// Asks for the customer a request left out
+  ///
+  /// In en, this message translates to:
+  /// **'Which customer?'**
+  String get assistantMissingCustomer;
+
+  /// Reply to a greeting
+  ///
+  /// In en, this message translates to:
+  /// **'Hello! Ask me a price or who owes, or tell me what to add, change or delete.'**
+  String get assistantGreeting;
+
+  /// Reply to thanks
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re welcome.'**
+  String get assistantThanks;
+
+  /// Reply to goodbye
+  ///
+  /// In en, this message translates to:
+  /// **'Goodbye!'**
+  String get assistantBye;
+
+  /// What the assistant can do
+  ///
+  /// In en, this message translates to:
+  /// **'I can look up prices, who owes and your notes. I can also add, change or delete items, customers, credits and notes. You check everything before it is saved.'**
+  String get assistantHelp;
+
+  /// Opens the notes that were found
+  ///
+  /// In en, this message translates to:
+  /// **'Show notes'**
+  String get assistantShowNotes;
+
+  /// Title when several notes fit
+  ///
+  /// In en, this message translates to:
+  /// **'Which note?'**
+  String get assistantWhichNote;
+
+  /// No note fits what was said
+  ///
+  /// In en, this message translates to:
+  /// **'No note about that on this phone.'**
+  String get assistantNoNote;
+
+  /// What was deleted after the seller confirmed
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted: {what}'**
+  String assistantDeleted(String what);
+
+  /// Title above the credits about to be deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Delete these credits of {name}?'**
+  String assistantDeleteCreditsTitle(String name);
+
+  /// A credit with items has no typed amount
+  ///
+  /// In en, this message translates to:
+  /// **'You said {amount}, but this amount is the sum of its items. Change the items below.'**
+  String assistantAmountFromItems(String amount);
 }
 
 class _AppLocalizationsDelegate

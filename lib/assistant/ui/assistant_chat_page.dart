@@ -354,20 +354,20 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
                   ...c.items.take(2),
                   c.amount?.format() ?? l10n.creditNoAmount,
                 ].join(' · '),
-                () => _open(at, MarkPaidAction(customer, [c.id])),
+                () => _open(at, answer.pick([c.id])),
               ),
-            (
-              l10n.assistantAllCredits,
-              () => _open(
-                at,
-                MarkPaidAction(customer, [for (final c in credits) c.id]),
+            if (answer.allowsAll)
+              (
+                l10n.assistantAllCredits,
+                () => _open(at, answer.pick([for (final c in credits) c.id])),
               ),
-            ),
           ]),
         ..._step(at, entry),
       ]),
       SayMore(:final reason) => _line(switch (reason) {
         SayMoreReason.newCustomer => l10n.assistantUnknownCustomer,
+        SayMoreReason.missingItem => l10n.assistantWhichItem,
+        SayMoreReason.missingCustomer => l10n.assistantMissingCustomer,
         SayMoreReason.missingAmount => l10n.assistantMissingAmount,
         SayMoreReason.missingPrice => l10n.assistantMissingPrice,
         SayMoreReason.missingNote => l10n.assistantMissingNote,
@@ -376,13 +376,35 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       NotFoundAnswer(:final said, :final isItem) => _line(
         isItem ? l10n.assistantNoItem(said) : l10n.assistantNoCustomer(said),
       ),
+      ChatAnswer(:final kind) => _line(switch (kind) {
+        ChatKind.greeting => l10n.assistantGreeting,
+        ChatKind.thanks => l10n.assistantThanks,
+        ChatKind.bye => l10n.assistantBye,
+        ChatKind.help => l10n.assistantHelp,
+      }),
+      HasCredits(:final customer) => _lines([
+        _line(customer.label, big: true),
+        _line(l10n.customerHasCredits),
+      ]),
       OtherShop() => _line(l10n.assistantOtherShop),
       NotOffered() => _line(l10n.assistantNotOffered),
       NotAllowed() => _line(l10n.assistantViewerOnly),
       ProposalAnswer(:final action) => _lines([
         ..._step(at, entry),
         if (entry.step == ChangeStep.none || entry.step == ChangeStep.cancelled)
-          _chips([(l10n.assistantOpenForm, () => _open(at, action))]),
+          _chips([
+            (
+              switch (action) {
+                DeleteItemAction() ||
+                DeleteCustomerAction() ||
+                DeleteCreditsAction() ||
+                FindNotesAction(use: NoteUse.delete) => l10n.delete,
+                FindNotesAction(use: NoteUse.read) => l10n.assistantShowNotes,
+                _ => l10n.assistantOpenForm,
+              },
+              () => _open(at, action),
+            ),
+          ]),
       ]),
     };
   }
@@ -394,20 +416,25 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       ChangeStep.none => const [],
       ChangeStep.cancelled => [_line(l10n.assistantNothingSaved)],
       ChangeStep.notOnPhone => [_line(l10n.assistantNotOnPhone)],
+      ChangeStep.noNote => [_line(l10n.assistantNoNote)],
       ChangeStep.saved => [
-        _line(l10n.assistantSaved(entry.saved!.what)),
+        _line(_done(entry.saved!)),
         _chips([(l10n.notebookUndo, () => _cubit.undo(at))]),
       ],
       ChangeStep.undone => [
-        _line(l10n.assistantSaved(entry.saved!.what), muted: true),
+        _line(_done(entry.saved!), muted: true),
         _line(l10n.assistantUndone),
       ],
       ChangeStep.undoTooLate => [
-        _line(l10n.assistantSaved(entry.saved!.what)),
+        _line(_done(entry.saved!)),
         _line(l10n.assistantUndoTooLate),
       ],
     };
   }
+
+  String _done(SavedChange change) => change.deleted
+      ? context.l10n.assistantDeleted(change.what)
+      : context.l10n.assistantSaved(change.what);
 
   Widget _price(PriceAnswer answer) {
     final l10n = context.l10n;

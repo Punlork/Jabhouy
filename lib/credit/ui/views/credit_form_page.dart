@@ -41,7 +41,7 @@ class CreditFormPage extends StatefulWidget {
 class _CreditFormPageState extends State<CreditFormPage> {
   late final _cubit = context.read<CreditFormCubit>();
   late final _note = TextEditingController(
-    text: _cubit.existing?.note ?? _cubit.start?.note,
+    text: _cubit.start?.note ?? _cubit.existing?.note,
   );
 
   @override

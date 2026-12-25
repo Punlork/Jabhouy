@@ -6,7 +6,15 @@ import 'package:jabhouy/assistant/models/assistant_answer.dart';
 import 'package:jabhouy/assistant/ui/assistant_actions.dart';
 
 /// Where a proposed change stands.
-enum ChangeStep { none, cancelled, notOnPhone, saved, undone, undoTooLate }
+enum ChangeStep {
+  none,
+  cancelled,
+  notOnPhone,
+  noNote,
+  saved,
+  undone,
+  undoTooLate,
+}
 
 /// One question and what came back.
 class ChatEntry {
@@ -45,6 +53,8 @@ class ChatEntry {
         'ask',
         switch (reason) {
           SayMoreReason.newCustomer => 'new_customer',
+          SayMoreReason.missingItem => 'missing_item',
+          SayMoreReason.missingCustomer => 'missing_customer',
           SayMoreReason.missingAmount => 'missing_amount',
           SayMoreReason.missingPrice => 'missing_price',
           SayMoreReason.missingNote => 'missing_note',
@@ -54,42 +64,17 @@ class ChatEntry {
         '',
       ),
       NotFoundAnswer(:final said) => ('not_found', '', '', said),
+      ChatAnswer() => ('chat', '', '', ''),
+      HasCredits(:final customer) => ('has_credits', '', '', customer.name),
       OtherShop() => ('other_shop', '', '', ''),
       NotOffered() => ('not_offered', '', '', ''),
       NotAllowed() => ('not_allowed', '', '', ''),
-      ProposalAnswer(:final action) => switch (action) {
-        AddCreditAction(:final customer, :final customerSaid) => (
-          'proposal',
-          '',
-          'add_credit',
-          customer?.name ?? customerSaid,
-        ),
-        MarkPaidAction(:final customer) => (
-          'proposal',
-          '',
-          'mark_paid',
-          customer.name,
-        ),
-        AddNoteAction(:final customer) => (
-          'proposal',
-          '',
-          'add_note',
-          customer?.name ?? '',
-        ),
-        CreateItemAction(:final name) => ('proposal', '', 'create_item', name),
-        CreateCustomerAction(:final name) => (
-          'proposal',
-          '',
-          'create_customer',
-          name,
-        ),
-        UpdatePriceAction(:final item) => (
-          'proposal',
-          '',
-          'update_item_price',
-          item.name,
-        ),
-      },
+      ProposalAnswer(:final action) => (
+        'proposal',
+        '',
+        action.key,
+        action.about,
+      ),
     };
     return {
       'said': question,
@@ -172,6 +157,8 @@ class AssistantChatCubit extends Cubit<List<ChatEntry>> {
     ),
     ActionCancelled() => state[at].moved(ChangeStep.cancelled),
     ActionNotOnPhone() => state[at].moved(ChangeStep.notOnPhone),
+    ActionNoNote() => state[at].moved(ChangeStep.noNote),
+    ActionLooked() => state[at].moved(ChangeStep.none),
   });
 
   Future<void> undo(int at) async {
