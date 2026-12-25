@@ -47,7 +47,16 @@ class _FakeSpeech implements SpeechService {
   }
 
   @override
-  Future<void> stop() async => stops++;
+  Future<void> stop({bool discard = false}) async {
+    stops++;
+    discards.add(discard);
+    if (!discard) await lastWords?.call();
+  }
+
+  final discards = <bool>[];
+
+  /// What still happens between stop and the end.
+  Future<void> Function()? lastWords;
 }
 
 void main() {
@@ -278,6 +287,56 @@ void main() {
       await s.cancel();
       expect(field.text, 'Bol: 2 cases', reason: 'only this round goes');
       expect(changes.last, 'Bol: 2 cases');
+    });
+
+    group('the last words after stop', () {
+      test('still go in, and the time they took is told', () async {
+        final s = session();
+        await s.start();
+        speech
+          ..say('rice')
+          ..lastWords = () async {
+            expect(s.listening, isFalse);
+            expect(s.finishing, isTrue);
+            speech.say('rice bag');
+          };
+        await s.stop();
+        expect(s.finishing, isFalse);
+        expect(field.text, 'rice bag');
+        speech.say('late');
+        expect(field.text, 'rice bag');
+      });
+
+      test('typing meanwhile wins over them', () async {
+        final s = session();
+        await s.start();
+        speech
+          ..say('rice')
+          ..lastWords = () async {
+            field.text = 'typed';
+            speech.say('rice bag');
+          };
+        await s.stop();
+        expect(s.finishing, isFalse);
+        expect(field.text, 'typed');
+      });
+
+      test('lost on the way: says so and keeps the field', () async {
+        final s = session(text: 'note');
+        await s.start();
+        speech.lastWords = () async => throw Exception('off');
+        await s.stop();
+        expect(problems, [DictationProblem.notSent]);
+        expect(field.text, 'note');
+        expect(s.finishing, isFalse);
+      });
+
+      test('cancel does not wait for any', () async {
+        final s = session();
+        await s.start();
+        await s.cancel();
+        expect(speech.discards, [true]);
+      });
     });
 
     test('words go in at the cursor', () async {

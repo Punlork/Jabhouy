@@ -16,6 +16,8 @@ class VoiceScope extends InheritedWidget {
     required this.service,
     required super.child,
     this.language,
+    this.khmerOnly = false,
+    this.onWritten,
     super.key,
   });
 
@@ -23,6 +25,12 @@ class VoiceScope extends InheritedWidget {
 
   /// The app-wide language memory; see [VoiceLanguage].
   final VoiceLanguage? language;
+
+  /// [service] knows no other language: no language tag.
+  final bool khmerOnly;
+
+  /// See [DictationSession.onWritten].
+  final ValueChanged<Duration>? onWritten;
 
   static VoiceScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<VoiceScope>();
@@ -81,11 +89,11 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final scope = VoiceScope.maybeOf(context);
-    if (scope?.service != _scope?.service ||
-        scope?.language != _scope?.language) {
-      _scope = scope;
-      _replaceSession();
-    }
+    final changed =
+        scope?.service != _scope?.service ||
+        scope?.language != _scope?.language;
+    _scope = scope;
+    if (changed) _replaceSession();
   }
 
   @override
@@ -107,10 +115,11 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
         : (DictationSession(
             service: scope.service,
             controller: widget.controller,
-            language: scope.language,
+            language: scope.khmerOnly ? null : scope.language,
             maxLength: widget.maxLength,
             onChanged: (text) => widget.onChanged?.call(text),
             onProblem: _problem,
+            onWritten: (took) => _scope?.onWritten?.call(took),
           )..addListener(_changed));
   }
 
@@ -124,6 +133,7 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
     showErrorSnackBar(context, switch (problem) {
       DictationProblem.unavailable => l10n.voiceUnavailable,
       DictationProblem.languageMissing => l10n.voiceLanguageMissing,
+      DictationProblem.notSent => l10n.voiceNotSent,
     });
   }
 
@@ -148,6 +158,18 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
     if (session == null) return const SizedBox.shrink();
     final t = context.tokens;
     final l10n = context.l10n;
+    if (session.finishing) {
+      return SizedBox.square(
+        dimension: widget.big ? 56 : 48,
+        child: Padding(
+          padding: EdgeInsets.all(widget.big ? 14 : 13),
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: t.textMuted,
+          ),
+        ),
+      );
+    }
     // Not a stop for the keyboard's Next key.
     if (!session.listening) {
       return ExcludeFocus(
@@ -176,6 +198,7 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
     );
     if (widget.compact) return ExcludeFocus(child: stop);
 
+    final khmerOnly = _scope?.khmerOnly ?? false;
     final khmer = session.locale == VoiceLanguage.khmer;
     final tag = Semantics(
       button: true,
@@ -218,7 +241,9 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
         mainAxisSize: MainAxisSize.min,
         // The big one sits at the start of a bar; the small one at the end
         // of a field, where the mic was.
-        children: widget.big ? [stop, tag, cancel] : [tag, cancel, stop],
+        children: widget.big
+            ? [stop, if (!khmerOnly) tag, cancel]
+            : [if (!khmerOnly) tag, cancel, stop],
       ),
     );
   }

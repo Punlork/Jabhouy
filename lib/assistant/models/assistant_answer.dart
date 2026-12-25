@@ -73,6 +73,7 @@ sealed class AssistantAnswer {
       'new_customer' => const SayMore(SayMoreReason.newCustomer),
       'missing_amount' => const SayMore(SayMoreReason.missingAmount),
       'missing_price' => const SayMore(SayMoreReason.missingPrice),
+      'missing_note' => const SayMore(SayMoreReason.missingNote),
       _ => const SayMore(SayMoreReason.unclear),
     },
     'not_found' => NotFoundAnswer(
@@ -200,7 +201,13 @@ final class ChooseCredit extends AssistantAnswer {
   final List<CreditRef> credits;
 }
 
-enum SayMoreReason { newCustomer, missingAmount, missingPrice, unclear }
+enum SayMoreReason {
+  newCustomer,
+  missingAmount,
+  missingPrice,
+  missingNote,
+  unclear,
+}
 
 final class SayMore extends AssistantAnswer {
   const SayMore(this.reason);
@@ -266,6 +273,7 @@ sealed class ProposedAction {
         'create_item' => CreateItemAction(j['name'] as String, [
           for (final p in _maps(j['prices'])) PriceSet.fromJson(p),
         ]),
+        'create_customer' => CreateCustomerAction(j['name'] as String),
         'update_item_price' => UpdatePriceAction(
           item: NamedRef.fromJson(_map(j['item'])),
           priceId: j['priceId'] as String?,
@@ -319,6 +327,13 @@ final class CreateItemAction extends ProposedAction {
 
   final String name;
   final List<PriceSet> prices;
+}
+
+final class CreateCustomerAction extends ProposedAction {
+  const CreateCustomerAction(this.name);
+
+  /// Empty when none was said.
+  final String name;
 }
 
 final class UpdatePriceAction extends ProposedAction {

@@ -64,6 +64,7 @@ class AssistantActions {
         MarkPaidAction() => _markPaid(context, action),
         AddNoteAction() => _addNote(context, action),
         CreateItemAction() => _createItem(context, action),
+        CreateCustomerAction() => _createCustomer(context, action),
         UpdatePriceAction() => _updatePrice(context, action),
       };
 
@@ -284,6 +285,30 @@ class AssistantActions {
         return await _items.deleteItem(saved.id) is Ok;
       }),
     );
+  }
+
+  Future<ActionResult> _createCustomer(
+    BuildContext context,
+    CreateCustomerAction action,
+  ) async {
+    final name = await showAddCustomerDialog(context, name: action.name);
+    if (name == null) return const ActionCancelled();
+    final result = await _credits.saveCustomer(
+      CreditCustomer(id: newId(), name: name),
+    );
+    if (result case Ok(value: final saved)) {
+      return ActionSaved(
+        SavedChange(saved.name, () async {
+          final now = (await _credits.watchCustomers().first).where(
+            (b) => b.customer.id == saved.id,
+          );
+          if (now.isEmpty) return true;
+          if (now.first.customer.name != saved.name) return false;
+          return await _credits.deleteCustomer(saved.id) is Ok;
+        }),
+      );
+    }
+    return const ActionCancelled();
   }
 
   Future<ActionResult> _updatePrice(

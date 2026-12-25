@@ -1625,6 +1625,12 @@ abstract class AppLocalizations {
   /// **'Voice input is not available on this phone'**
   String get voiceUnavailable;
 
+  /// The recording did not reach the seller's computer, or it could not write it down
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t turn that into words. Check that the computer and Tailscale are on, then try again.'**
+  String get voiceNotSent;
+
   /// Voice input sheet: the phone's speech engine has not got the picked language (often Khmer)
   ///
   /// In en, this message translates to:
@@ -2795,6 +2801,24 @@ abstract class AppLocalizations {
   /// **'All of them'**
   String get assistantAllCredits;
 
+  /// A note was asked for, but not its words
+  ///
+  /// In en, this message translates to:
+  /// **'What should the note say?'**
+  String get assistantMissingNote;
+
+  /// Chip that picks the seller's own computer to write down speech, next to a chip called Google
+  ///
+  /// In en, this message translates to:
+  /// **'My computer'**
+  String get assistantMicComputer;
+
+  /// How long the words took after stop
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String assistantMicTook(String seconds);
+
   /// A price is needed to add or change an item
   ///
   /// In en, this message translates to:
@@ -2816,7 +2840,7 @@ abstract class AppLocalizations {
   /// The request is not offered, such as deleting
   ///
   /// In en, this message translates to:
-  /// **'Ask Jabhouy can\'t do that. It can look up prices and who owes, and fill in a credit, a payment, a note or an item for you to check.'**
+  /// **'Ask Jabhouy can\'t do that. It can look up prices and who owes, and fill in a credit, a payment, a note, an item or a customer for you to check.'**
   String get assistantNotOffered;
 
   /// The question was about another shop

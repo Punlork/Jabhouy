@@ -813,6 +813,10 @@ class AppLocalizationsKm extends AppLocalizations {
   String get voiceUnavailable => 'មិនអាចប្រើសំឡេងបានទេ';
 
   @override
+  String get voiceNotSent =>
+      'បំប្លែងសំឡេងជាអក្សរមិនបានទេ។ សូមពិនិត្យថាកុំព្យូទ័រ និង Tailscale បើកហើយ រួចសាកម្តងទៀត។';
+
+  @override
   String get voiceLanguageMissing =>
       'ទូរស័ព្ទនេះមិនអាចស្តាប់ភាសានេះបានទេ។ ចុចប្តូរភាសា។';
 
@@ -1466,6 +1470,17 @@ class AppLocalizationsKm extends AppLocalizations {
   String get assistantAllCredits => 'ទាំងអស់';
 
   @override
+  String get assistantMissingNote => 'ចង់ឱ្យចំណាំថាម៉េច?';
+
+  @override
+  String get assistantMicComputer => 'កុំព្យូទ័រខ្ញុំ';
+
+  @override
+  String assistantMicTook(String seconds) {
+    return '$seconds វិនាទី';
+  }
+
+  @override
   String get assistantMissingPrice =>
       'តម្លៃប៉ុន្មាន? សូមប្រាប់ឈ្មោះទំនិញ និងតម្លៃជាមួយគ្នា។';
 
@@ -1479,7 +1494,7 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get assistantNotOffered =>
-      'សួរ Jabhouy ធ្វើបែបនោះមិនបានទេ។ វាអាចរកតម្លៃ រកអ្នកជំពាក់ និងបំពេញជំពាក់ ការសង កំណត់ចំណាំ ឬទំនិញ ឱ្យអ្នកពិនិត្យ។';
+      'សួរ Jabhouy ធ្វើបែបនោះមិនបានទេ។ វាអាចរកតម្លៃ រកអ្នកជំពាក់ និងបំពេញជំពាក់ ការសង កំណត់ចំណាំ ទំនិញ ឬអតិថិជន ឱ្យអ្នកពិនិត្យ។';
 
   @override
   String get assistantOtherShop =>

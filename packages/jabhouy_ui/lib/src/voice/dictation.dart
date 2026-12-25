@@ -13,6 +13,9 @@ enum DictationProblem {
 
   /// The engine cannot listen in the picked language (Khmer not installed).
   languageMissing,
+
+  /// The recording could not be turned into words.
+  notSent,
 }
 
 /// One round of talking into a field (voice plan, 10 Dec): tap to start,
@@ -34,6 +37,7 @@ class DictationSession extends ChangeNotifier {
     this.maxLength,
     this.onChanged,
     this.onProblem,
+    this.onWritten,
     this.silenceLimit = const Duration(seconds: 30),
     this.restartDelay = const Duration(milliseconds: 200),
     this.deafLimit = const Duration(seconds: 4),
@@ -54,6 +58,9 @@ class DictationSession extends ChangeNotifier {
 
   final ValueChanged<DictationProblem>? onProblem;
 
+  /// How long the last words took to arrive after [stop].
+  final ValueChanged<Duration>? onWritten;
+
   /// Stops when nothing new is heard for this long, keeping the words.
   final Duration silenceLimit;
 
@@ -72,6 +79,10 @@ class DictationSession extends ChangeNotifier {
 
   bool _listening = false;
   bool get listening => _listening;
+
+  /// Stopped, but the last words are still on their way.
+  bool _finishing = false;
+  bool get finishing => _finishing;
 
   /// How loud the microphone hears it now, 0 to 1, for the listening wave.
   final ValueNotifier<double> level = ValueNotifier(0);
@@ -113,7 +124,7 @@ class DictationSession extends ChangeNotifier {
   );
 
   Future<void> start() async {
-    if (_listening) return;
+    if (_listening || _finishing) return;
     _listening = true;
     _base = controller.value;
     _written = controller.value;
@@ -166,7 +177,7 @@ class DictationSession extends ChangeNotifier {
           if (round == _round) _problem(DictationProblem.languageMissing);
         },
         onPhraseDone: () {
-          if (round != _round || !_listening) return;
+          if (round != _round || !(_listening || _finishing)) return;
           _echo = _rawCurrent;
           _lockCurrent();
         },
@@ -174,7 +185,13 @@ class DictationSession extends ChangeNotifier {
     } on Exception {
       ok = false;
     }
-    if (round != _round || !_listening) return;
+    if (round != _round || !_listening) {
+      // Stopped while it was still starting (the permission question).
+      if (ok && !_listening && !_finishing) {
+        unawaited(service.stop(discard: true));
+      }
+      return;
+    }
     if (!ok) {
       first ? _problem(DictationProblem.unavailable) : _retry();
       return;
@@ -182,7 +199,7 @@ class DictationSession extends ChangeNotifier {
     if (!alive) {
       _deaf = Timer(deafLimit, () {
         if (round != _round || !_listening || alive) return;
-        unawaited(service.stop());
+        unawaited(service.stop(discard: true));
         _retry();
       });
     }
@@ -204,7 +221,7 @@ class DictationSession extends ChangeNotifier {
   }
 
   void _heard(String text) {
-    if (!_listening) return;
+    if (!_listening && !_finishing) return;
     var spoken = text.trim();
     _rawCurrent = spoken;
     // Some engines repeat the finished phrase at the start of the next:
@@ -219,7 +236,7 @@ class DictationSession extends ChangeNotifier {
     }
     if (spoken == _current) return;
     _current = spoken;
-    _resetSilence();
+    if (_listening) _resetSilence();
     _write();
   }
 
@@ -265,7 +282,13 @@ class DictationSession extends ChangeNotifier {
   /// Typing (or anything else changing the field) ends the round; the
   /// words stay and the typing wins.
   void _onFieldChanged() {
-    if (_listening && controller.value != _written) unawaited(_finish());
+    if (controller.value == _written) return;
+    if (_listening) {
+      unawaited(_finish());
+    } else if (_finishing) {
+      _round++;
+      _finished();
+    }
   }
 
   void _resetSilence() {
@@ -289,7 +312,7 @@ class DictationSession extends ChangeNotifier {
     _lockCurrent();
     // A new round first, so the old engine's stop is not taken as a pause.
     _round++;
-    await service.stop();
+    await service.stop(discard: true);
     if (_listening) await _listen();
   }
 
@@ -302,10 +325,12 @@ class DictationSession extends ChangeNotifier {
   Future<void> _finish({bool keep = true}) async {
     if (!_listening) return;
     _listening = false;
-    _round++;
     level.value = 0;
     _silence?.cancel();
     _deaf?.cancel();
+    // Typing wins over words still to come.
+    if (keep && controller.value == _written) return _awaitLastWords();
+    _round++;
     controller.removeListener(_onFieldChanged);
     final base = _base;
     if (!keep && base != null && controller.value != base) {
@@ -314,7 +339,33 @@ class DictationSession extends ChangeNotifier {
     }
     unawaited(HapticFeedback.mediumImpact());
     notifyListeners();
-    await service.stop();
+    await service.stop(discard: true);
+  }
+
+  Future<void> _awaitLastWords() async {
+    _finishing = true;
+    final round = _round;
+    final watch = Stopwatch()..start();
+    unawaited(HapticFeedback.mediumImpact());
+    notifyListeners();
+    var lost = false;
+    try {
+      await service.stop();
+    } on Exception {
+      lost = true;
+    }
+    if (round != _round || !_finishing) return;
+    _round++;
+    _finished();
+    lost
+        ? onProblem?.call(DictationProblem.notSent)
+        : onWritten?.call(watch.elapsed);
+  }
+
+  void _finished() {
+    _finishing = false;
+    controller.removeListener(_onFieldChanged);
+    notifyListeners();
   }
 
   @override
@@ -324,7 +375,10 @@ class DictationSession extends ChangeNotifier {
       _silence?.cancel();
       _deaf?.cancel();
       controller.removeListener(_onFieldChanged);
-      unawaited(service.stop());
+      unawaited(service.stop(discard: true));
+    } else if (_finishing) {
+      _finishing = false;
+      controller.removeListener(_onFieldChanged);
     }
     level.dispose();
     super.dispose();

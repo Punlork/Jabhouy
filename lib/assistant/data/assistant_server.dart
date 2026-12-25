@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
@@ -70,12 +71,46 @@ class AssistantServer {
   }
 
   /// [customerId] and [itemId] are what the seller tapped after the server
-  /// asked which one.
+  /// asked which one. [history] is the chat so far, oldest first.
   Future<AssistantAnswer> ask(
     String text, {
     String? customerId,
     String? itemId,
+    List<Map<String, String>> history = const [],
   }) async {
+    final json = await _post(
+      'assistant',
+      'application/json',
+      utf8.encode(
+        jsonEncode({
+          'v': 2,
+          'text': text,
+          'history': history,
+          'customerId': ?customerId,
+          'itemId': ?itemId,
+        }),
+      ),
+    );
+    try {
+      return AssistantAnswer.fromJson(json);
+    } on FormatException {
+      throw const AssistantServerException(AssistantFailure.failed);
+    }
+  }
+
+  /// Writes down a 16 kHz mono WAV. The computer does not keep it.
+  Future<String> transcribe(Uint8List wav) async {
+    final json = await _post('transcribe', 'audio/wav', wav);
+    final text = json['text'];
+    if (text is String) return text.trim();
+    throw const AssistantServerException(AssistantFailure.failed);
+  }
+
+  Future<Map<String, dynamic>> _post(
+    String path,
+    String type,
+    List<int> body,
+  ) async {
     final shopId = _shopId();
     final cookie = _cookie();
     if (shopId == null || cookie == null) {
@@ -83,19 +118,11 @@ class AssistantServer {
     }
     final http.Response response;
     try {
-      final request =
-          http.Request('POST', url.resolve('/shops/$shopId/assistant'))
-            // A redirect could carry the sign-in somewhere else.
-            ..followRedirects = false
-            ..headers.addAll({
-              'Content-Type': 'application/json',
-              'Cookie': cookie,
-            })
-            ..body = jsonEncode({
-              'text': text,
-              'customerId': ?customerId,
-              'itemId': ?itemId,
-            });
+      final request = http.Request('POST', url.resolve('/shops/$shopId/$path'))
+        // A redirect could carry the sign-in somewhere else.
+        ..followRedirects = false
+        ..headers.addAll({'Content-Type': type, 'Cookie': cookie})
+        ..bodyBytes = body;
       response = await _client
           .send(request)
           .then(http.Response.fromStream)
@@ -117,7 +144,7 @@ class AssistantServer {
     }
     try {
       final json = jsonDecode(utf8.decode(response.bodyBytes));
-      if (json is Map<String, dynamic>) return AssistantAnswer.fromJson(json);
+      if (json is Map<String, dynamic>) return json;
     } on FormatException {
       // Falls through.
     }

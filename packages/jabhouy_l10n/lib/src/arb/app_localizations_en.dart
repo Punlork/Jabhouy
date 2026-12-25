@@ -834,6 +834,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceUnavailable => 'Voice input is not available on this phone';
 
   @override
+  String get voiceNotSent =>
+      'Couldn\'t turn that into words. Check that the computer and Tailscale are on, then try again.';
+
+  @override
   String get voiceLanguageMissing =>
       'This phone can\'t listen in this language. Tap the other language.';
 
@@ -1488,6 +1492,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantAllCredits => 'All of them';
 
   @override
+  String get assistantMissingNote => 'What should the note say?';
+
+  @override
+  String get assistantMicComputer => 'My computer';
+
+  @override
+  String assistantMicTook(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
   String get assistantMissingPrice =>
       'What price? Say the item and its price together.';
 
@@ -1501,7 +1516,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantNotOffered =>
-      'Ask Jabhouy can\'t do that. It can look up prices and who owes, and fill in a credit, a payment, a note or an item for you to check.';
+      'Ask Jabhouy can\'t do that. It can look up prices and who owes, and fill in a credit, a payment, a note, an item or a customer for you to check.';
 
   @override
   String get assistantOtherShop =>

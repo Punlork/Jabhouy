@@ -34,7 +34,10 @@ abstract interface class SpeechService {
     void Function()? onPhraseDone,
   });
 
-  Future<void> stop();
+  /// Completes once the last words, if any are still to come, went to
+  /// `onText`. Throws an [Exception] when they were lost on the way. With
+  /// [discard] nothing more is wanted.
+  Future<void> stop({bool discard = false});
 }
 
 /// The phone's own speech engine.
@@ -121,7 +124,7 @@ final class DeviceSpeechService implements SpeechService {
   }
 
   @override
-  Future<void> stop() async {
+  Future<void> stop({bool discard = false}) async {
     // The caller is done with this listen: no stop report for it.
     _current?.end(notify: false);
     await _speech.stop();

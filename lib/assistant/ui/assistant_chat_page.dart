@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jabhouy/app/injection/dependency_injection.dart';
 import 'package:jabhouy/assistant/data/assistant_server.dart';
+import 'package:jabhouy/assistant/data/voice_input.dart';
 import 'package:jabhouy/assistant/models/assistant_answer.dart';
 import 'package:jabhouy/assistant/ui/assistant_actions.dart';
 import 'package:jabhouy/assistant/ui/assistant_chat_cubit.dart';
@@ -66,6 +68,13 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   final _text = TextEditingController();
   late final _cubit = context.read<AssistantChatCubit>();
   bool _formOpen = false;
+
+  /// The two mics being compared (24 Dec): Google on the phone, or the
+  /// seller's computer. Kept while the app runs.
+  static bool _onComputer = false;
+  late final SpeechService _google = GoogleSpeechService();
+  late final SpeechService _computer = ComputerSpeechService(_cubit.transcribe);
+  Duration? _took;
 
   @override
   void dispose() {
@@ -136,12 +145,72 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
                           },
                         ),
                 ),
-                _input(busy: entries.isNotEmpty && entries.last.waiting),
+                _voice(
+                  _input(busy: entries.isNotEmpty && entries.last.waiting),
+                ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// Which mic to use, above the field; only where voice input is on.
+  Widget _voice(Widget input) {
+    final scope = VoiceScope.maybeOf(context);
+    if (scope == null || defaultTargetPlatform != TargetPlatform.android) {
+      return input;
+    }
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+          child: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Icon(
+                Icons.mic_none_rounded,
+                size: 18,
+                color: context.tokens.textMuted,
+              ),
+              for (final (label, onComputer) in [
+                ('Google', false),
+                (l10n.assistantMicComputer, true),
+              ])
+                ChoiceChip(
+                  label: Text(label, style: AppTextTheme.label),
+                  selected: _onComputer == onComputer,
+                  onSelected: (_) => setState(() {
+                    _onComputer = onComputer;
+                    _took = null;
+                  }),
+                ),
+              if (_took case final took?)
+                Text(
+                  l10n.assistantMicTook(
+                    (took.inMilliseconds / 1000).toStringAsFixed(1),
+                  ),
+                  style: AppTextTheme.hint.copyWith(
+                    color: context.tokens.textMuted,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        VoiceScope(
+          service: _onComputer ? _computer : _google,
+          language: scope.language,
+          khmerOnly: _onComputer,
+          onWritten: (took) {
+            if (mounted) setState(() => _took = took);
+          },
+          child: input,
+        ),
+      ],
     );
   }
 
@@ -301,6 +370,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
         SayMoreReason.newCustomer => l10n.assistantUnknownCustomer,
         SayMoreReason.missingAmount => l10n.assistantMissingAmount,
         SayMoreReason.missingPrice => l10n.assistantMissingPrice,
+        SayMoreReason.missingNote => l10n.assistantMissingNote,
         SayMoreReason.unclear => l10n.assistantDidntCatch,
       }),
       NotFoundAnswer(:final said, :final isItem) => _line(

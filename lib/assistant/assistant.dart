@@ -1,4 +1,5 @@
 export 'data/assistant_server.dart';
+export 'data/voice_input.dart';
 export 'models/assistant_answer.dart';
 export 'ui/assistant_actions.dart';
 export 'ui/assistant_button.dart';

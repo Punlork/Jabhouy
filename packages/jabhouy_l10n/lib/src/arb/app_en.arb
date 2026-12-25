@@ -1074,6 +1074,10 @@
   "@voiceUnavailable": {
     "description": "Shown when the phone has no speech engine or the microphone is refused"
   },
+  "voiceNotSent": "Couldn't turn that into words. Check that the computer and Tailscale are on, then try again.",
+  "@voiceNotSent": {
+    "description": "The recording did not reach the seller's computer, or it could not write it down"
+  },
   "voiceLanguageMissing": "This phone can't listen in this language. Tap the other language.",
   "@voiceLanguageMissing": {
     "description": "Voice input sheet: the phone's speech engine has not got the picked language (often Khmer)"
@@ -1951,6 +1955,23 @@
   "@assistantAllCredits": {
     "description": "Chip that picks every credit"
   },
+  "assistantMissingNote": "What should the note say?",
+  "@assistantMissingNote": {
+    "description": "A note was asked for, but not its words"
+  },
+  "assistantMicComputer": "My computer",
+  "@assistantMicComputer": {
+    "description": "Chip that picks the seller's own computer to write down speech, next to a chip called Google"
+  },
+  "assistantMicTook": "{seconds} s",
+  "@assistantMicTook": {
+    "description": "How long the words took after stop",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
   "assistantMissingPrice": "What price? Say the item and its price together.",
   "@assistantMissingPrice": {
     "description": "A price is needed to add or change an item"
@@ -1963,7 +1984,7 @@
   "@assistantUnknownCustomer": {
     "description": "The customer said is new"
   },
-  "assistantNotOffered": "Ask Jabhouy can't do that. It can look up prices and who owes, and fill in a credit, a payment, a note or an item for you to check.",
+  "assistantNotOffered": "Ask Jabhouy can't do that. It can look up prices and who owes, and fill in a credit, a payment, a note, an item or a customer for you to check.",
   "@assistantNotOffered": {
     "description": "The request is not offered, such as deleting"
   },

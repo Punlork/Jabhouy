@@ -10,6 +10,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity: FlutterActivity() {
+    private var voice: VoiceInput? = null
+
     override fun onStart() {
         super.onStart()
         NotificationTrackingBridge.setFlutterAppForeground(true)
@@ -22,12 +24,23 @@ class MainActivity: FlutterActivity() {
     }
 
     override fun onDestroy() {
+        voice?.close()
         NotificationTrackingBridge.setFlutterAppForeground(false)
         super.onDestroy()
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        voice?.onPermission(requestCode, grantResults)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        voice = VoiceInput(this, flutterEngine.dartExecutor.binaryMessenger)
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

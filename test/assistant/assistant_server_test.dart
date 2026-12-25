@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -58,7 +59,25 @@ void main() {
     expect(sent.url.path, '/shops/shop1/assistant');
     expect(sent.headers['Cookie'], 's=1');
     expect(sent.followRedirects, isFalse);
-    expect(jsonDecode(sent.body), {'text': 'សួរ', 'customerId': 'c1'});
+    expect(jsonDecode(sent.body), {
+      'v': 2,
+      'text': 'សួរ',
+      'history': <Object>[],
+      'customerId': 'c1',
+    });
+  });
+
+  test('a recording goes to its own address, with the sign-in', () async {
+    late http.Request sent;
+    final text = await server((r) async {
+      sent = r;
+      return http.Response.bytes(utf8.encode('{"text":" ដារា "}'), 200);
+    }).transcribe(Uint8List.fromList([1, 2, 3]));
+    expect(text, 'ដារា');
+    expect(sent.url.path, '/shops/shop1/transcribe');
+    expect(sent.headers['Cookie'], 's=1');
+    expect(sent.headers['Content-Type'], 'audio/wav');
+    expect(sent.bodyBytes, [1, 2, 3]);
   });
 
   test('failures are told apart', () async {

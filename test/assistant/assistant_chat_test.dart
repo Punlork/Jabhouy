@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -69,7 +71,7 @@ void main() {
   Future<List<Credit>> unpaid(WidgetTester tester) =>
       real(tester, () => credits.watchCredits().first);
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {bool voice = false}) async {
     final db = AppDatabase(NativeDatabase.memory());
     final connectivity = _Connectivity();
     when(() => connectivity.isOnline).thenAnswer((_) async => false);
@@ -118,6 +120,12 @@ void main() {
               shopId: () => 's1',
               cookie: () => 's=1',
               client: MockClient((r) async {
+                if (r.url.path.endsWith('/transcribe')) {
+                  return http.Response.bytes(
+                    utf8.encode('{"text":"ដារា ជំពាក់"}'),
+                    200,
+                  );
+                }
                 final body = jsonDecode(r.body) as Map<String, dynamic>;
                 asked.add(body);
                 return http.Response.bytes(
@@ -127,12 +135,19 @@ void main() {
               }),
             ),
           ),
-          child: AssistantChatPage(
-            actions: AssistantActions(
-              credits: credits,
-              items: items,
-              notebook: notebook,
-            ),
+          child: Builder(
+            builder: (context) {
+              final page = AssistantChatPage(
+                actions: AssistantActions(
+                  credits: credits,
+                  items: items,
+                  notebook: notebook,
+                ),
+              );
+              return voice
+                  ? VoiceScope(service: DeviceSpeechService(), child: page)
+                  : page;
+            },
           ),
         ),
       ),
@@ -230,7 +245,12 @@ void main() {
     await say(tester, 'q');
     await tester.tap(find.text('ដារា · market'));
     await settle(tester);
-    expect(asked.last, {'text': 'q', 'customerId': 'c3'});
+    expect(asked.last, {
+      'v': 2,
+      'text': 'q',
+      'history': <Object>[],
+      'customerId': 'c3',
+    });
     expect(find.text('ដារា owes nothing'), findsOneWidget);
   });
 
@@ -417,5 +437,120 @@ void main() {
     final notes = await real(tester, () => notebook.watchEntries().first);
     expect(notes.single.body, 'ដារាសងថ្ងៃសៅរ៍');
     expect(notes.single.customerId, 'c3');
+  });
+
+  testWidgets('a new customer: the form with the name, saves, undoes', (
+    tester,
+  ) async {
+    await open(tester);
+    reply = (_) => proposal({'tool': 'create_customer', 'name': 'សុខា'});
+    Future<List<String>> names() async => [
+      for (final b in await real(tester, () => credits.watchCustomers().first))
+        b.customer.name,
+    ];
+    await say(tester, 'x');
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('សុខា'), findsOneWidget);
+    expect(await names(), ['ដារា']);
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(await names(), containsAll(['ដារា', 'សុខា']));
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(await names(), ['ដារា']);
+  });
+
+  testWidgets('the next question carries what was said and done', (
+    tester,
+  ) async {
+    await open(tester);
+    reply = (_) => proposal(addCredit);
+    await say(tester, 'first');
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    reply = (_) => {'type': 'ask', 'reason': 'missing_note'};
+    await say(tester, 'with a note too');
+    expect(find.text('What should the note say?'), findsOneWidget);
+    expect(asked.last['history'], [
+      {
+        'said': 'first',
+        'type': 'proposal',
+        'tool': 'add_credit',
+        'name': 'ដារា',
+        'step': 'saved',
+      },
+    ]);
+    await say(tester, 'pays on Friday');
+    expect((asked.last['history'] as List<dynamic>).last, {
+      'said': 'with a note too',
+      'type': 'ask',
+      'reason': 'missing_note',
+    });
+  });
+
+  testWidgets('two mics: live words from Google, or the computer after stop', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    const channel = MethodChannel('jabhouy/voice');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      final record =
+          calls.lastWhere((c) => c.method == 'start').arguments
+              as Map<Object?, Object?>;
+      return switch (call.method) {
+        'start' => true,
+        'stop' when record['record'] == true => Uint8List(4000),
+        _ => null,
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    Future<void> event(String name, Object? value) async {
+      final id =
+          (calls.lastWhere((c) => c.method == 'start').arguments
+              as Map<Object?, Object?>)['id'];
+      await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(
+          MethodCall(name, {'id': id, 'value': value}),
+        ),
+        (_) {},
+      );
+      await tester.pump();
+    }
+
+    String field() =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+    reply = (_) => {'type': 'not_offered'};
+    await open(tester, voice: true);
+    await tester.tap(find.byIcon(Icons.mic_none_rounded).last);
+    await tester.pump();
+    expect(calls.last.arguments, containsPair('locale', 'km-KH'));
+    await event('text', 'ដារា');
+    expect(field(), 'ដារា');
+    await event('phrase', null);
+    await event('text', 'ជំពាក់');
+    expect(field(), 'ដារា ជំពាក់');
+    await tester.tap(find.byIcon(Icons.stop_rounded));
+    await settle(tester);
+    expect(asked, isEmpty, reason: 'never sent by itself');
+    expect(find.textContaining(' s'), findsWidgets);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.tap(find.text('My computer'));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.mic_none_rounded).last);
+    await tester.pump();
+    expect(calls.last.arguments, containsPair('record', true));
+    await event('level', 0.5);
+    expect(find.text('ខ្មែរ'), findsNothing);
+    await tester.tap(find.byIcon(Icons.stop_rounded));
+    await settle(tester);
+    expect(field(), 'ដារា ជំពាក់');
+    expect(asked, isEmpty);
+    debugDefaultTargetPlatformOverride = null;
   });
 }
