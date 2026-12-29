@@ -6,6 +6,9 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import java.io.File
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Kiri ASR small, through sherpa-onnx, with the settings that did best in khmer_voice_test.
@@ -46,9 +49,27 @@ class Kiri(folder: File, private val firstWord: FloatArray) : AutoCloseable {
         val now = stream ?: recognizer.createStream("").also {
             it.acceptWaveform(firstWord, RATE)
             stream = it
+            loudest = QUIET
+            gain = 0f
         }
-        now.acceptWaveform(sound, RATE)
+        now.acceptWaveform(louder(sound), RATE)
         return words(now)
+    }
+
+    private var loudest = QUIET
+    private var gain = 0f
+
+    /** Kiri hears a quiet voice badly, so that is turned up, by its loudest moment so far. */
+    private fun louder(sound: FloatArray): FloatArray {
+        for (it in sound) loudest = max(loudest, abs(it))
+        val next = max(1f, LOUD / loudest)
+        val before = if (gain == 0f) next else gain
+        gain = next
+        // Over 10 ms, or it would click.
+        return FloatArray(sound.size) {
+            val now = before + (next - before) * min(it / (RATE / 100f), 1f)
+            (sound[it] * now).coerceIn(-1f, 1f)
+        }
     }
 
     /** All words, now that nothing more is said. */
@@ -81,5 +102,9 @@ class Kiri(folder: File, private val firstWord: FloatArray) : AutoCloseable {
     private companion object {
         const val RATE = 16_000
         const val FIRST = "តម្លៃ"
+        const val LOUD = 0.25f
+
+        /** Quieter than this is taken for the room. */
+        const val QUIET = 0.03f
     }
 }

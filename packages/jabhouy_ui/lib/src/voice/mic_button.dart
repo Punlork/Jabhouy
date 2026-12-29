@@ -195,7 +195,9 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
     }
     // Not a stop for the keyboard's Next key.
     if (!session.listening) {
-      return ExcludeFocus(
+      final service = _scope?.service;
+      final early = service is EarlySpeechService ? service : null;
+      final button = ExcludeFocus(
         child: IconButton(
           tooltip: widget.fieldLabel,
           style: widget.big
@@ -211,12 +213,19 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
               : Icon(Icons.mic_none_rounded, color: t.textMuted),
         ),
       );
+      if (early == null) return button;
+      return Listener(
+        onPointerDown: (_) => early.touch(),
+        onPointerCancel: (_) => early.untouch(),
+        child: button,
+      );
     }
 
     final stop = _StopButton(
       big: widget.big,
       tooltip: l10n.voiceListening,
       level: session.level,
+      hearing: session.hearing,
       onPressed: session.stop,
     );
     if (widget.compact) return ExcludeFocus(child: stop);
@@ -280,6 +289,7 @@ class _StopButton extends StatefulWidget {
     required this.big,
     required this.tooltip,
     required this.level,
+    required this.hearing,
     required this.onPressed,
   });
 
@@ -288,6 +298,9 @@ class _StopButton extends StatefulWidget {
 
   /// The voice's loudness, 0 to 1.
   final ValueListenable<double> level;
+
+  /// Grey until the microphone is on: red means talk.
+  final bool hearing;
   final VoidCallback onPressed;
 
   @override
@@ -340,7 +353,9 @@ class _StopButtonState extends State<_StopButton>
   @override
   Widget build(BuildContext context) {
     final size = widget.big ? 56.0 : 36.0;
-    final red = context.tokens.dangerText;
+    final red = widget.hearing
+        ? context.tokens.dangerText
+        : context.tokens.textMuted;
     return CustomPaint(
       painter: _WavePainter(
         wave: _wave,

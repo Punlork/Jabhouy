@@ -60,7 +60,86 @@ class _FakeSpeech implements SpeechService {
   Future<void> Function()? lastWords;
 }
 
+/// One that listens from the finger's touch.
+class _EarlySpeech extends _FakeSpeech implements EarlySpeechService {
+  final events = <String>[];
+
+  @override
+  void touch() => events.add('touch');
+
+  @override
+  void untouch() => events.add('untouch');
+
+  @override
+  Future<bool> start({
+    required String localeId,
+    required void Function(String text) onText,
+    required void Function(double level) onLevel,
+    required void Function() onStopped,
+    void Function()? onLanguageMissing,
+    void Function()? onPhraseDone,
+  }) {
+    events.add('start');
+    return super.start(
+      localeId: localeId,
+      onText: onText,
+      onLevel: onLevel,
+      onStopped: onStopped,
+    );
+  }
+}
+
 void main() {
+  testWidgets('listens from the touch, and is red once it hears', (
+    tester,
+  ) async {
+    final speech = _EarlySpeech();
+    final field = TextEditingController();
+    addTearDown(field.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: VoiceScope(
+            service: speech,
+            child: Center(
+              child: MicButton(fieldLabel: 'Note', controller: field),
+            ),
+          ),
+        ),
+      ),
+    );
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(MicButton)),
+    );
+    expect(speech.events, ['touch']);
+    await finger.up();
+    await tester.pump();
+    expect(speech.events, ['touch', 'start']);
+
+    Color? button() =>
+        (tester
+                    .widget<Container>(
+                      find
+                          .ancestor(
+                            of: find.byIcon(Icons.stop_rounded),
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .color;
+    final waiting = button();
+    speech.loud(0.2);
+    await tester.pump();
+    expect(button(), isNot(waiting));
+    await tester.tap(find.byIcon(Icons.stop_rounded));
+    await tester.pump();
+  });
+
   group('DictationSession', () {
     late _FakeSpeech speech;
     late TextEditingController field;

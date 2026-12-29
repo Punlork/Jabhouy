@@ -40,6 +40,16 @@ abstract interface class SpeechService {
   Future<void> stop({bool discard = false});
 }
 
+/// One that can already listen from the finger's touch, before the tap: people
+/// start to talk at once.
+abstract interface class EarlySpeechService implements SpeechService {
+  /// A finger is on the button. Nothing is heard of it until [start].
+  void touch();
+
+  /// It was no tap.
+  void untouch();
+}
+
 /// The phone's own speech engine.
 ///
 /// Android needs care to listen again after a pause (device test, 10 Dec:

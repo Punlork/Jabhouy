@@ -108,7 +108,7 @@ final class RecordedSpeechService extends _NativeMic {
 
 /// A model on the phone (Kiri) that writes while the seller talks: the words
 /// appear as they are said.
-final class LiveSpeechService extends _NativeMic {
+final class LiveSpeechService extends _NativeMic implements EarlySpeechService {
   LiveSpeechService({
     required this.hear,
     required this.finish,
@@ -126,6 +126,13 @@ final class LiveSpeechService extends _NativeMic {
   final Future<void> Function() forget;
 
   _LiveListen? _listen;
+
+  @override
+  void touch() => unawaited(_NativeMic._channel.invokeMethod<void>('touch'));
+
+  @override
+  void untouch() =>
+      unawaited(_NativeMic._channel.invokeMethod<void>('untouch'));
 
   @override
   bool get _records => true;

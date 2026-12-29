@@ -93,6 +93,10 @@ class DictationSession extends ChangeNotifier {
   bool _listening = false;
   bool get listening => _listening;
 
+  /// The microphone really hears: from here on no word is lost.
+  bool _hearing = false;
+  bool get hearing => _hearing;
+
   /// Stopped, but the last words are still on their way.
   bool _finishing = false;
   bool get finishing => _finishing;
@@ -138,6 +142,7 @@ class DictationSession extends ChangeNotifier {
   Future<void> start() async {
     if (_listening || _finishing) return;
     _listening = true;
+    _hearing = false;
     _base = controller.value;
     _written = controller.value;
     _locked = '';
@@ -164,6 +169,9 @@ class DictationSession extends ChangeNotifier {
       alive = true;
       _failures = 0;
       _deaf?.cancel();
+      if (_hearing || !_listening) return;
+      _hearing = true;
+      notifyListeners();
     }
 
     bool ok;

@@ -40,21 +40,45 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
     private var listen: Listen? = null
     private var recording: Recording? = null
 
+    /** Started by the finger on the button; the tap makes it [recording], or it goes away. */
+    private var early: Recording? = null
+
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                // Only the finger's touch so far. The first word often comes with the tap,
+                // before a microphone started by the tap would hear it.
+                "touch" -> {
+                    if (recording == null && listen == null && hasPermission()) {
+                        early?.cancel()
+                        val r = Recording(live = true)
+                        early = r.takeIf { it.start() }
+                        main.postDelayed({ if (early === r) dropEarly() }, EARLY_MS)
+                    }
+                    result.success(null)
+                }
+                "untouch" -> {
+                    dropEarly()
+                    result.success(null)
+                }
                 "start" -> withPermission { granted ->
+                    val touched = early
+                    early = null
                     close()
                     val id = call.argument<Int>("id") ?: 0
                     result.success(
                         granted && if (call.argument<Boolean>("record") == true) {
-                            Recording(id, call.argument<Boolean>("live") == true).let { r -> r.start().also { ok -> if (ok) recording = r } }
+                            val live = call.argument<Boolean>("live") == true
+                            val r = touched?.takeIf { live } ?: Recording(live)
+                            r.id = id
+                            (r === touched || r.start()).also { ok -> if (ok) recording = r }
                         } else {
                             Listen(id, call.argument<String>("locale") ?: "km-KH").let { l ->
                                 l.start().also { ok -> if (ok) listen = l }
                             }
                         }
                     )
+                    if (recording !== touched) touched?.cancel()
                 }
                 // The last words arrive before the answer; for a recording, the answer is the sound,
                 // unless that was sent live: then its last piece arrives before the answer.
@@ -81,12 +105,21 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
     fun close() {
         listen?.destroy()
         listen = null
-        recording?.stop {}
+        recording?.cancel()
         recording = null
+        dropEarly()
     }
 
+    private fun dropEarly() {
+        early?.cancel()
+        early = null
+    }
+
+    private fun hasPermission() =
+        activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
     private fun withPermission(then: (Boolean) -> Unit) {
-        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+        if (hasPermission()) {
             then(true)
             return
         }
@@ -257,8 +290,11 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     /** 16 kHz mono, in memory only. [live] sends it on in pieces and keeps nothing. */
-    private inner class Recording(private val id: Int, private val live: Boolean) {
-        private var recorder: AudioRecord? = null
+    private inner class Recording(private val live: Boolean) {
+        /** Who hears of it. Until it is known, the sound is kept. */
+        @Volatile var id: Int? = null
+        @Volatile private var cancelled = false
+        @Volatile private var endAt = Long.MAX_VALUE
         @Volatile private var done: ((ByteArray) -> Unit)? = null
 
         @SuppressLint("MissingPermission")
@@ -278,7 +314,6 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
                 r.release()
                 return false
             }
-            recorder = r
             thread(name = "voice-recording") { run(r) }
             return true
         }
@@ -286,7 +321,7 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
         private fun run(r: AudioRecord) {
             val sound = ByteArrayOutputStream()
             val chunk = ShortArray(RATE / 20)
-            while (done == null) {
+            while (!cancelled && SystemClock.elapsedRealtime() < endAt) {
                 val n = r.read(chunk, 0, chunk.size)
                 if (n < 0) break
                 if (n == 0) continue
@@ -297,28 +332,39 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
                     sum += chunk[i].toDouble() * chunk[i]
                 }
                 if (live || sound.size() < MAX_BYTES) sound.write(bytes.array())
-                if (live && sound.size() >= PIECE_BYTES) sendOn(sound)
+                val to = id ?: continue
+                if (live && sound.size() >= PIECE_BYTES) sendOn(to, sound)
                 val db = 20 * log10(max(sqrt(sum / n), 1.0) / 32768)
-                main.post { if (done == null) send(id, "level", ((db + 55) / 40).coerceIn(0.0, 1.0)) }
+                main.post { if (done == null) send(to, "level", ((db + 55) / 40).coerceIn(0.0, 1.0)) }
             }
             r.stop()
             r.release()
-            if (live) sendOn(sound)
+            if (cancelled) return
+            id?.let { if (live) sendOn(it, sound) }
             // The microphone was taken away: keep what there is until the seller taps stop.
-            while (done == null) Thread.sleep(50)
+            while (done == null) {
+                if (cancelled) return
+                Thread.sleep(50)
+            }
             val result = wav(sound.toByteArray())
             main.post { done?.invoke(result) }
         }
 
-        private fun sendOn(sound: ByteArrayOutputStream) {
+        private fun sendOn(to: Int, sound: ByteArrayOutputStream) {
             if (sound.size() == 0) return
             val piece = sound.toByteArray()
             sound.reset()
-            main.post { send(id, "sound", piece) }
+            main.post { send(to, "sound", piece) }
         }
 
+        /** The tap often comes with the last word, so it goes on for a moment. */
         fun stop(then: (ByteArray) -> Unit) {
+            endAt = SystemClock.elapsedRealtime() + TAIL_MS
             done = then
+        }
+
+        fun cancel() {
+            cancelled = true
         }
 
         private fun wav(pcm: ByteArray): ByteArray =
@@ -338,6 +384,10 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
 
         /** A fifth of a second: words follow the voice closely. */
         const val PIECE_BYTES = RATE / 5 * 2
+
+        /** Longer is no tap. */
+        const val EARLY_MS = 1_500L
+        const val TAIL_MS = 250L
 
         // SpeechRecognizer's own names for these need Android 12.
         const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
