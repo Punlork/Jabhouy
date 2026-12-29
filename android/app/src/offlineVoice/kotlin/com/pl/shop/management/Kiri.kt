@@ -20,9 +20,14 @@ class Kiri(folder: File) : AutoCloseable {
                 ),
                 tokens = File(folder, "tokens.txt").path,
                 numThreads = 2,
+                modelingUnit = "bpe",
+                bpeVocab = KiriHints.writeParts(folder).path,
             ),
             enableEndpoint = false,
             decodingMethod = "modified_beam_search",
+            maxActivePaths = KiriHints.PATHS,
+            hotwordsFile = KiriHints.writeWords(folder).path,
+            hotwordsScore = KiriHints.SCORE,
         ),
     )
 

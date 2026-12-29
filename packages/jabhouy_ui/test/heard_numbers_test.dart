@@ -8,6 +8,101 @@ void main() {
     }
   }
 
+  const ones = [
+    '',
+    'មួយ',
+    'ពីរ',
+    'បី',
+    'បួន',
+    'ប្រាំ',
+    'ប្រាំមួយ',
+    'ប្រាំពីរ',
+    'ប្រាំបី',
+    'ប្រាំបួន',
+  ];
+  const tens = [
+    '',
+    'ដប់',
+    'ម្ភៃ',
+    'សាមសិប',
+    'សែសិប',
+    'ហាសិប',
+    'ហុកសិប',
+    'ចិតសិប',
+    'ប៉ែតសិប',
+    'កៅសិប',
+  ];
+  const sizes = {10000: 'ម៉ឺន', 1000: 'ពាន់', 100: 'រយ'};
+
+  /// The words of [n], one by one.
+  List<String> say(int n) {
+    final words = <String>[];
+    var rest = n;
+    for (final MapEntry(key: size, value: word) in sizes.entries) {
+      if (rest < size) continue;
+      words
+        ..addAll(say(rest ~/ size))
+        ..add(word);
+      rest %= size;
+    }
+    if (rest >= 10) words.add(tens[rest ~/ 10]);
+    if (rest % 10 > 0) words.add(ones[rest % 10]);
+    return words;
+  }
+
+  test('every number up to 200000, with and without spaces', () {
+    for (var n = 1; n <= 200000; n++) {
+      // Shop speech: `មួយពាន់ប្រាំ` is 1500, not 1005.
+      if (n > 1000 && n % 1000 < 10 && n % 1000 > 0) continue;
+      final words = say(n);
+      for (final line in [words.join(' '), words.join()]) {
+        final written = writeHeardNumbers('$line រៀល');
+        if (written != '$n រៀល') fail('$n: $line became $written');
+      }
+      if (n <= 1000) expect(writeHeardNumbers(words.join()), '$n');
+    }
+  });
+
+  test('ten, hundred, thousand and ten thousand by themselves', () {
+    all({
+      'ដប់': '10',
+      'រយ': '100',
+      'ពាន់': '1000',
+      'ម៉ឺន': '10000',
+      'មុឺន': '10000',
+      'តម្លៃ ម៉ឺន': 'តម្លៃ 10000',
+      'រយ ដប់ ពាន់ ម៉ឺន': '100 10 1000 10000',
+      'ដប់, រយ, ពាន់, ម៉ឺន': '10, 100, 1000, 10000',
+      'មួយ ពីរ បី': '1 2 3',
+      'ប្រាំ ភាគ រយ': '5 ភាគ រយ',
+      'រាប់ ពាន់ នាក់': 'រាប់ ពាន់ នាក់',
+      'រាប់ពាន់ នាក់': 'រាប់ពាន់ នាក់',
+    });
+  });
+
+  test('ten thousand in each spelling', () {
+    for (final word in ['ម៉ឺន', 'មុឺន', 'មឺុន', 'មឺន']) {
+      all({
+        'មួយ $word': '10000',
+        'ពីរ$word ប្រាំពាន់ រៀល': '25000 រៀល',
+        '2 $word 5 ពាន់': '25000',
+      });
+    }
+  });
+
+  test('one number after another', () {
+    all({
+      'មួយ ពាន់ ពីរ ពាន់': '1000 2000',
+      'មួយ រយ ពីរ រយ': '100 200',
+      'ប្រាំ ពាន់ មួយ ម៉ឺន': '5000 10000',
+      'មួយ លាន ពីរ សែន': '1200000',
+      'ពីរ រយ លាន': '200000000',
+      '2 ម៉ឺន 5 គីឡូ': '20000 5 គីឡូ',
+      '25 000 រៀល': '25000 រៀល',
+      '012 345 000': '012 345 000',
+    });
+  });
+
   test('amounts, with and without spaces', () {
     all({
       'ពីរ ម៉ឺន រៀល': '20000 រៀល',
@@ -37,6 +132,10 @@ void main() {
       'មួសែន ប្រាំបួន ម៉ឺន រៀល': '190000 រៀល',
       'ប្រាំរយ ប៉ែត សិប រៀល': '580 រៀល',
       'មួយ ដប់ ទៅ': 'មួយ ដប ទៅ',
+      'ផាសិប ប្រាំ រៀល': '55 រៀល',
+      'ហប់ សិប បី រៀល': '63 រៀល',
+      'ជិត សិប មួយ រៀល': '71 រៀល',
+      'ការសិប ប្រាំ បួន': '99',
     });
   });
 
@@ -105,7 +204,7 @@ void main() {
 
   test('a lone មួយ stays a word, except before money', () {
     all({
-      'មួយ': 'មួយ',
+      'សុំ មួយ': 'សុំ មួយ',
       'គោលការណ៍ មួយ': 'គោលការណ៍ មួយ',
       'មួយ កេស': 'មួយ កេស',
       'មួយ រៀល': '1 រៀល',

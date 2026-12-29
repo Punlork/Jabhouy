@@ -32,7 +32,11 @@ String writeHeardNumbers(String text) {
     at = number.end;
   }
   out.write(line.substring(at));
-  return out.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  return out
+      .toString()
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll(' ,', ',')
+      .trim();
 }
 
 const _ones = <String, int>{
@@ -120,6 +124,19 @@ const _wordEnd = '(?![\u17B6-\u17D3])';
 /// What the model writes, and what was said. Each only where the words
 /// around it make no sense otherwise.
 final _repairs = <(RegExp, String Function(Match))>[
+  // Ten thousand is typed in several ways: `មុឺន`, `មឺុន`, `មឺន`.
+  (RegExp('(?<!\u17D2)ម(?:ុឺ|ឺុ|ឺ៉|៊ឺ|ឺ)ន$_wordEnd'), (_) => 'ម៉ឺន'),
+  (RegExp('($_one) *ពាន$_wordEnd'), (m) => '${m[1]} ពាន់'),
+  // No word, but it sounds like `ពីរ`.
+  (RegExp('ប៉ី *(?=$_size)'), (_) => 'ពីរ '),
+  // `25 000`, but not a part of a phone number.
+  (RegExp(r'(?<![\d.,] ?)([1-9]\d{0,2}) 000(?! ?\d)'), (m) => '${m[1]}000'),
+  // Nobody says សិប without the word before it, so that was a ten.
+  (RegExp('ផា *សិប'), (_) => 'ហាសិប'),
+  (RegExp('(?:ហប់|ផុក|ផឹក) *សិប'), (_) => 'ហុកសិប'),
+  (RegExp('ជិត *សិប'), (_) => 'ចិតសិប'),
+  (RegExp('(?<!ប៉)ពែត *សិប'), (_) => 'ប៉ែតសិប'),
+  (RegExp('ការ *សិប'), (_) => 'កៅសិប'),
   // `ប៉ែត សិប` is one word.
   (RegExp('(${_any(_shortTens.keys)}) +សិប'), (m) => '${m[1]}សិប'),
   // `មួយ មិន ប្រាំ ពាន់`, `បួន មាន់ ពីរ ពាន់`, `ពីរ មិន រៀល`: a size is
@@ -206,11 +223,12 @@ List<_Number> _numbers(String line) {
   final run = <_Word>[];
 
   void close() {
-    if (run.isNotEmpty && _isNumber(line, run)) {
+    for (final part in _parts(line, run)) {
+      if (!_isNumber(line, part)) continue;
       result.add((
-        value: _value(run),
-        start: run.first.start,
-        end: run.last.end,
+        value: _value(part),
+        start: part.first.start,
+        end: part.last.end,
       ));
     }
     run.clear();
@@ -255,10 +273,54 @@ List<_Number> _numbers(String line) {
   return _withCents(line, result);
 }
 
+/// Sizes only go down within a number, except before `លាន`. Where they do not,
+/// the next number starts: `មួយពាន់ ពីរពាន់` is 1000 and 2000. Bare words are
+/// a list then: `រយ ដប់ ពាន់ ម៉ឺន`.
+List<List<_Word>> _parts(String line, List<_Word> run) {
+  if (run.isEmpty) return const [];
+  final parts = <List<_Word>>[[]];
+  // Where the words of the next size begin in the last part.
+  var next = 0;
+  num thousands = double.infinity;
+  var hasHundred = false;
+  for (final word in run) {
+    parts.last.add(word);
+    if (word.kind != _Kind.size) continue;
+    final isHundred = word.value == 100;
+    if (isHundred
+        ? hasHundred
+        : word.value >= thousands && word.value != 1000000) {
+      final rest = parts.last.sublist(next);
+      parts.last.removeRange(next, parts.last.length);
+      parts.add(rest);
+    }
+    hasHundred = isHundred;
+    if (!isHundred) thousands = word.value;
+    next = parts.last.length;
+  }
+  final isList =
+      parts.length > 1 &&
+      run.every((it) => it.kind == _Kind.size || it.kind == _Kind.ten);
+  return isList
+      ? [
+          for (final word in run) [word],
+        ]
+      : parts;
+}
+
 /// Whether [word], straight after [run], is part of the same number.
 bool _joins(String line, List<_Word> run, _Word word, List<_Word> all, int i) {
   final last = run.last;
-  if (word.kind == _Kind.digits) return false;
+  if (word.kind == _Kind.digits) {
+    // `2 ម៉ឺន 5 ពាន់`: the next size has to be smaller.
+    if (last.kind != _Kind.size || i + 1 >= all.length) return false;
+    final next = all[i + 1];
+    return next.kind == _Kind.size &&
+        next.value < last.value &&
+        word.value > 0 &&
+        word.value < 10 &&
+        line.substring(word.end, next.start).trim().isEmpty;
+  }
   if (last.kind == _Kind.digits) {
     return word.kind == _Kind.size || _endsTen(line, run, all, i);
   }
@@ -323,17 +385,36 @@ bool _isNumber(String line, List<_Word> run) {
   final after = line.substring(run.last.end);
   final isMoney = ['រៀល', ..._dollars].any(after.trimLeft().startsWith);
   if (_unclear(before, first)) return false;
+  final startsWord = before.isEmpty || ' ,'.contains(before[before.length - 1]);
+  final endsWord = after.isEmpty || after.startsWith(RegExp('[ ។៕!?.,]'));
   if (run.length == 1 && first.kind != _Kind.digits) {
-    if (first.kind == _Kind.size) return isMoney;
+    // `ភាគ រយ` is percent, `រាប់ ពាន់` is thousands of them.
+    if (first.kind == _Kind.size) {
+      return isMoney || startsWord && endsWord && !_noAmount.hasMatch(before);
+    }
     // A lone `មួយ` is mostly "a", and the others are other words.
     if (first.kind != _Kind.one && first.kind != _Kind.ten) return false;
-    if (first.kind == _Kind.one && first.value == 1) return isMoney;
+    if (first.kind == _Kind.one && first.value == 1) {
+      return isMoney || _onlyNumbers(line);
+    }
   }
   if (run.any((it) => it.kind == _Kind.size)) return true;
   // Without a size word it can be a part of another word, such as ប្រាំង.
-  final startsWord = before.isEmpty || before.endsWith(' ');
-  final endsWord = after.isEmpty || after.startsWith(RegExp('[ ។៕!?.,]'));
   return endsWord && startsWord || _units.any(after.startsWith);
+}
+
+final _noAmount = RegExp(r'(?:ភាគ|រាប់) *$');
+
+/// Whether someone only counts: then `មួយ` is 1 too.
+bool _onlyNumbers(String line) {
+  var end = 0;
+  final between = StringBuffer();
+  for (final word in _find(line)) {
+    between.write(line.substring(end, word.start));
+    end = word.end;
+  }
+  between.write(line.substring(end));
+  return RegExp(r'^[ ,.។]*$').hasMatch(between.toString());
 }
 
 /// `បួន ដុល្លារ ម្ភៃប្រាំ សេន` is 4.25 dollars. A value that is not a number
