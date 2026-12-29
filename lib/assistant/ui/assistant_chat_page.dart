@@ -11,6 +11,7 @@ import 'package:jabhouy/assistant/models/assistant_answer.dart';
 import 'package:jabhouy/assistant/ui/assistant_actions.dart';
 import 'package:jabhouy/assistant/ui/assistant_chat_cubit.dart';
 import 'package:jabhouy/assistant/ui/mark_paid_sheet.dart';
+import 'package:jabhouy/assistant/ui/mic_test_page.dart';
 import 'package:jabhouy/credit/credit.dart';
 import 'package:jabhouy/membership/membership.dart';
 import 'package:jabhouy/notebook/notebook.dart';
@@ -330,15 +331,24 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
             ),
           ],
         ),
-        ModelReady() => Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            onPressed: () => _removeModel(model),
-            child: Text(
-              l10n.assistantMicRemove(model.label, model.megabytes),
-              style: muted,
+        ModelReady() => Wrap(
+          children: [
+            TextButton(
+              onPressed: () => _removeModel(model),
+              child: Text(
+                l10n.assistantMicRemove(model.label, model.megabytes),
+                style: muted,
+              ),
             ),
-          ),
+            TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => MicTestPage(offline: offline),
+                ),
+              ),
+              child: Text('Mic test', style: muted),
+            ),
+          ],
         ),
       },
     );
