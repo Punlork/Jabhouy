@@ -13,6 +13,13 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // sherpa-onnx (Kiri) publishes its Android library on GitHub only.
+        ivy {
+            url = 'https://github.com/k2-fsa/sherpa-onnx/releases/download'
+            patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
+            metadataSources { artifact() }
+            content { includeGroup 'com.k2fsa.sherpa' }
+        }
     }
 }
 

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jabhouy/app/injection/dependency_injection.dart';
 import 'package:jabhouy/assistant/data/assistant_server.dart';
+import 'package:jabhouy/assistant/data/offline_voice.dart';
 import 'package:jabhouy/assistant/data/voice_input.dart';
 import 'package:jabhouy/assistant/models/assistant_answer.dart';
 import 'package:jabhouy/assistant/ui/assistant_actions.dart';
@@ -42,6 +45,9 @@ Future<void> openAssistantChat(
             notebook: getIt<NotebookRepository>(),
             noteKinds: getIt<FeatureFlags>().isEnabled(Feature.notebookKinds),
           ),
+          offlineVoice: getIt<FeatureFlags>().isEnabled(Feature.offlineVoice)
+              ? OfflineVoice.instance
+              : null,
         ),
       ),
     ),
@@ -54,14 +60,31 @@ class AssistantChatPage extends StatefulWidget {
   const AssistantChatPage({
     required this.actions,
     this.autofocus = false,
+    this.offlineVoice,
     super.key,
   });
 
   final AssistantActions actions;
   final bool autofocus;
 
+  /// Adds the mics that need no internet; null where they are off.
+  final OfflineVoice? offlineVoice;
+
   @override
   State<AssistantChatPage> createState() => _AssistantChatPageState();
+}
+
+/// The mics being compared: Google on the phone, the seller's computer
+/// (24 Dec), or a model on the phone without internet (29 Dec).
+enum _Mic {
+  google,
+  computer,
+  kiri(OfflineModel.kiri),
+  krama(OfflineModel.krama);
+
+  const _Mic([this.model]);
+
+  final OfflineModel? model;
 }
 
 class _AssistantChatPageState extends State<AssistantChatPage> {
@@ -69,15 +92,46 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   late final _cubit = context.read<AssistantChatCubit>();
   bool _formOpen = false;
 
-  /// The two mics being compared (24 Dec): Google on the phone, or the
-  /// seller's computer. Kept while the app runs.
-  static bool _onComputer = false;
-  late final SpeechService _google = GoogleSpeechService();
-  late final SpeechService _computer = ComputerSpeechService(_cubit.transcribe);
+  /// Kept while the app runs.
+  static _Mic _picked = _Mic.google;
+  late final Map<_Mic, SpeechService> _services = {
+    _Mic.google: GoogleSpeechService(),
+    _Mic.computer: RecordedSpeechService(_cubit.transcribe),
+    if (widget.offlineVoice case final offline?)
+      for (final mic in _Mic.values)
+        if (mic.model case final model?)
+          mic: RecordedSpeechService((wav) => offline.write(model, wav)),
+  };
   Duration? _took;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.offlineVoice case final offline?) {
+      offline.addListener(_offlineChanged);
+      if (_picked.model case final model?) unawaited(offline.pick(model));
+    } else if (_picked.model != null) {
+      _picked = _Mic.google;
+    }
+  }
+
+  void _offlineChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _pick(_Mic mic) {
+    setState(() {
+      _picked = mic;
+      _took = null;
+    });
+    if (mic.model case final model?) {
+      unawaited(widget.offlineVoice?.pick(model));
+    }
+  }
+
+  @override
   void dispose() {
+    widget.offlineVoice?.removeListener(_offlineChanged);
     _text.dispose();
     super.dispose();
   }
@@ -145,9 +199,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
                           },
                         ),
                 ),
-                _voice(
-                  _input(busy: entries.isNotEmpty && entries.last.waiting),
-                ),
+                _voice(busy: entries.isNotEmpty && entries.last.waiting),
               ],
             ),
           ),
@@ -157,12 +209,15 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   }
 
   /// Which mic to use, above the field; only where voice input is on.
-  Widget _voice(Widget input) {
+  Widget _voice({required bool busy}) {
     final scope = VoiceScope.maybeOf(context);
     if (scope == null || defaultTargetPlatform != TargetPlatform.android) {
-      return input;
+      return _input(busy: busy);
     }
     final l10n = context.l10n;
+    final model = _picked.model;
+    final ready =
+        model == null || widget.offlineVoice?.state(model) is ModelReady;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -177,17 +232,15 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
                 size: 18,
                 color: context.tokens.textMuted,
               ),
-              for (final (label, onComputer) in [
-                ('Google', false),
-                (l10n.assistantMicComputer, true),
-              ])
+              for (final mic in _services.keys)
                 ChoiceChip(
-                  label: Text(label, style: AppTextTheme.label),
-                  selected: _onComputer == onComputer,
-                  onSelected: (_) => setState(() {
-                    _onComputer = onComputer;
-                    _took = null;
-                  }),
+                  label: Text(switch (mic) {
+                    _Mic.google => 'Google',
+                    _Mic.computer => l10n.assistantMicComputer,
+                    _ => mic.model!.label,
+                  }, style: AppTextTheme.label),
+                  selected: _picked == mic,
+                  onSelected: (_) => _pick(mic),
                 ),
               if (_took case final took?)
                 Text(
@@ -201,20 +254,96 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
             ],
           ),
         ),
+        if (model != null) _offlineModel(model),
         VoiceScope(
-          service: _onComputer ? _computer : _google,
+          service: _services[_picked]!,
           language: scope.language,
-          khmerOnly: _onComputer,
+          khmerOnly: _picked != _Mic.google,
+          notSent: model == null ? null : l10n.assistantMicFailed,
           onWritten: (took) {
             if (mounted) setState(() => _took = took);
           },
-          child: input,
+          child: _input(busy: busy, mic: ready),
         ),
       ],
     );
   }
 
-  Widget _input({required bool busy}) {
+  /// Download, how far it is, or take it off the phone again.
+  Widget _offlineModel(OfflineModel model) {
+    final offline = widget.offlineVoice!;
+    final l10n = context.l10n;
+    final muted = AppTextTheme.hint.copyWith(color: context.tokens.textMuted);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+      child: switch (offline.state(model)) {
+        null => const SizedBox.shrink(),
+        ModelMissing(:final failed) => Row(
+          children: [
+            Expanded(
+              child: Text(
+                failed
+                    ? l10n.assistantMicDownloadFailed
+                    : l10n.assistantMicMissing(model.label),
+                style: muted,
+              ),
+            ),
+            TextButton(
+              onPressed: offline.downloading
+                  ? null
+                  : () => offline.download(model),
+              child: Text(l10n.assistantMicDownload(model.megabytes)),
+            ),
+          ],
+        ),
+        ModelDownloading(:final done) => Row(
+          children: [
+            Expanded(child: LinearProgressIndicator(value: done)),
+            const SizedBox(width: 12),
+            Text('${(done * 100).floor()}%', style: muted),
+            IconButton(
+              tooltip: l10n.cancel,
+              onPressed: () => offline.cancelDownload(model),
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ],
+        ),
+        ModelReady() => Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: () => _removeModel(model),
+            child: Text(
+              l10n.assistantMicRemove(model.label, model.megabytes),
+              style: muted,
+            ),
+          ),
+        ),
+      },
+    );
+  }
+
+  Future<void> _removeModel(OfflineModel model) async {
+    final l10n = context.l10n;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(l10n.assistantMicRemove(model.label, model.megabytes)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+    if (sure ?? false) await widget.offlineVoice!.remove(model);
+  }
+
+  Widget _input({required bool busy, bool mic = true}) {
     final l10n = context.l10n;
     final t = context.tokens;
     return Container(
@@ -235,10 +364,12 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
               decoration: InputDecoration(
                 counterText: '',
                 hintText: l10n.assistantHint,
-                suffixIcon: MicButton(
-                  fieldLabel: l10n.assistantTitle,
-                  controller: _text,
-                ),
+                suffixIcon: mic
+                    ? MicButton(
+                        fieldLabel: l10n.assistantTitle,
+                        controller: _text,
+                      )
+                    : null,
               ),
             ),
           ),

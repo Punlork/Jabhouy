@@ -1481,6 +1481,29 @@ class AppLocalizationsKm extends AppLocalizations {
   }
 
   @override
+  String assistantMicMissing(String name) {
+    return '$name មិនទាន់មានក្នុងទូរស័ព្ទនេះទេ។';
+  }
+
+  @override
+  String assistantMicDownload(int megabytes) {
+    return 'ទាញយក $megabytes MB';
+  }
+
+  @override
+  String get assistantMicDownloadFailed =>
+      'ការទាញយកបានឈប់។ សូមព្យាយាមម្តងទៀត ដើម្បីបន្ត។';
+
+  @override
+  String assistantMicRemove(String name, int megabytes) {
+    return 'លុប $name ចេញពីទូរស័ព្ទនេះ ($megabytes MB)';
+  }
+
+  @override
+  String get assistantMicFailed =>
+      'បំប្លែងសំឡេងជាអក្សរមិនបានទេ។ សូមព្យាយាមម្តងទៀត។';
+
+  @override
   String get assistantMissingPrice => 'តម្លៃប៉ុន្មាន?';
 
   @override

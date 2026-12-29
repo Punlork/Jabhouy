@@ -18,6 +18,7 @@ class VoiceScope extends InheritedWidget {
     this.language,
     this.khmerOnly = false,
     this.onWritten,
+    this.notSent,
     super.key,
   });
 
@@ -31,6 +32,10 @@ class VoiceScope extends InheritedWidget {
 
   /// See [DictationSession.onWritten].
   final ValueChanged<Duration>? onWritten;
+
+  /// What to say when [service] lost the words; null for the usual one,
+  /// about the computer.
+  final String? notSent;
 
   static VoiceScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<VoiceScope>();
@@ -133,7 +138,7 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
     showErrorSnackBar(context, switch (problem) {
       DictationProblem.unavailable => l10n.voiceUnavailable,
       DictationProblem.languageMissing => l10n.voiceLanguageMissing,
-      DictationProblem.notSent => l10n.voiceNotSent,
+      DictationProblem.notSent => _scope?.notSent ?? l10n.voiceNotSent,
     });
   }
 

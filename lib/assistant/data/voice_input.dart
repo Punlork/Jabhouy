@@ -55,10 +55,10 @@ final class GoogleSpeechService extends _NativeMic {
       _NativeMic._channel.invokeMethod<void>(discard ? 'cancel' : 'stop');
 }
 
-/// Records, then has the seller's own computer write it down: the words
-/// come all at once after stop.
-final class ComputerSpeechService extends _NativeMic {
-  ComputerSpeechService(this._transcribe);
+/// Records, then has something else write it down (the seller's computer, or
+/// a model on the phone): the words come all at once after stop.
+final class RecordedSpeechService extends _NativeMic {
+  RecordedSpeechService(this._transcribe);
 
   /// 16 kHz mono WAV in, words out.
   final Future<String> Function(Uint8List wav) _transcribe;

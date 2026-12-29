@@ -11,6 +11,7 @@ import org.json.JSONObject
 
 class MainActivity: FlutterActivity() {
     private var voice: VoiceInput? = null
+    private var offlineVoice: OfflineVoice? = null
 
     override fun onStart() {
         super.onStart()
@@ -25,6 +26,7 @@ class MainActivity: FlutterActivity() {
 
     override fun onDestroy() {
         voice?.close()
+        offlineVoice?.close()
         NotificationTrackingBridge.setFlutterAppForeground(false)
         super.onDestroy()
     }
@@ -41,6 +43,7 @@ class MainActivity: FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         voice = VoiceInput(this, flutterEngine.dartExecutor.binaryMessenger)
+        offlineVoice = OfflineVoice(this, flutterEngine.dartExecutor.binaryMessenger)
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

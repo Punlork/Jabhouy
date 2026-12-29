@@ -1972,6 +1972,43 @@
       }
     }
   },
+  "assistantMicMissing": "{name} is not on this phone yet.",
+  "@assistantMicMissing": {
+    "description": "A speech model that works without internet has to be downloaded first",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantMicDownload": "Download {megabytes} MB",
+  "@assistantMicDownload": {
+    "placeholders": {
+      "megabytes": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantMicDownloadFailed": "The download stopped. Try again to go on.",
+  "@assistantMicDownloadFailed": {
+    "description": "It goes on where it stopped"
+  },
+  "assistantMicRemove": "Remove {name} from this phone ({megabytes} MB)",
+  "@assistantMicRemove": {
+    "description": "Button, and the question before a downloaded speech model is deleted",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "megabytes": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantMicFailed": "Couldn't turn that into words. Try again.",
+  "@assistantMicFailed": {
+    "description": "A speech model on the phone failed"
+  },
   "assistantMissingPrice": "What price?",
   "@assistantMissingPrice": {
     "description": "A price is needed to add or change an item"

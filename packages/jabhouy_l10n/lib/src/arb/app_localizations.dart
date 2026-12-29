@@ -2819,6 +2819,36 @@ abstract class AppLocalizations {
   /// **'{seconds} s'**
   String assistantMicTook(String seconds);
 
+  /// A speech model that works without internet has to be downloaded first
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is not on this phone yet.'**
+  String assistantMicMissing(String name);
+
+  /// No description provided for @assistantMicDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download {megabytes} MB'**
+  String assistantMicDownload(int megabytes);
+
+  /// It goes on where it stopped
+  ///
+  /// In en, this message translates to:
+  /// **'The download stopped. Try again to go on.'**
+  String get assistantMicDownloadFailed;
+
+  /// Button, and the question before a downloaded speech model is deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from this phone ({megabytes} MB)'**
+  String assistantMicRemove(String name, int megabytes);
+
+  /// A speech model on the phone failed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t turn that into words. Try again.'**
+  String get assistantMicFailed;
+
   /// A price is needed to add or change an item
   ///
   /// In en, this message translates to:

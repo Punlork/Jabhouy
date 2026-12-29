@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/native.dart';
@@ -71,7 +72,11 @@ void main() {
   Future<List<Credit>> unpaid(WidgetTester tester) =>
       real(tester, () => credits.watchCredits().first);
 
-  Future<void> open(WidgetTester tester, {bool voice = false}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    bool voice = false,
+    OfflineVoice? offline,
+  }) async {
     final db = AppDatabase(NativeDatabase.memory());
     final connectivity = _Connectivity();
     when(() => connectivity.isOnline).thenAnswer((_) async => false);
@@ -143,6 +148,7 @@ void main() {
                   items: items,
                   notebook: notebook,
                 ),
+                offlineVoice: offline,
               );
               return voice
                   ? VoiceScope(service: DeviceSpeechService(), child: page)
@@ -807,6 +813,105 @@ void main() {
     await settle(tester);
     expect(field(), 'ដារា ជំពាក់');
     expect(asked, isEmpty);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('a mic without internet is downloaded once, then writes', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    const mic = MethodChannel('jabhouy/voice');
+    const models = MethodChannel('jabhouy/offline_voice');
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(
+        mic,
+        (call) async => switch (call.method) {
+          'start' => true,
+          'stop' => Uint8List(4000),
+          _ => null,
+        },
+      );
+    final calls = <String>[];
+    var download = Completer<bool>();
+    Completer<String>? writing;
+    messenger.setMockMethodCallHandler(models, (call) async {
+      final args = call.arguments as Map<Object?, Object?>;
+      calls.add('${call.method} ${args['model']}');
+      return switch (call.method) {
+        'ready' => false,
+        'download' => await download.future,
+        'load' => true,
+        'write' => await writing!.future,
+        _ => null,
+      };
+    });
+    addTearDown(() {
+      messenger
+        ..setMockMethodCallHandler(mic, null)
+        ..setMockMethodCallHandler(models, null);
+    });
+    final mics = find.byIcon(Icons.mic_none_rounded);
+    String field() =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+    reply = (_) => {'type': 'not_offered'};
+    await open(tester, voice: true, offline: OfflineVoice.forTest());
+    await tester.tap(find.text('Krama'));
+    await settle(tester);
+    expect(find.text('Krama is not on this phone yet.'), findsOneWidget);
+    expect(mics, findsOneWidget, reason: 'the label only: nothing to tap yet');
+
+    await tester.tap(find.text('Download 384 MB'));
+    await tester.pump();
+    await messenger.handlePlatformMessage(
+      models.name,
+      models.codec.encodeMethodCall(
+        const MethodCall('progress', {'model': 'krama', 'value': 0.42}),
+      ),
+      (_) {},
+    );
+    await tester.pump();
+    expect(find.text('42%'), findsOneWidget);
+    download.completeError(PlatformException(code: 'failed'));
+    await settle(tester);
+    expect(find.textContaining('The download stopped'), findsOneWidget);
+
+    download = Completer()..complete(true);
+    await tester.tap(find.text('Download 384 MB'));
+    await settle(tester);
+    expect(calls.last, 'load krama');
+
+    writing = Completer()..complete('ដារា ជំពាក់');
+    await tester.tap(mics.last);
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.stop_rounded));
+    await settle(tester);
+    expect(calls.last, 'write krama');
+    expect(field(), 'ដារា ជំពាក់');
+    expect(asked, isEmpty, reason: 'never sent by itself');
+
+    writing = Completer();
+    await tester.tap(mics.last);
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.stop_rounded));
+    await settle(tester);
+    writing.completeError(PlatformException(code: 'failed'));
+    await settle(tester);
+    expect(find.textContaining('Try again.'), findsOneWidget);
+
+    // The message lies over the button until it goes.
+    await tester.pump(const Duration(seconds: 10));
+    await settle(tester);
+    await tester.tap(find.textContaining('Remove Krama'));
+    await settle(tester);
+    await tester.tap(find.text('Delete'));
+    await settle(tester);
+    expect(calls.last, 'remove krama');
+    expect(find.text('Krama is not on this phone yet.'), findsOneWidget);
+
+    // The mic picked is kept while the app runs: back for other tests.
+    await tester.tap(find.text('Google'));
+    await tester.pump();
     debugDefaultTargetPlatformOverride = null;
   });
 }

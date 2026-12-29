@@ -1503,6 +1503,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String assistantMicMissing(String name) {
+    return '$name is not on this phone yet.';
+  }
+
+  @override
+  String assistantMicDownload(int megabytes) {
+    return 'Download $megabytes MB';
+  }
+
+  @override
+  String get assistantMicDownloadFailed =>
+      'The download stopped. Try again to go on.';
+
+  @override
+  String assistantMicRemove(String name, int megabytes) {
+    return 'Remove $name from this phone ($megabytes MB)';
+  }
+
+  @override
+  String get assistantMicFailed => 'Couldn\'t turn that into words. Try again.';
+
+  @override
   String get assistantMissingPrice => 'What price?';
 
   @override

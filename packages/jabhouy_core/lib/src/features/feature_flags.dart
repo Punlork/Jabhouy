@@ -57,6 +57,11 @@ enum Feature {
   /// server (`ASSISTANT_URL`; without it the button stays hidden). Off in
   /// production until the server is ready for every shop.
   assistant,
+
+  /// Kiri and Krama in Ask Jabhouy: speech written down on the phone,
+  /// without internet, to compare with Google. Brings large native
+  /// libraries, so build.gradle leaves them out when it is off.
+  offlineVoice,
 }
 
 /// Answers whether a [Feature] is on.
@@ -101,6 +106,8 @@ final class BuildTimeFeatureFlags implements FeatureFlags {
         Feature.notebookCustomer =>
           const bool.fromEnvironment('FEATURE_NOTEBOOK_CUSTOMER'),
         Feature.assistant => const bool.fromEnvironment('FEATURE_ASSISTANT'),
+        Feature.offlineVoice =>
+          const bool.fromEnvironment('FEATURE_OFFLINE_VOICE'),
       };
 }
 
