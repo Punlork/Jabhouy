@@ -21,6 +21,7 @@ export 'src/upload/upload_bloc.dart';
 export 'src/utils/overlay_loading.dart';
 export 'src/utils/snack_bar.dart';
 export 'src/voice/dictation.dart';
+export 'src/voice/heard_numbers.dart';
 export 'src/voice/mic_button.dart';
 export 'src/voice/speech_service.dart';
 export 'src/voice/text_insert.dart';

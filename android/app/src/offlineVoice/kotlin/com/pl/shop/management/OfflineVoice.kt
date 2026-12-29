@@ -11,14 +11,9 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executors
 
-/** Writes down 16 kHz mono sound, on this phone. */
-interface Recognizer : AutoCloseable {
-    fun write(sound: FloatArray): String
-}
-
 /**
- * Speech to text without internet, to compare with Google: Kiri (small) and Krama (large).
- * The models are not in the app; each is downloaded once, when the seller asks for it.
+ * Speech to text without internet, to compare with Google: Kiri, a small model.
+ * It is not in the app; it is downloaded once, when the seller asks for it.
  */
 class OfflineVoice(context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "jabhouy/offline_voice")
@@ -31,12 +26,14 @@ class OfflineVoice(context: Context, messenger: BinaryMessenger) {
     @Volatile private var download: ModelDownload? = null
 
     // Only touched on [writer].
-    private var loaded: Pair<String, Recognizer>? = null
+    private var loaded: Kiri? = null
 
     init {
+        // Krama, a second model until 29 Dec 2026, left 384 MB on the phones that had it.
+        downloader.execute { runCatching { File(root, "krama").deleteRecursively() } }
         channel.setMethodCallHandler { call, result ->
-            val model = VoiceModel.all[call.argument<String>("model")]
-            if (model == null) {
+            val model = VoiceModel.kiri
+            if (call.argument<String>("model") != model.name) {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
@@ -61,7 +58,7 @@ class OfflineVoice(context: Context, messenger: BinaryMessenger) {
                     result.success(null)
                 }
                 "remove" -> writer.run(result) {
-                    if (loaded?.first == model.name) unload()
+                    unload()
                     folder.deleteRecursively()
                 }
                 // Loading takes a moment, so it starts when the model is picked.
@@ -69,9 +66,20 @@ class OfflineVoice(context: Context, messenger: BinaryMessenger) {
                     load(model, folder)
                     true
                 }
-                "write" -> {
-                    val wav = call.argument<ByteArray>("wav") ?: ByteArray(0)
-                    writer.run(result) { load(model, folder).write(floats(wav)) }
+                // While the seller talks: a piece of sound in, all words so far out.
+                "hear" -> {
+                    val sound = call.argument<ByteArray>("sound") ?: ByteArray(0)
+                    val first = call.argument<Boolean>("first") == true
+                    writer.run(result) {
+                        val kiri = load(model, folder)
+                        if (first) kiri.forget()
+                        kiri.hear(floats(sound))
+                    }
+                }
+                "finish" -> writer.run(result) { loaded?.finish() ?: "" }
+                "forget" -> writer.run(result) {
+                    loaded?.forget()
+                    null
                 }
                 else -> result.notImplemented()
             }
@@ -95,19 +103,14 @@ class OfflineVoice(context: Context, messenger: BinaryMessenger) {
         }
     }
 
-    private fun load(model: VoiceModel, folder: File): Recognizer {
-        loaded?.let { (name, recognizer) -> if (name == model.name) return recognizer }
-        // Krama needs a lot of memory: never two at once.
-        unload()
+    private fun load(model: VoiceModel, folder: File): Kiri {
+        loaded?.let { return it }
         check(model.isIn(folder)) { "${model.name} is not on this phone" }
-        return when (model) {
-            VoiceModel.kiri -> Kiri(folder)
-            else -> Krama(folder)
-        }.also { loaded = model.name to it }
+        return Kiri(folder).also { loaded = it }
     }
 
     private fun unload() {
-        loaded?.second?.close()
+        loaded?.close()
         loaded = null
     }
 
@@ -119,10 +122,9 @@ class OfflineVoice(context: Context, messenger: BinaryMessenger) {
         writer.shutdown()
     }
 
-    /** The samples of VoiceInput's WAV: 16-bit, after a 44-byte header. */
-    private fun floats(wav: ByteArray): FloatArray {
-        if (wav.size <= 44) return FloatArray(0)
-        val shorts = ByteBuffer.wrap(wav, 44, wav.size - 44).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+    /** 16-bit samples, as VoiceInput sends them. */
+    private fun floats(sound: ByteArray): FloatArray {
+        val shorts = ByteBuffer.wrap(sound).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
         return FloatArray(shorts.remaining()) { shorts.get(it) / 32768f }
     }
 }

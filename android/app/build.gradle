@@ -100,17 +100,13 @@ android {
             : 'src/noIncome/kotlin'
         main.java.srcDirs += bankSyncDir
         main.kotlin.srcDirs += bankSyncDir
-        // Speech written down on the phone (Kiri, Krama): the same split, so
-        // builds without the flag carry neither of its native libraries.
+        // Speech written down on the phone (Kiri): the same split, so builds
+        // without the flag do not carry its native library.
         def offlineVoiceDir = isFeatureEnabled('FEATURE_OFFLINE_VOICE')
             ? 'src/offlineVoice/kotlin'
             : 'src/noOfflineVoice/kotlin'
         main.java.srcDirs += offlineVoiceDir
         main.kotlin.srcDirs += offlineVoiceDir
-        if (isFeatureEnabled('FEATURE_OFFLINE_VOICE')) {
-            test.java.srcDirs += 'src/offlineVoiceTest/kotlin'
-            test.kotlin.srcDirs += 'src/offlineVoiceTest/kotlin'
-        }
     }
 
     defaultConfig {
@@ -209,8 +205,8 @@ android {
         }
     }
 
-    // Only the 32-bit x86 part of sherpa-onnx has its own libonnxruntime.so,
-    // which clashes with Krama's. Flutter does not run on it anyway.
+    // Flutter does not run on 32-bit x86, so sherpa-onnx's libraries for it
+    // would only make the app bigger.
     if (isFeatureEnabled('FEATURE_OFFLINE_VOICE')) {
         packaging {
             jniLibs {
@@ -246,15 +242,8 @@ dependencies {
         implementation "androidx.work:work-runtime-ktx:2.10.0"
     }
     if (isFeatureEnabled('FEATURE_OFFLINE_VOICE')) {
-        // Kiri. ONNX Runtime is inside its one library: the usual AAR ships its
-        // own libonnxruntime.so, which clashes with the one Krama needs.
+        // Kiri. The one with ONNX Runtime inside its one library.
         implementation "com.k2fsa.sherpa:sherpa-onnx-static-link-onnxruntime:2.0.4@aar"
-        // Krama.
-        implementation "com.microsoft.onnxruntime:onnxruntime-android:1.32.0"
-        // The same runtime for this computer, to check Krama without a phone.
-        testImplementation "com.microsoft.onnxruntime:onnxruntime:1.32.0"
-        testImplementation "org.json:json:20240303"
-        testImplementation "junit:junit:4.13.2"
     }
     implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-common'

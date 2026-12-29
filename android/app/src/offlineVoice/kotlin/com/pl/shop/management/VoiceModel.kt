@@ -28,16 +28,6 @@ class VoiceModel(val name: String, private val repo: String, private val commit:
                 Part("tokens.txt", 6972, "c262f1267620b7ce26783c230f51287aaaeb0607a477f9008bd0702b008aad39"),
             ),
         )
-        val krama = VoiceModel(
-            "krama", "Nukthean/krama-asr-khmer-onnx", "9554f6e80d9055bb0ee19686fc6bb51f306442e4",
-            listOf(
-                Part("encoder.int8.onnx", 355974015, "9f7e20cb46c9a5a379be1b16a29670fa6525be156f317ab6abbe42df815c418e"),
-                Part("decoder.int8.onnx", 27637990, "75e23b003b41cf666d59851e8633a4e10618bda29868ea62401489b6ce259357"),
-                Part("logmel_params.npz", 133384, "1451d9bd2fb54b0d9e09e1c28a1b1f1835c36bc057a595c1acb8022066f0fd95"),
-                Part("vocab.json", 86951, "57f66045dd13336adaf64c6d6ca5015700e571ac4106ba3b1c6442fd16624a71"),
-            ),
-        )
-        val all = listOf(kiri, krama).associateBy { it.name }
     }
 }
 

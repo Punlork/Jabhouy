@@ -2009,6 +2009,10 @@
   "@assistantMicFailed": {
     "description": "A speech model on the phone failed"
   },
+  "assistantMicFixNumbers": "Fix numbers",
+  "@assistantMicFixNumbers": {
+    "description": "Switch: number words that a speech model on the phone wrote become digits"
+  },
   "assistantMissingPrice": "What price?",
   "@assistantMissingPrice": {
     "description": "A price is needed to add or change an item"

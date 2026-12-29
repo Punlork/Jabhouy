@@ -18,6 +18,10 @@ abstract base class _NativeMic implements SpeechService {
 
   bool get _records;
 
+  /// The recording comes in pieces, to [_heard], while it goes on.
+  bool get _live => false;
+  void _heard(Uint8List sound) {}
+
   @override
   Future<bool> start({
     required String localeId,
@@ -30,6 +34,7 @@ abstract base class _NativeMic implements SpeechService {
     _channel.setMethodCallHandler(_event);
     _onEvent = (event, value) => switch (event) {
       'text' => onText(value! as String),
+      'sound' => _heard(value! as Uint8List),
       'phrase' => onPhraseDone?.call(),
       'level' => onLevel(value! as double),
       'languageMissing' => onLanguageMissing?.call(),
@@ -40,6 +45,7 @@ abstract base class _NativeMic implements SpeechService {
       'id': ++_id,
       'locale': localeId,
       'record': _records,
+      'live': _live,
     });
     return started ?? false;
   }
@@ -55,8 +61,8 @@ final class GoogleSpeechService extends _NativeMic {
       _NativeMic._channel.invokeMethod<void>(discard ? 'cancel' : 'stop');
 }
 
-/// Records, then has something else write it down (the seller's computer, or
-/// a model on the phone): the words come all at once after stop.
+/// Records, then has the seller's computer write it down: the words come all
+/// at once after stop.
 final class RecordedSpeechService extends _NativeMic {
   RecordedSpeechService(this._transcribe);
 
@@ -98,4 +104,102 @@ final class RecordedSpeechService extends _NativeMic {
     final text = await _transcribe(wav);
     if (text.isNotEmpty) onText(text);
   }
+}
+
+/// A model on the phone (Kiri) that writes while the seller talks: the words
+/// appear as they are said.
+final class LiveSpeechService extends _NativeMic {
+  LiveSpeechService({
+    required this.hear,
+    required this.finish,
+    required this.forget,
+  });
+
+  /// The next piece of sound, 16 kHz mono; gives all words so far. `first`
+  /// starts anew.
+  final Future<String> Function(Uint8List sound, {required bool first}) hear;
+
+  /// Gives all words, after the last piece.
+  final Future<String> Function() finish;
+
+  /// Nothing more is wanted.
+  final Future<void> Function() forget;
+
+  _LiveListen? _listen;
+
+  @override
+  bool get _records => true;
+
+  @override
+  bool get _live => true;
+
+  @override
+  Future<bool> start({
+    required String localeId,
+    required void Function(String text) onText,
+    required void Function(double level) onLevel,
+    required void Function() onStopped,
+    void Function()? onLanguageMissing,
+    void Function()? onPhraseDone,
+  }) {
+    _listen = _LiveListen(onText);
+    return super.start(
+      localeId: localeId,
+      onText: onText,
+      onLevel: onLevel,
+      onStopped: onStopped,
+    );
+  }
+
+  @override
+  void _heard(Uint8List sound) {
+    final listen = _listen;
+    if (listen == null || listen.error != null) return;
+    final first = !listen.heard;
+    listen.heard = true;
+    unawaited(_write(listen, sound, first: first));
+  }
+
+  Future<void> _write(
+    _LiveListen listen,
+    Uint8List sound, {
+    required bool first,
+  }) async {
+    try {
+      final text = await hear(sound, first: first);
+      if (identical(_listen, listen) && text.isNotEmpty) listen.onText(text);
+    } on Exception catch (e) {
+      // Told at the end: what was said is lost.
+      listen.error ??= e;
+    }
+  }
+
+  @override
+  Future<void> stop({bool discard = false}) async {
+    final listen = _listen;
+    if (discard) {
+      _listen = null;
+      await _NativeMic._channel.invokeMethod<void>('cancel');
+      if (listen != null && listen.heard) await forget();
+      return;
+    }
+    // The last piece comes in before this is over.
+    await _NativeMic._channel.invokeMethod<void>('stop');
+    if (listen == null || !listen.heard) return;
+    try {
+      final text = await finish();
+      if (listen.error case final error?) throw error;
+      if (identical(_listen, listen) && text.isNotEmpty) listen.onText(text);
+    } finally {
+      if (identical(_listen, listen)) _listen = null;
+    }
+  }
+}
+
+class _LiveListen {
+  _LiveListen(this.onText);
+
+  final void Function(String text) onText;
+  bool heard = false;
+  Exception? error;
 }

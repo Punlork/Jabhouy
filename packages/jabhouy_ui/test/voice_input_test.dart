@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
+import 'package:jabhouy_ui/src/voice/spoken_numbers.dart';
 
 /// A speech engine the test talks through: [say] is the transcript of the
 /// current listen, [pause] is the engine stopping on its own.
@@ -420,6 +421,34 @@ void main() {
       expect(s.listening, isFalse);
       expect(field.text, 'rice');
       expect(problems, [DictationProblem.languageMissing]);
+    });
+
+    test('a new way to write numbers: the last words again, unless the field '
+        'was changed since', () async {
+      String asHeard(String words) => words;
+      final s = session(text: 'ទឹក');
+      await s.start();
+      speech.say('ពីរម៉ឺន');
+      // While listening it waits for the next words.
+      s.numbers = asHeard;
+      expect(field.text, 'ទឹក 20000');
+      await s.stop();
+      s.numbers = normalizeSpokenNumbers;
+      expect(field.text, 'ទឹក 20000');
+      s.numbers = asHeard;
+      expect(field.text, 'ទឹក ពីរម៉ឺន', reason: 'only this round changes');
+      expect(changes.last, field.text);
+
+      field.text = 'ទឹក ពីរម៉ឺន រៀល';
+      s.numbers = normalizeSpokenNumbers;
+      expect(field.text, 'ទឹក ពីរម៉ឺន រៀល');
+
+      // ✕: the words are gone for good.
+      await s.start();
+      speech.say('ប្រាំពាន់');
+      await s.cancel();
+      s.numbers = asHeard;
+      expect(field.text, 'ទឹក ពីរម៉ឺន រៀល');
     });
   });
 

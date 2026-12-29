@@ -3,8 +3,7 @@ import 'package:flutter/services.dart';
 
 /// A speech model that runs on the phone, without internet.
 enum OfflineModel {
-  kiri('Kiri', 27),
-  krama('Krama', 384);
+  kiri('Kiri', 27);
 
   const OfflineModel(this.label, this.megabytes);
 
@@ -71,8 +70,11 @@ class OfflineVoice extends ChangeNotifier {
     _set(model, ModelDownloading(args['value']! as double));
   }
 
-  Future<T?> _call<T>(String method, OfflineModel model, [Uint8List? wav]) =>
-      _channel.invokeMethod<T>(method, {'model': model.name, 'wav': ?wav});
+  Future<T?> _call<T>(
+    String method,
+    OfflineModel model, [
+    Map<String, Object> more = const {},
+  ]) => _channel.invokeMethod<T>(method, {'model': model.name, ...more});
 
   /// The seller picked [model]: looks whether it is here, and gets it ready
   /// so the first words do not wait for it.
@@ -119,7 +121,19 @@ class OfflineVoice extends ChangeNotifier {
     _set(model, const ModelMissing());
   }
 
-  /// 16 kHz mono WAV in, words out.
-  Future<String> write(OfflineModel model, Uint8List wav) async =>
-      await _call<String>('write', model, wav) ?? '';
+  /// The next piece of what is said, 16 kHz mono in 16 bits: all words so
+  /// far. [first] starts anew.
+  Future<String> hear(
+    OfflineModel model,
+    Uint8List sound, {
+    required bool first,
+  }) async =>
+      await _call<String>('hear', model, {'sound': sound, 'first': first}) ??
+      '';
+
+  /// All words, after the last piece.
+  Future<String> finish(OfflineModel model) async =>
+      await _call<String>('finish', model) ?? '';
+
+  Future<void> forget(OfflineModel model) => _call<void>('forget', model);
 }

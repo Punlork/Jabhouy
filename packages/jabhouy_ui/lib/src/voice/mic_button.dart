@@ -8,6 +8,7 @@ import 'package:jabhouy_ui/src/theme/text_theme.dart';
 import 'package:jabhouy_ui/src/utils/snack_bar.dart';
 import 'package:jabhouy_ui/src/voice/dictation.dart';
 import 'package:jabhouy_ui/src/voice/speech_service.dart';
+import 'package:jabhouy_ui/src/voice/spoken_numbers.dart';
 
 /// Makes voice input available below it. The app puts one above the router
 /// only when `Feature.voiceInput` is on, so no scope means no mic buttons.
@@ -17,6 +18,7 @@ class VoiceScope extends InheritedWidget {
     required super.child,
     this.language,
     this.khmerOnly = false,
+    this.numbers = normalizeSpokenNumbers,
     this.onWritten,
     this.notSent,
     super.key,
@@ -30,6 +32,10 @@ class VoiceScope extends InheritedWidget {
   /// [service] knows no other language: no language tag.
   final bool khmerOnly;
 
+  /// See [DictationSession.numbers]. The same function on every build, not
+  /// a new closure: a change writes the last words again.
+  final String Function(String words) numbers;
+
   /// See [DictationSession.onWritten].
   final ValueChanged<Duration>? onWritten;
 
@@ -42,7 +48,9 @@ class VoiceScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(VoiceScope old) =>
-      service != old.service || language != old.language;
+      service != old.service ||
+      language != old.language ||
+      numbers != old.numbers;
 }
 
 /// Mic for a free-text field (never a number field). Tap: the words go
@@ -97,8 +105,17 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
     final changed =
         scope?.service != _scope?.service ||
         scope?.language != _scope?.language;
+    final newNumbers = scope?.numbers != _scope?.numbers;
     _scope = scope;
-    if (changed) _replaceSession();
+    if (changed) {
+      _replaceSession();
+    } else if (newNumbers) {
+      // It may change the field, which cannot be done during a build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final numbers = _scope?.numbers;
+        if (mounted && numbers != null) _session?.numbers = numbers;
+      });
+    }
   }
 
   @override
@@ -122,6 +139,7 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
             controller: widget.controller,
             language: scope.khmerOnly ? null : scope.language,
             maxLength: widget.maxLength,
+            numbers: scope.numbers,
             onChanged: (text) => widget.onChanged?.call(text),
             onProblem: _problem,
             onWritten: (took) => _scope?.onWritten?.call(took),

@@ -30,7 +30,7 @@ import kotlin.math.sqrt
 
 /**
  * The assistant's microphone, two ways: Google's recognizer kept open through pauses, or a
- * plain recording for the seller's own computer. Unlike the speech_to_text plugin it picks
+ * plain recording for the seller's own computer, or for a model on the phone while it goes on. Unlike the speech_to_text plugin it picks
  * Google's engine by name, always sends the language, and listens again at once.
  */
 class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
@@ -48,7 +48,7 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
                     val id = call.argument<Int>("id") ?: 0
                     result.success(
                         granted && if (call.argument<Boolean>("record") == true) {
-                            Recording(id).let { r -> r.start().also { ok -> if (ok) recording = r } }
+                            Recording(id, call.argument<Boolean>("live") == true).let { r -> r.start().also { ok -> if (ok) recording = r } }
                         } else {
                             Listen(id, call.argument<String>("locale") ?: "km-KH").let { l ->
                                 l.start().also { ok -> if (ok) listen = l }
@@ -56,7 +56,8 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
                         }
                     )
                 }
-                // The last words arrive before the answer; for a recording, the answer is the sound.
+                // The last words arrive before the answer; for a recording, the answer is the sound,
+                // unless that was sent live: then its last piece arrives before the answer.
                 "stop" -> {
                     val r = recording
                     val l = listen
@@ -255,8 +256,8 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
         override fun onEvent(eventType: Int, params: Bundle?) {}
     }
 
-    /** 16 kHz mono, in memory only. */
-    private inner class Recording(private val id: Int) {
+    /** 16 kHz mono, in memory only. [live] sends it on in pieces and keeps nothing. */
+    private inner class Recording(private val id: Int, private val live: Boolean) {
         private var recorder: AudioRecord? = null
         @Volatile private var done: ((ByteArray) -> Unit)? = null
 
@@ -295,16 +296,25 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
                     bytes.putShort(chunk[i])
                     sum += chunk[i].toDouble() * chunk[i]
                 }
-                if (sound.size() < MAX_BYTES) sound.write(bytes.array())
+                if (live || sound.size() < MAX_BYTES) sound.write(bytes.array())
+                if (live && sound.size() >= PIECE_BYTES) sendOn(sound)
                 val db = 20 * log10(max(sqrt(sum / n), 1.0) / 32768)
                 main.post { if (done == null) send(id, "level", ((db + 55) / 40).coerceIn(0.0, 1.0)) }
             }
             r.stop()
             r.release()
+            if (live) sendOn(sound)
             // The microphone was taken away: keep what there is until the seller taps stop.
             while (done == null) Thread.sleep(50)
             val result = wav(sound.toByteArray())
             main.post { done?.invoke(result) }
+        }
+
+        private fun sendOn(sound: ByteArrayOutputStream) {
+            if (sound.size() == 0) return
+            val piece = sound.toByteArray()
+            sound.reset()
+            main.post { send(id, "sound", piece) }
         }
 
         fun stop(then: (ByteArray) -> Unit) {
@@ -325,6 +335,9 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
         const val PAUSE = 10_000
         const val RATE = 16_000
         const val MAX_BYTES = 59 * RATE * 2
+
+        /** A fifth of a second: words follow the voice closely. */
+        const val PIECE_BYTES = RATE / 5 * 2
 
         // SpeechRecognizer's own names for these need Android 12.
         const val ERROR_LANGUAGE_NOT_SUPPORTED = 12

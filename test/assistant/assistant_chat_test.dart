@@ -822,17 +822,25 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     const mic = MethodChannel('jabhouy/voice');
     const models = MethodChannel('jabhouy/offline_voice');
+    var id = 0;
+    bool listening(MethodCall call) {
+      final args = call.arguments as Map<Object?, Object?>;
+      expect(args['live'], isTrue);
+      id = args['id']! as int;
+      return true;
+    }
+
     final messenger = tester.binding.defaultBinaryMessenger
       ..setMockMethodCallHandler(
         mic,
         (call) async => switch (call.method) {
-          'start' => true,
-          'stop' => Uint8List(4000),
+          'start' => listening(call),
           _ => null,
         },
       );
     final calls = <String>[];
     var download = Completer<bool>();
+    var words = '';
     Completer<String>? writing;
     messenger.setMockMethodCallHandler(models, (call) async {
       final args = call.arguments as Map<Object?, Object?>;
@@ -841,7 +849,8 @@ void main() {
         'ready' => false,
         'download' => await download.future,
         'load' => true,
-        'write' => await writing!.future,
+        'hear' => words,
+        'finish' => await writing!.future,
         _ => null,
       };
     });
@@ -851,22 +860,33 @@ void main() {
         ..setMockMethodCallHandler(models, null);
     });
     final mics = find.byIcon(Icons.mic_none_rounded);
+    Future<void> say() async {
+      await messenger.handlePlatformMessage(
+        mic.name,
+        mic.codec.encodeMethodCall(
+          MethodCall('sound', {'id': id, 'value': Uint8List(6400)}),
+        ),
+        (_) {},
+      );
+      await tester.pump();
+    }
+
     String field() =>
         tester.widget<TextField>(find.byType(TextField)).controller!.text;
 
     reply = (_) => {'type': 'not_offered'};
     await open(tester, voice: true, offline: OfflineVoice.forTest());
-    await tester.tap(find.text('Krama'));
+    await tester.tap(find.text('Kiri'));
     await settle(tester);
-    expect(find.text('Krama is not on this phone yet.'), findsOneWidget);
+    expect(find.text('Kiri is not on this phone yet.'), findsOneWidget);
     expect(mics, findsOneWidget, reason: 'the label only: nothing to tap yet');
 
-    await tester.tap(find.text('Download 384 MB'));
+    await tester.tap(find.text('Download 27 MB'));
     await tester.pump();
     await messenger.handlePlatformMessage(
       models.name,
       models.codec.encodeMethodCall(
-        const MethodCall('progress', {'model': 'krama', 'value': 0.42}),
+        const MethodCall('progress', {'model': 'kiri', 'value': 0.42}),
       ),
       (_) {},
     );
@@ -877,22 +897,41 @@ void main() {
     expect(find.textContaining('The download stopped'), findsOneWidget);
 
     download = Completer()..complete(true);
-    await tester.tap(find.text('Download 384 MB'));
+    await tester.tap(find.text('Download 27 MB'));
     await settle(tester);
-    expect(calls.last, 'load krama');
+    expect(calls.last, 'load kiri');
 
     writing = Completer()..complete('ដារា ជំពាក់');
     await tester.tap(mics.last);
     await tester.pump();
+    // Written while it is said, before stop.
+    words = 'ដារា';
+    await say();
+    expect(field(), 'ដារា');
+    words = 'ដារា ជំពា';
+    await say();
+    expect(field(), 'ដារា ជំពា');
     await tester.tap(find.byIcon(Icons.stop_rounded));
     await settle(tester);
-    expect(calls.last, 'write krama');
+    expect(calls.last, 'finish kiri');
     expect(field(), 'ដារា ជំពាក់');
     expect(asked, isEmpty, reason: 'never sent by itself');
+
+    // Thrown away: the words before it stay.
+    await tester.tap(mics.last);
+    await tester.pump();
+    words = 'អត់ទេ';
+    await say();
+    expect(field(), contains('អត់ទេ'));
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await settle(tester);
+    expect(calls.last, 'forget kiri');
+    expect(field(), 'ដារា ជំពាក់');
 
     writing = Completer();
     await tester.tap(mics.last);
     await tester.pump();
+    await say();
     await tester.tap(find.byIcon(Icons.stop_rounded));
     await settle(tester);
     writing.completeError(PlatformException(code: 'failed'));
@@ -902,16 +941,121 @@ void main() {
     // The message lies over the button until it goes.
     await tester.pump(const Duration(seconds: 10));
     await settle(tester);
-    await tester.tap(find.textContaining('Remove Krama'));
+    await tester.tap(find.textContaining('Remove Kiri'));
     await settle(tester);
     await tester.tap(find.text('Delete'));
     await settle(tester);
-    expect(calls.last, 'remove krama');
-    expect(find.text('Krama is not on this phone yet.'), findsOneWidget);
+    expect(calls.last, 'remove kiri');
+    expect(find.text('Kiri is not on this phone yet.'), findsOneWidget);
 
     // The mic picked is kept while the app runs: back for other tests.
     await tester.tap(find.text('Google'));
     await tester.pump();
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('the Fix numbers switch shows the same words both ways', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    const mic = MethodChannel('jabhouy/voice');
+    const models = MethodChannel('jabhouy/offline_voice');
+    const heard = 'ពីរ មិន មួយ ពាន់ រៀល';
+    var ready = false;
+    var id = 0;
+    bool listening(MethodCall call) {
+      final args = call.arguments as Map<Object?, Object?>;
+      expect(args['live'], isTrue);
+      id = args['id']! as int;
+      return true;
+    }
+
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(
+        mic,
+        (call) async => switch (call.method) {
+          'start' => listening(call),
+          _ => null,
+        },
+      )
+      ..setMockMethodCallHandler(
+        models,
+        (call) async => switch (call.method) {
+          'ready' => ready,
+          'load' => true,
+          'hear' || 'finish' => heard,
+          _ => null,
+        },
+      );
+    addTearDown(() {
+      messenger
+        ..setMockMethodCallHandler(mic, null)
+        ..setMockMethodCallHandler(models, null);
+    });
+    final fix = find.widgetWithText(FilterChip, 'Fix numbers');
+    String field() =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+    Future<void> flip() async {
+      await tester.tap(fix);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Future<void> dictate() async {
+      await tester.tap(find.byIcon(Icons.mic_none_rounded).last);
+      await tester.pump();
+      await messenger.handlePlatformMessage(
+        mic.name,
+        mic.codec.encodeMethodCall(
+          MethodCall('sound', {'id': id, 'value': Uint8List(6400)}),
+        ),
+        (_) {},
+      );
+      await tester.tap(find.byIcon(Icons.stop_rounded));
+      await settle(tester);
+    }
+
+    reply = (_) => {'type': 'not_offered'};
+    await open(tester, voice: true, offline: OfflineVoice.forTest());
+    expect(fix, findsNothing, reason: 'Google needs no switch');
+    await tester.tap(find.text('Kiri'));
+    await settle(tester);
+    expect(fix, findsNothing, reason: 'not on the phone yet');
+    ready = true;
+    await tester.tap(find.text('Kiri'));
+    await settle(tester);
+    expect(tester.widget<FilterChip>(fix).selected, isTrue);
+
+    await dictate();
+    expect(field(), '21000 រៀល');
+    await flip();
+    expect(field(), heard);
+    await flip();
+    expect(field(), '21000 រៀល');
+
+    // Typed since: the typing stays.
+    await tester.enterText(find.byType(TextField), '21000 រៀល ដារា');
+    await flip();
+    expect(field(), '21000 រៀល ដារា');
+
+    // Off when speaking: as it was written.
+    await tester.enterText(find.byType(TextField), '');
+    await dictate();
+    expect(field(), heard);
+
+    // Sent: nothing comes back into the empty field.
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await settle(tester);
+    expect(asked, hasLength(1));
+    expect(field(), isEmpty);
+    await flip();
+    expect(field(), isEmpty);
+
+    // Kept while the app runs: on again, and Google, for other tests.
+    expect(tester.widget<FilterChip>(fix).selected, isTrue);
+    await tester.tap(find.text('Google'));
+    await tester.pump();
+    expect(fix, findsNothing);
     debugDefaultTargetPlatformOverride = null;
   });
 }

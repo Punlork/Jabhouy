@@ -58,9 +58,9 @@ enum Feature {
   /// production until the server is ready for every shop.
   assistant,
 
-  /// Kiri and Krama in Ask Jabhouy: speech written down on the phone,
-  /// without internet, to compare with Google. Brings large native
-  /// libraries, so build.gradle leaves them out when it is off.
+  /// Kiri in Ask Jabhouy: speech written down on the phone, without
+  /// internet, to compare with Google. Brings a large native library, so
+  /// build.gradle leaves it out when it is off.
   offlineVoice,
 }
 
@@ -83,32 +83,32 @@ final class BuildTimeFeatureFlags implements FeatureFlags {
 
   @override
   bool isEnabled(Feature feature) => switch (feature) {
-        // `bool.fromEnvironment` only works as a `const` with a literal
-        // key, which is why each feature needs its own case.
-        Feature.income => const bool.fromEnvironment('FEATURE_INCOME'),
-        Feature.backgroundSync =>
-          const bool.fromEnvironment('FEATURE_BACKGROUND_SYNC'),
-        Feature.diagnostics =>
-          const bool.fromEnvironment('FEATURE_DIAGNOSTICS'),
-        Feature.googleSignIn =>
-          const bool.fromEnvironment('FEATURE_GOOGLE_SIGN_IN'),
-        Feature.serverShops =>
-          const bool.fromEnvironment('FEATURE_SERVER_SHOPS'),
-        Feature.barcodeScan =>
-          const bool.fromEnvironment('FEATURE_BARCODE_SCAN'),
-        Feature.voiceInput =>
-          const bool.fromEnvironment('FEATURE_VOICE_INPUT'),
-        Feature.userScopedApi =>
-          const bool.fromEnvironment('FEATURE_USER_SCOPED_API'),
-        Feature.notebook => const bool.fromEnvironment('FEATURE_NOTEBOOK'),
-        Feature.notebookKinds =>
-          const bool.fromEnvironment('FEATURE_NOTEBOOK_KINDS'),
-        Feature.notebookCustomer =>
-          const bool.fromEnvironment('FEATURE_NOTEBOOK_CUSTOMER'),
-        Feature.assistant => const bool.fromEnvironment('FEATURE_ASSISTANT'),
-        Feature.offlineVoice =>
-          const bool.fromEnvironment('FEATURE_OFFLINE_VOICE'),
-      };
+    // `bool.fromEnvironment` only works as a `const` with a literal
+    // key, which is why each feature needs its own case.
+    Feature.income => const bool.fromEnvironment('FEATURE_INCOME'),
+    Feature.backgroundSync => const bool.fromEnvironment(
+      'FEATURE_BACKGROUND_SYNC',
+    ),
+    Feature.diagnostics => const bool.fromEnvironment('FEATURE_DIAGNOSTICS'),
+    Feature.googleSignIn => const bool.fromEnvironment(
+      'FEATURE_GOOGLE_SIGN_IN',
+    ),
+    Feature.serverShops => const bool.fromEnvironment('FEATURE_SERVER_SHOPS'),
+    Feature.barcodeScan => const bool.fromEnvironment('FEATURE_BARCODE_SCAN'),
+    Feature.voiceInput => const bool.fromEnvironment('FEATURE_VOICE_INPUT'),
+    Feature.userScopedApi => const bool.fromEnvironment(
+      'FEATURE_USER_SCOPED_API',
+    ),
+    Feature.notebook => const bool.fromEnvironment('FEATURE_NOTEBOOK'),
+    Feature.notebookKinds => const bool.fromEnvironment(
+      'FEATURE_NOTEBOOK_KINDS',
+    ),
+    Feature.notebookCustomer => const bool.fromEnvironment(
+      'FEATURE_NOTEBOOK_CUSTOMER',
+    ),
+    Feature.assistant => const bool.fromEnvironment('FEATURE_ASSISTANT'),
+    Feature.offlineVoice => const bool.fromEnvironment('FEATURE_OFFLINE_VOICE'),
+  };
 }
 
 /// Flags given as a set, for tests and for previewing a combination.

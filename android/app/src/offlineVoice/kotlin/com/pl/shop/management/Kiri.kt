@@ -3,11 +3,12 @@ package com.pl.shop.management
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import java.io.File
 
 /** Kiri ASR small, through sherpa-onnx, with the settings that did best in khmer_voice_test. */
-class Kiri(folder: File) : Recognizer {
+class Kiri(folder: File) : AutoCloseable {
     private val recognizer = OnlineRecognizer(
         null,
         OnlineRecognizerConfig(
@@ -25,25 +26,40 @@ class Kiri(folder: File) : Recognizer {
         ),
     )
 
-    override fun write(sound: FloatArray): String {
-        val stream = recognizer.createStream("")
-        try {
-            // A second of quiet lets the last word out.
-            val all = sound.copyOf(sound.size + RATE)
-            // A tenth of a second at a time, like a live microphone.
-            for (at in all.indices step RATE / 10) {
-                stream.acceptWaveform(all.copyOfRange(at, minOf(at + RATE / 10, all.size)), RATE)
-                while (recognizer.isReady(stream)) recognizer.decode(stream)
-            }
-            stream.inputFinished()
-            while (recognizer.isReady(stream)) recognizer.decode(stream)
-            return recognizer.getResult(stream).text.trim()
-        } finally {
-            stream.release()
-        }
+    /** What is being said now. */
+    private var stream: OnlineStream? = null
+
+    /** The next piece of 16 kHz mono sound. Answers with all words so far; the last ones can still change. */
+    fun hear(sound: FloatArray): String {
+        val now = stream ?: recognizer.createStream("").also { stream = it }
+        now.acceptWaveform(sound, RATE)
+        return words(now)
     }
 
-    override fun close() = recognizer.release()
+    /** All words, now that nothing more is said. */
+    fun finish(): String {
+        val now = stream ?: return ""
+        // A second of quiet lets the last word out.
+        now.acceptWaveform(FloatArray(RATE), RATE)
+        now.inputFinished()
+        return words(now).also { forget() }
+    }
+
+    /** Drops what was said so far. */
+    fun forget() {
+        stream?.release()
+        stream = null
+    }
+
+    private fun words(now: OnlineStream): String {
+        while (recognizer.isReady(now)) recognizer.decode(now)
+        return recognizer.getResult(now).text.trim()
+    }
+
+    override fun close() {
+        forget()
+        recognizer.release()
+    }
 
     private companion object {
         const val RATE = 16_000

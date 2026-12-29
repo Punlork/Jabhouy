@@ -2849,6 +2849,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t turn that into words. Try again.'**
   String get assistantMicFailed;
 
+  /// Switch: number words that a speech model on the phone wrote become digits
+  ///
+  /// In en, this message translates to:
+  /// **'Fix numbers'**
+  String get assistantMicFixNumbers;
+
   /// A price is needed to add or change an item
   ///
   /// In en, this message translates to:

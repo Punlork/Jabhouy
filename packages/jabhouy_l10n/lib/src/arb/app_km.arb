@@ -1736,6 +1736,7 @@
   "assistantMicDownloadFailed": "ការទាញយកបានឈប់។ សូមព្យាយាមម្តងទៀត ដើម្បីបន្ត។",
   "assistantMicRemove": "លុប {name} ចេញពីទូរស័ព្ទនេះ ({megabytes} MB)",
   "assistantMicFailed": "បំប្លែងសំឡេងជាអក្សរមិនបានទេ។ សូមព្យាយាមម្តងទៀត។",
+  "assistantMicFixNumbers": "កែលេខ",
   "voiceNotSent": "បំប្លែងសំឡេងជាអក្សរមិនបានទេ។ សូមពិនិត្យថាកុំព្យូទ័រ និង Tailscale បើកហើយ រួចសាកម្តងទៀត។",
   "assistantMissingPrice": "តម្លៃប៉ុន្មាន?",
   "assistantMissingAmount": "ប៉ុន្មាន ឬទំនិញអ្វី?",

@@ -75,12 +75,11 @@ class AssistantChatPage extends StatefulWidget {
 }
 
 /// The mics being compared: Google on the phone, the seller's computer
-/// (24 Dec), or a model on the phone without internet (29 Dec).
+/// (24 Dec), or Kiri on the phone without internet (29 Dec).
 enum _Mic {
   google,
   computer,
-  kiri(OfflineModel.kiri),
-  krama(OfflineModel.krama);
+  kiri(OfflineModel.kiri);
 
   const _Mic([this.model]);
 
@@ -94,13 +93,22 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
 
   /// Kept while the app runs.
   static _Mic _picked = _Mic.google;
+
+  /// Kiri's number words as digits, or just as it wrote them: a switch, to
+  /// compare the two. Kept while the app runs.
+  static bool _fixNumbers = true;
+  static String _asWritten(String words) => words;
+
   late final Map<_Mic, SpeechService> _services = {
     _Mic.google: GoogleSpeechService(),
     _Mic.computer: RecordedSpeechService(_cubit.transcribe),
     if (widget.offlineVoice case final offline?)
-      for (final mic in _Mic.values)
-        if (mic.model case final model?)
-          mic: RecordedSpeechService((wav) => offline.write(model, wav)),
+      _Mic.kiri: LiveSpeechService(
+        hear: (sound, {required first}) =>
+            offline.hear(OfflineModel.kiri, sound, first: first),
+        finish: () => offline.finish(OfflineModel.kiri),
+        forget: () => offline.forget(OfflineModel.kiri),
+      ),
   };
   Duration? _took;
 
@@ -237,10 +245,19 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
                   label: Text(switch (mic) {
                     _Mic.google => 'Google',
                     _Mic.computer => l10n.assistantMicComputer,
-                    _ => mic.model!.label,
+                    _Mic.kiri => OfflineModel.kiri.label,
                   }, style: AppTextTheme.label),
                   selected: _picked == mic,
                   onSelected: (_) => _pick(mic),
+                ),
+              if (model != null && ready)
+                FilterChip(
+                  label: Text(
+                    l10n.assistantMicFixNumbers,
+                    style: AppTextTheme.label,
+                  ),
+                  selected: _fixNumbers,
+                  onSelected: (on) => setState(() => _fixNumbers = on),
                 ),
               if (_took case final took?)
                 Text(
@@ -259,6 +276,11 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
           service: _services[_picked]!,
           language: scope.language,
           khmerOnly: _picked != _Mic.google,
+          numbers: model == null
+              ? scope.numbers
+              : _fixNumbers
+              ? writeHeardNumbers
+              : _asWritten,
           notSent: model == null ? null : l10n.assistantMicFailed,
           onWritten: (took) {
             if (mounted) setState(() => _took = took);

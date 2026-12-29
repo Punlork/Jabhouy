@@ -35,6 +35,7 @@ class DictationSession extends ChangeNotifier {
     required this.controller,
     this.language,
     this.maxLength,
+    this._numbers = normalizeSpokenNumbers,
     this.onChanged,
     this.onProblem,
     this.onWritten,
@@ -52,6 +53,18 @@ class DictationSession extends ChangeNotifier {
 
   /// The field's limit in UTF-16 units, as the field counts.
   final int? maxLength;
+
+  /// Writes the numbers in the words heard. A new one after a round is over
+  /// also writes that round's words again, unless the field was changed
+  /// since: the same words both ways, said once.
+  String Function(String words) get numbers => _numbers;
+  String Function(String words) _numbers;
+  set numbers(String Function(String words) value) {
+    if (value == _numbers) return;
+    _numbers = value;
+    if (_listening || _finishing || _words.isEmpty) return;
+    if (controller.text == _written?.text) _write();
+  }
 
   /// The field's new text after each change, as typing would report it.
   final ValueChanged<String>? onChanged;
@@ -119,9 +132,8 @@ class DictationSession extends ChangeNotifier {
 
   /// Numbers are made into digits over all the words at once, so one said
   /// across a pause still joins up (`ពីរម៉ឺន` … `ប្រាំពាន់` is 25000).
-  String get _words => normalizeSpokenNumbers(
-    [_locked, _current].where((w) => w.isNotEmpty).join(' '),
-  );
+  String get _words =>
+      _numbers([_locked, _current].where((w) => w.isNotEmpty).join(' '));
 
   Future<void> start() async {
     if (_listening || _finishing) return;
