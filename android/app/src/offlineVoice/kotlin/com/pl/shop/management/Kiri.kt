@@ -7,8 +7,13 @@ import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import java.io.File
 
-/** Kiri ASR small, through sherpa-onnx, with the settings that did best in khmer_voice_test. */
-class Kiri(folder: File) : AutoCloseable {
+/**
+ * Kiri ASR small, through sherpa-onnx, with the settings that did best in khmer_voice_test.
+ *
+ * Kiri often misses the start of a short number. So it always hears [firstWord], a recording of
+ * [FIRST], before the seller; that word is taken out of the text again.
+ */
+class Kiri(folder: File, private val firstWord: FloatArray) : AutoCloseable {
     private val recognizer = OnlineRecognizer(
         null,
         OnlineRecognizerConfig(
@@ -28,6 +33,8 @@ class Kiri(folder: File) : AutoCloseable {
             maxActivePaths = KiriHints.PATHS,
             hotwordsFile = KiriHints.writeWords(folder).path,
             hotwordsScore = KiriHints.SCORE,
+            // Skips fewer sounds; its makers advise 1 to 2.
+            blankPenalty = 1.5f,
         ),
     )
 
@@ -36,7 +43,10 @@ class Kiri(folder: File) : AutoCloseable {
 
     /** The next piece of 16 kHz mono sound. Answers with all words so far; the last ones can still change. */
     fun hear(sound: FloatArray): String {
-        val now = stream ?: recognizer.createStream("").also { stream = it }
+        val now = stream ?: recognizer.createStream("").also {
+            it.acceptWaveform(firstWord, RATE)
+            stream = it
+        }
         now.acceptWaveform(sound, RATE)
         return words(now)
     }
@@ -58,7 +68,9 @@ class Kiri(folder: File) : AutoCloseable {
 
     private fun words(now: OnlineStream): String {
         while (recognizer.isReady(now)) recognizer.decode(now)
-        return recognizer.getResult(now).text.trim()
+        val text = recognizer.getResult(now).text.trim()
+        // Not all of it written yet: nothing of the seller either.
+        return if (FIRST.startsWith(text)) "" else text.removePrefix(FIRST).trim()
     }
 
     override fun close() {
@@ -68,5 +80,6 @@ class Kiri(folder: File) : AutoCloseable {
 
     private companion object {
         const val RATE = 16_000
+        const val FIRST = "តម្លៃ"
     }
 }

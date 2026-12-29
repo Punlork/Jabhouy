@@ -15,7 +15,7 @@ import java.util.concurrent.Executors
  * Speech to text without internet, to compare with Google: Kiri, a small model.
  * It is not in the app; it is downloaded once, when the seller asks for it.
  */
-class OfflineVoice(context: Context, messenger: BinaryMessenger) {
+class OfflineVoice(private val context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "jabhouy/offline_voice")
     private val main = Handler(Looper.getMainLooper())
     private val root = File(context.noBackupFilesDir, "voice")
@@ -106,7 +106,8 @@ class OfflineVoice(context: Context, messenger: BinaryMessenger) {
     private fun load(model: VoiceModel, folder: File): Kiri {
         loaded?.let { return it }
         check(model.isIn(folder)) { "${model.name} is not on this phone" }
-        return Kiri(folder).also { loaded = it }
+        val firstWord = context.assets.open("kiri/first-word.pcm").use { floats(it.readBytes()) }
+        return Kiri(folder, firstWord).also { loaded = it }
     }
 
     private fun unload() {

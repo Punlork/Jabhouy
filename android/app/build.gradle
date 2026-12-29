@@ -107,6 +107,9 @@ android {
             : 'src/noOfflineVoice/kotlin'
         main.java.srcDirs += offlineVoiceDir
         main.kotlin.srcDirs += offlineVoiceDir
+        if (isFeatureEnabled('FEATURE_OFFLINE_VOICE')) {
+            main.assets.srcDirs += 'src/offlineVoice/assets'
+        }
     }
 
     defaultConfig {
