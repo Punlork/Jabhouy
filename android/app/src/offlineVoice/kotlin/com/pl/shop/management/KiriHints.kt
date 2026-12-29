@@ -17,7 +17,7 @@ object KiriHints {
     private val tens = listOf(
         "ដប់", "ម្ភៃ", "សាមសិប", "សែសិប", "ហាសិប", "ហុកសិប", "ចិតសិប", "ប៉ែតសិប", "កៅសិប",
     )
-    private val sizes = listOf("រយ", "ពាន់", "ម៉ឺន")
+    private val sizes = listOf("រយ", "ពាន់", "ម៉ឺន", "សែន")
 
     private val words = sizes.flatMap { size -> ones.map { "$it $size" } } +
         tens.flatMap { ten -> ones.map { "$ten $it" } } + tens +

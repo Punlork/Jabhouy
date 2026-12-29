@@ -131,6 +131,14 @@ final _repairs = <(RegExp, String Function(Match))>[
   (RegExp('ប៉ី *(?=$_size)'), (_) => 'ពីរ '),
   // `25 000`, but not a part of a phone number.
   (RegExp(r'(?<![\d.,] ?)([1-9]\d{0,2}) 000(?! ?\d)'), (m) => '${m[1]}000'),
+  // `ប៉ុប ម៉ឺន`, `ប៉ឹប មួយ ម៉ឺន`: no words, but they sound like `ដប់`.
+  (
+    RegExp(
+      '(?<![\u1780-\u17D3])(?:ប៉[ាិឹុ]ប|[ពប]ិប|ដឹប) +'
+      '(?=(?:$_one|$_size)$_wordEnd)',
+    ),
+    (_) => 'ដប់ ',
+  ),
   // Nobody says សិប without the word before it, so that was a ten.
   (RegExp('(?:ផា|ថា) *សិប'), (_) => ' ហាសិប'),
   (RegExp('(?:[កខផហ]ា?ប់|ផុក|ផឹក) *សិប'), (_) => ' ហុកសិប'),
