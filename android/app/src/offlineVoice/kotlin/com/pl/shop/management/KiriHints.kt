@@ -21,7 +21,7 @@ object KiriHints {
 
     private val words = sizes.flatMap { size -> ones.map { "$it $size" } } +
         tens.flatMap { ten -> ones.map { "$ten $it" } } + tens +
-        listOf("ដប់ ម៉ឺន", "ដប់ ពាន់", "រៀល") + sizes + ones.drop(1)
+        tens.map { "$it ម៉ឺន" } + listOf("រៀល") + sizes + ones.drop(1)
 
     /** Kiri's own vocabulary with its scores, from its bpe.model. All of it: with less, no hint works. */
     private val parts = listOf(
