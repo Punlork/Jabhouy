@@ -683,9 +683,9 @@ class _BarsPainter extends CustomPainter {
           on = true;
         }
       }
-      // A quiet room is about 0.2: that stays a dot.
+      // A quiet room is under 0.1: that stays a dot.
       final height =
-          _bar + (size.height - 2 * _bar) * ((level - 0.2) / 0.7).clamp(0, 1);
+          _bar + (size.height - 2 * _bar) * ((level - 0.1) / 0.75).clamp(0, 1);
       final x = i * _step + _step / 2;
       canvas.drawLine(
         Offset(x, (size.height - height + _bar) / 2),

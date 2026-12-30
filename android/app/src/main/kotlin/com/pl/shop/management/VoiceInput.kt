@@ -360,7 +360,8 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
                 val to = id ?: continue
                 if (live && sound.size() >= PIECE_BYTES) sendOn(to, sound)
                 val db = 20 * log10(max(sqrt(sum / n), 1.0) / 32768)
-                main.post { if (done == null) send(to, "level", ((db + 55) / 40).coerceIn(0.0, 1.0)) }
+                // A room is about -65, a voice at arm's length -50, close by -25.
+                main.post { if (done == null) send(to, "level", ((db + 62) / 42).coerceIn(0.0, 1.0)) }
             }
             r.stop()
             r.release()

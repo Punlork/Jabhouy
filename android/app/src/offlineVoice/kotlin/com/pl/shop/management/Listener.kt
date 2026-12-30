@@ -19,7 +19,7 @@ interface Listener : AutoCloseable {
     fun forget()
 }
 
-/** The models hear a quiet voice badly, so that is turned up, by its loudest moment so far. */
+/** Kiri hears a quiet voice badly, so that is turned up, by its loudest moment so far. TinyASR does it by itself. */
 class Loudness {
     private var loudest = QUIET
     private var gain = 0f

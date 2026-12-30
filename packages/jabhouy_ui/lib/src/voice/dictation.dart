@@ -161,8 +161,8 @@ class DictationSession extends ChangeNotifier {
   int _quietFrom = 0;
   final _clock = Stopwatch();
 
-  /// About -43 dB: a voice near the phone is well above, a room below.
-  static const _loud = 0.3;
+  /// About -54 dB: a voice at arm's length is above, a room below.
+  static const _loud = 0.2;
   static const _quietLimit = Duration(seconds: 3);
 
   /// All of [level] in this round.

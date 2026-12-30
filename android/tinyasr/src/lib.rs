@@ -13,7 +13,11 @@ const PAUSE: usize = 16000 * 3 / 10;
 /// 40 ms, the piece in which loudness is measured.
 const FRAME: usize = 640;
 /// Quieter than this part of the loudest moment is no speech.
-const QUIET: f32 = 0.08;
+const QUIET: f32 = 0.05;
+/// A phone gives a voice at arm's length very quietly (Android asks for that), and the models miss it then. So it is
+/// turned up until its loudest moment is this, but never more than MOST times.
+const LOUD: f32 = 0.25;
+const MOST: f32 = 40.0;
 
 /// What the careful pass wrote, and how much of the sound it read.
 struct Careful {
@@ -26,12 +30,15 @@ pub struct Voice {
     session: Option<Session<'static>>,
     models: *mut Models,
     first: Vec<f32>,
-    /// All sound of this round, with the first word: finish() reads it again as a whole.
+    /// All sound of this round as the microphone gave it, after the first word: finish() reads it again as a whole.
     sound: Vec<f32>,
     fixed: Vec<Word>,
     open: Vec<Word>,
-    /// Loudness of the seller's sound, by FRAME.
+    /// Loudness of the seller's sound, by FRAME, and its highest sample.
     loud: Vec<f32>,
+    peaks: Vec<f32>,
+    /// How much the last live piece was turned up.
+    gain: f32,
     careful: Option<Careful>,
 }
 
@@ -39,7 +46,7 @@ impl Voice {
     pub fn open(asr: &str, vad: &str, first: Vec<f32>, threads: usize) -> Result<Voice, String> {
         let mut models = Models::load_file(asr, vad)?;
         models.set_threads(threads);
-        Ok(Voice { session: None, models: Box::into_raw(Box::new(models)), first, sound: vec![], fixed: vec![], open: vec![], loud: vec![], careful: None })
+        Ok(Voice { session: None, models: Box::into_raw(Box::new(models)), first, sound: vec![], fixed: vec![], open: vec![], loud: vec![], peaks: vec![], gain: 0.0, careful: None })
     }
 
     fn models(&self) -> &'static Models {
@@ -67,7 +74,8 @@ impl Voice {
             self.take(&first);
         }
         self.keep(sound);
-        self.take(sound);
+        let louder = self.louder(sound);
+        self.take(&louder);
         if self.spoke_since_careful() && self.quiet_from(self.sound.len().saturating_sub(PAUSE)) {
             let text = self.read_all()?;
             self.careful = Some(Careful { text, until: self.sound.len() });
@@ -85,6 +93,7 @@ impl Voice {
         self.sound.extend_from_slice(sound);
         let said = &self.sound[self.first.len()..];
         for frame in said[self.loud.len() * FRAME..].chunks_exact(FRAME) {
+            self.peaks.push(frame.iter().fold(0.0, |a, x| x.abs().max(a)));
             self.loud.push((frame.iter().map(|x| x * x).sum::<f32>() / FRAME as f32).sqrt());
         }
     }
@@ -92,8 +101,21 @@ impl Voice {
     /// No speech from this sample on.
     fn quiet_from(&self, sample: usize) -> bool {
         let Some(from) = sample.checked_sub(self.first.len()) else { return false };
-        let limit = self.loud.iter().copied().fold(0.0, f32::max) * QUIET;
+        let limit = loudest(&self.loud) * QUIET;
         self.loud[(from / FRAME).min(self.loud.len())..].iter().all(|&l| l < limit)
+    }
+
+    fn wanted(&self) -> f32 {
+        (LOUD / loudest(&self.peaks).max(1e-6)).clamp(1.0, MOST)
+    }
+
+    /// A live piece turned up by what was heard so far; the change goes over 10 ms, or it would click.
+    fn louder(&mut self, sound: &[f32]) -> Vec<f32> {
+        let next = self.wanted();
+        let before = if self.gain == 0.0 { next } else { self.gain };
+        self.gain = next;
+        let gain = |i: usize| before + (next - before) * (i as f32 / 160.0).min(1.0);
+        sound.iter().enumerate().map(|(i, x)| (x * gain(i)).clamp(-1.0, 1.0)).collect()
     }
 
     fn spoke_since_careful(&self) -> bool {
@@ -130,7 +152,10 @@ impl Voice {
 
     fn read_all(&self) -> Result<String, String> {
         let mut all = Transcription::new(self.models(), "km", 4)?;
-        all.push(&self.sound);
+        // All of it turned up alike.
+        let gain = self.wanted();
+        all.push(&self.first);
+        all.push(&self.sound[self.first.len()..].iter().map(|x| (x * gain).clamp(-1.0, 1.0)).collect::<Vec<_>>());
         all.finish();
         let words: Vec<Word> = all.flatten().collect();
         Ok(self.without_first(words.iter()))
@@ -142,6 +167,8 @@ impl Voice {
         self.fixed.clear();
         self.open.clear();
         self.loud.clear();
+        self.peaks.clear();
+        self.gain = 0.0;
         self.careful = None;
     }
 
@@ -166,6 +193,18 @@ impl Drop for Voice {
         // SAFETY: from Box::into_raw, and nothing borrows it any more.
         drop(unsafe { Box::from_raw(self.models) });
     }
+}
+
+/// The loudest of these but for two: a knock on the phone is no voice.
+fn loudest(all: &[f32]) -> f32 {
+    let mut top = [0f32; 3];
+    for &x in all {
+        if x > top[2] {
+            top[2] = x;
+            top.sort_by(|a, b| b.total_cmp(a));
+        }
+    }
+    if all.len() < 10 { top[0] } else { top[2] }
 }
 
 fn join<'a>(words: impl Iterator<Item = &'a Word>) -> String {

@@ -9,7 +9,6 @@ import java.util.zip.GZIPInputStream
  * seller, is in android/tinyasr.
  */
 class Tiny(folder: File, temporary: File, firstWord: FloatArray) : Listener {
-    private val voice = Loudness()
     private var native: Long
 
     init {
@@ -30,9 +29,8 @@ class Tiny(folder: File, temporary: File, firstWord: FloatArray) : Listener {
     private var heard = false
 
     override fun hear(sound: FloatArray, live: Boolean): String {
-        if (!heard) voice.reset()
         heard = true
-        return text(TinyLib.hear(native, voice.louder(sound), live))
+        return text(TinyLib.hear(native, sound, live))
     }
 
     override fun finish(): String {

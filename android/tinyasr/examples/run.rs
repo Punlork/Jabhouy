@@ -1,4 +1,4 @@
-//! The app's own code on a computer: MODEL.tzf SILERO.onnx FIRST.pcm THREADS SLOWER QUIET_MS, .f32 paths on stdin
+//! The app's own code on a computer: MODEL.tzf SILERO.onnx FIRST.pcm THREADS SLOWER QUIET_MS [VOLUME], .f32 paths on stdin
 //! -> path, ms from stop to text on a device SLOWER times as slow, text, last live text.
 //! QUIET_MS is how long after the last word the seller stops.
 use std::io::BufRead;
@@ -8,6 +8,7 @@ fn main() {
     let first = std::fs::read(&a[3]).unwrap().chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 / 32768.0).collect();
     let mut voice = tiny_voice::Voice::open(&a[1], &a[2], first, a[4].parse().unwrap()).unwrap();
     let (slower, quiet): (f64, usize) = (a[5].parse().unwrap(), a[6].parse().unwrap());
+    let volume: f32 = a.get(7).map_or(1.0, |v| v.parse().unwrap());
     for path in std::io::stdin().lock().lines() {
         let path = path.unwrap();
         let mut sound: Vec<f32> = std::fs::read(path.trim()).unwrap().chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
@@ -16,6 +17,11 @@ fn main() {
             r = r.wrapping_mul(1664525).wrapping_add(1013904223);
             (r as f32 / u32::MAX as f32 - 0.5) * 0.002
         }));
+        // As quiet as asked, in a room that is not.
+        for x in &mut sound {
+            r = r.wrapping_mul(1664525).wrapping_add(1013904223);
+            *x = *x * volume + (r as f32 / u32::MAX as f32 - 0.5) * 0.002;
+        }
         let stop = sound.len() as f64 / 16.0;
         let (mut live, mut free, mut at) = (String::new(), 0f64, 0f64);
         for piece in sound.chunks(3200) {
