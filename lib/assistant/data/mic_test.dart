@@ -203,7 +203,8 @@ class MicTestRound {
 }
 
 /// The real mic, watched: the same calls go through, and are noted.
-final class WatchedSpeechService implements EarlySpeechService {
+final class WatchedSpeechService
+    implements EarlySpeechService, ReplaySpeechService {
   WatchedSpeechService({
     required Future<String> Function(Uint8List sound, {required bool first})
     hear,
@@ -249,6 +250,12 @@ final class WatchedSpeechService implements EarlySpeechService {
     _try = null;
     _mic.untouch();
   }
+
+  @override
+  Future<void> play() => _mic.play();
+
+  @override
+  Future<void> quiet() => _mic.quiet();
 
   @override
   Future<bool> start({

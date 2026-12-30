@@ -1,11 +1,12 @@
 // Between Tiny.kt and src/lib.rs. Text goes over as UTF-8 bytes.
 #include <jni.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
 typedef struct Voice Voice;
 Voice *voice_open(const char *asr, const char *vad, const float *first, size_t n, size_t threads);
-char *voice_hear(Voice *voice, const float *sound, size_t n);
+char *voice_hear(Voice *voice, const float *sound, size_t n, bool live);
 char *voice_finish(Voice *voice);
 void voice_forget(Voice *voice);
 void voice_close(Voice *voice);
@@ -34,10 +35,10 @@ JNIEXPORT jlong JNICALL NAME(open)(JNIEnv *env, jclass c, jstring asr, jstring v
     return (jlong)(intptr_t)voice;
 }
 
-JNIEXPORT jbyteArray JNICALL NAME(hear)(JNIEnv *env, jclass c, jlong voice, jfloatArray sound) {
+JNIEXPORT jbyteArray JNICALL NAME(hear)(JNIEnv *env, jclass c, jlong voice, jfloatArray sound, jboolean live) {
     jfloat *s = (*env)->GetFloatArrayElements(env, sound, NULL);
     if (s == NULL) return NULL;
-    char *text = voice_hear(VOICE(voice), s, (size_t)(*env)->GetArrayLength(env, sound));
+    char *text = voice_hear(VOICE(voice), s, (size_t)(*env)->GetArrayLength(env, sound), live);
     (*env)->ReleaseFloatArrayElements(env, sound, s, JNI_ABORT);
     return give(env, text);
 }

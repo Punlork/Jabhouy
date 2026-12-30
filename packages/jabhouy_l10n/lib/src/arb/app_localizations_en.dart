@@ -831,6 +831,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceListening => 'Listening…';
 
   @override
+  String get voiceStarting => 'The microphone is starting. Wait…';
+
+  @override
+  String get voiceTooQuiet =>
+      'I hear almost nothing. Talk closer to the phone.';
+
+  @override
+  String get voiceWriting => 'Writing…';
+
+  @override
+  String get voiceNoWords =>
+      'No words found. Play it to check your microphone.';
+
+  @override
+  String get voiceHearMyself => 'Hear myself';
+
+  @override
   String get voiceUnavailable => 'Voice input is not available on this phone';
 
   @override

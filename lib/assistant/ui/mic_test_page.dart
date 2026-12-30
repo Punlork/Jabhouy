@@ -282,6 +282,8 @@ class _MicTestPageState extends State<MicTestPage> {
           service: _mic,
           khmerOnly: true,
           panel: true,
+          // No words is a result too.
+          keepEmpty: false,
           numbers: writeHeardNumbers,
           notSent: '${_model.label} could not write it. Say it again.',
           onWritten: _said,

@@ -6,8 +6,10 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioRecord
+import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +20,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.util.Log
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
@@ -43,6 +46,10 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
     /** Started by the finger on the button; the tap makes it [recording], or it goes away. */
     private var early: Recording? = null
 
+    /** The sound of the last recording, for [Playing]; in memory only. */
+    private var last = ByteArray(0)
+    private var playing: Playing? = null
+
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -50,6 +57,7 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
                 // before a microphone started by the tap would hear it.
                 "touch" -> {
                     if (recording == null && listen == null && hasPermission()) {
+                        playing?.stop()
                         early?.cancel()
                         val r = Recording(live = true)
                         early = r.takeIf { it.start() }
@@ -97,12 +105,27 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
                     close()
                     result.success(null)
                 }
+                // Answers when it is over: played to the end, or "quiet".
+                "play" -> {
+                    playing?.stop()
+                    val p = Playing(last)
+                    playing = p
+                    p.start {
+                        if (playing === p) playing = null
+                        result.success(null)
+                    }
+                }
+                "quiet" -> {
+                    playing?.stop()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
     }
 
     fun close() {
+        playing?.stop()
         listen?.destroy()
         listen = null
         recording?.cancel()
@@ -289,7 +312,7 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
         override fun onEvent(eventType: Int, params: Bundle?) {}
     }
 
-    /** 16 kHz mono, in memory only. [live] sends it on in pieces and keeps nothing. */
+    /** 16 kHz mono, in memory only. [live] sends it on in pieces. */
     private inner class Recording(private val live: Boolean) {
         /** Who hears of it. Until it is known, the sound is kept. */
         @Volatile var id: Int? = null
@@ -320,6 +343,7 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
 
         private fun run(r: AudioRecord) {
             val sound = ByteArrayOutputStream()
+            val whole = ByteArrayOutputStream()
             val chunk = ShortArray(RATE / 20)
             while (!cancelled && SystemClock.elapsedRealtime() < endAt) {
                 val n = r.read(chunk, 0, chunk.size)
@@ -332,6 +356,7 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
                     sum += chunk[i].toDouble() * chunk[i]
                 }
                 if (live || sound.size() < MAX_BYTES) sound.write(bytes.array())
+                if (whole.size() < MAX_BYTES) whole.write(bytes.array())
                 val to = id ?: continue
                 if (live && sound.size() >= PIECE_BYTES) sendOn(to, sound)
                 val db = 20 * log10(max(sqrt(sum / n), 1.0) / 32768)
@@ -347,7 +372,10 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
                 Thread.sleep(50)
             }
             val result = wav(sound.toByteArray())
-            main.post { done?.invoke(result) }
+            main.post {
+                last = whole.toByteArray()
+                done?.invoke(result)
+            }
         }
 
         private fun sendOn(to: Int, sound: ByteArrayOutputStream) {
@@ -373,6 +401,53 @@ class VoiceInput(private val activity: Activity, messenger: BinaryMessenger) {
                 .putInt(16).putShort(1).putShort(1).putInt(RATE).putInt(RATE * 2)
                 .putShort(2).putShort(16)
                 .put("data".toByteArray()).putInt(pcm.size).put(pcm).array()
+    }
+
+    /** What the microphone heard, just as it was: the seller hears how well it works. */
+    private inner class Playing(private val sound: ByteArray) {
+        @Volatile private var stopped = false
+
+        fun stop() {
+            stopped = true
+        }
+
+        fun start(over: () -> Unit) {
+            thread(name = "voice-playing") {
+                runCatching { play() }.onFailure { Log.w("VoiceInput", it) }
+                main.post(over)
+            }
+        }
+
+        private fun play() {
+            if (sound.isEmpty()) return
+            val min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+                )
+                .setBufferSizeInBytes(max(min, RATE / 5))
+                .build()
+            try {
+                track.play()
+                // Quiet at the end, so the last word is out of the speaker before this is over.
+                val all = sound + ByteArray(max(min, RATE / 5))
+                var at = 0
+                while (!stopped && at < all.size) {
+                    val n = track.write(all, at, minOf(RATE / 10, all.size - at))
+                    if (n <= 0) break
+                    at += n
+                }
+                track.pause()
+                track.flush()
+            } finally {
+                track.release()
+            }
+        }
     }
 
     private companion object {

@@ -44,7 +44,7 @@ class Kiri(folder: File, private val firstWord: FloatArray) : Listener {
     private val voice = Loudness()
 
     /** The next piece of 16 kHz mono sound. Answers with all words so far; the last ones can still change. */
-    override fun hear(sound: FloatArray): String {
+    override fun hear(sound: FloatArray, live: Boolean): String {
         val now = stream ?: recognizer.createStream("").also {
             it.acceptWaveform(firstWord, RATE)
             stream = it

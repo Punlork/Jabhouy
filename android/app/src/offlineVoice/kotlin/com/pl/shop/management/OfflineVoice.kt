@@ -25,6 +25,9 @@ class OfflineVoice(private val context: Context, messenger: BinaryMessenger) {
     private val downloader = Executors.newSingleThreadExecutor()
     @Volatile private var download: ModelDownload? = null
 
+    /** The seller has stopped talking. */
+    @Volatile private var stopped = false
+
     // Only touched on [writer].
     private var loaded: Listener? = null
     private var loadedName: String? = null
@@ -71,13 +74,18 @@ class OfflineVoice(private val context: Context, messenger: BinaryMessenger) {
                 "hear" -> {
                     val sound = call.argument<ByteArray>("sound") ?: ByteArray(0)
                     val first = call.argument<Boolean>("first") == true
+                    if (first) stopped = false
                     writer.run(result) {
                         val listener = load(model, folder)
                         if (first) listener.forget()
-                        listener.hear(floats(sound))
+                        listener.hear(floats(sound), live = !stopped)
                     }
                 }
-                "finish" -> writer.run(result) { loaded?.takeIf { loadedName == model.name }?.finish() ?: "" }
+                "finish" -> {
+                    // Pieces still waiting need no words of their own.
+                    stopped = true
+                    writer.run(result) { loaded?.takeIf { loadedName == model.name }?.finish() ?: "" }
+                }
                 "forget" -> writer.run(result) {
                     loaded?.forget()
                     null

@@ -1070,6 +1070,26 @@
   "@voiceListening": {
     "description": "Shown while voice input listens"
   },
+  "voiceStarting": "The microphone is starting. Wait…",
+  "@voiceStarting": {
+    "description": "Shown over the wave until the microphone hears"
+  },
+  "voiceTooQuiet": "I hear almost nothing. Talk closer to the phone.",
+  "@voiceTooQuiet": {
+    "description": "Shown when the microphone is on but it has been quiet for seconds"
+  },
+  "voiceWriting": "Writing…",
+  "@voiceWriting": {
+    "description": "Shown while the words are written after stop"
+  },
+  "voiceNoWords": "No words found. Play it to check your microphone.",
+  "@voiceNoWords": {
+    "description": "Shown when the recording gave no words"
+  },
+  "voiceHearMyself": "Hear myself",
+  "@voiceHearMyself": {
+    "description": "Button: plays what the microphone recorded"
+  },
   "voiceUnavailable": "Voice input is not available on this phone",
   "@voiceUnavailable": {
     "description": "Shown when the phone has no speech engine or the microphone is refused"

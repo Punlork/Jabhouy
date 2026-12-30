@@ -1619,6 +1619,36 @@ abstract class AppLocalizations {
   /// **'Listening…'**
   String get voiceListening;
 
+  /// Shown over the wave until the microphone hears
+  ///
+  /// In en, this message translates to:
+  /// **'The microphone is starting. Wait…'**
+  String get voiceStarting;
+
+  /// Shown when the microphone is on but it has been quiet for seconds
+  ///
+  /// In en, this message translates to:
+  /// **'I hear almost nothing. Talk closer to the phone.'**
+  String get voiceTooQuiet;
+
+  /// Shown while the words are written after stop
+  ///
+  /// In en, this message translates to:
+  /// **'Writing…'**
+  String get voiceWriting;
+
+  /// Shown when the recording gave no words
+  ///
+  /// In en, this message translates to:
+  /// **'No words found. Play it to check your microphone.'**
+  String get voiceNoWords;
+
+  /// Button: plays what the microphone recorded
+  ///
+  /// In en, this message translates to:
+  /// **'Hear myself'**
+  String get voiceHearMyself;
+
   /// Shown when the phone has no speech engine or the microphone is refused
   ///
   /// In en, this message translates to:

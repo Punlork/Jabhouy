@@ -371,44 +371,46 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: t.dividerStrong)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _text,
-              autofocus: widget.autofocus,
-              maxLength: 500,
-              // Long words go on to the next line; Enter still sends.
-              minLines: 1,
-              maxLines: 5,
-              keyboardType: TextInputType.text,
-              textInputAction: TextInputAction.send,
-              onSubmitted: _ask,
-              style: AppTextTheme.body.copyWith(color: t.textPrimary),
-              decoration: InputDecoration(
-                counterText: '',
-                hintText: l10n.assistantHint,
-                suffixIcon: mic
-                    ? MicButton(
-                        fieldLabel: l10n.assistantTitle,
-                        controller: _text,
-                      )
-                    : null,
+      child: VoiceBarArea(
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _text,
+                autofocus: widget.autofocus,
+                maxLength: 500,
+                // Long words go on to the next line; Enter still sends.
+                minLines: 1,
+                maxLines: 5,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.send,
+                onSubmitted: _ask,
+                style: AppTextTheme.body.copyWith(color: t.textPrimary),
+                decoration: InputDecoration(
+                  counterText: '',
+                  hintText: l10n.assistantHint,
+                  suffixIcon: mic
+                      ? MicButton(
+                          fieldLabel: l10n.assistantTitle,
+                          controller: _text,
+                        )
+                      : null,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          IconButton.filled(
-            style: IconButton.styleFrom(
-              backgroundColor: t.textPrimary,
-              foregroundColor: t.onPrimary,
-              minimumSize: const Size.square(AppSizes.minTapTarget),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              style: IconButton.styleFrom(
+                backgroundColor: t.textPrimary,
+                foregroundColor: t.onPrimary,
+                minimumSize: const Size.square(AppSizes.minTapTarget),
+              ),
+              tooltip: l10n.assistantAsk,
+              onPressed: busy ? null : () => _ask(_text.text),
+              icon: const Icon(Icons.arrow_upward_rounded),
             ),
-            tooltip: l10n.assistantAsk,
-            onPressed: busy ? null : () => _ask(_text.text),
-            icon: const Icon(Icons.arrow_upward_rounded),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
