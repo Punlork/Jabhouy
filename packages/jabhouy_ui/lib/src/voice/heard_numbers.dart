@@ -1,4 +1,5 @@
-/// Turns the number words of an offline Khmer model (Kiri) into digits.
+/// Turns the number words of an offline Khmer model (Kiri, TinyASR) into
+/// digits.
 ///
 /// Such a model writes every number as words and sometimes hears a similar
 /// word instead. So this does what `normalizeSpokenNumbers` does for Google,
@@ -11,6 +12,9 @@
 ///   `ពី ម៉ឺន` is "from 10000", or a badly heard 20000;
 /// * it joins a ten in digits and the one after it: `២០ ប្រាំបី` is 28.
 ///
+/// * it repairs the digits TinyASR writes itself: `15,00` is 15000, and no
+///   price ends in single riels, so `702 រៀល` and `70 2 រៀល` are 72.
+///
 /// Number words that belong to one amount join up over spaces. Text without
 /// numbers comes back as it was, apart from its spaces.
 String writeHeardNumbers(String text) {
@@ -19,6 +23,15 @@ String writeHeardNumbers(String text) {
       .replaceAllMapped(
         RegExp('[០-៩]'),
         (m) => '${m[0]!.codeUnitAt(0) - 0x17E0}',
+      );
+  line = line
+      .replaceAllMapped(
+        RegExp(r'(?<![\d,.])(\d{1,3}),00(?![\d,])'),
+        (m) => '${m[1]},000',
+      )
+      .replaceAllMapped(
+        RegExp(r'(?<![\d,.])([2-9])0 ?([1-9])(?=\s?រៀល)'),
+        (m) => '${m[1]}${m[2]}',
       );
   for (final (heard, meant) in _repairs) {
     line = line.replaceAllMapped(heard, meant);

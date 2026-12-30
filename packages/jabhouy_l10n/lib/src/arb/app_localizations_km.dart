@@ -1504,9 +1504,6 @@ class AppLocalizationsKm extends AppLocalizations {
       'បំប្លែងសំឡេងជាអក្សរមិនបានទេ។ សូមព្យាយាមម្តងទៀត។';
 
   @override
-  String get assistantMicFixNumbers => 'កែលេខ';
-
-  @override
   String get assistantMissingPrice => 'តម្លៃប៉ុន្មាន?';
 
   @override

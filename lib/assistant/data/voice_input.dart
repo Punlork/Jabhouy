@@ -106,7 +106,7 @@ final class RecordedSpeechService extends _NativeMic {
   }
 }
 
-/// A model on the phone (Kiri) that writes while the seller talks: the words
+/// A model on the phone (Kiri, TinyASR) that writes while the seller talks: the words
 /// appear as they are said.
 final class LiveSpeechService extends _NativeMic implements EarlySpeechService {
   LiveSpeechService({

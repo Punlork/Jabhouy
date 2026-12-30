@@ -100,7 +100,7 @@ android {
             : 'src/noIncome/kotlin'
         main.java.srcDirs += bankSyncDir
         main.kotlin.srcDirs += bankSyncDir
-        // Speech written down on the phone (Kiri): the same split, so builds
+        // Speech written down on the phone (Kiri, TinyASR): the same split, so builds
         // without the flag do not carry its native library.
         def offlineVoiceDir = isFeatureEnabled('FEATURE_OFFLINE_VOICE')
             ? 'src/offlineVoice/kotlin'
@@ -109,6 +109,8 @@ android {
         main.kotlin.srcDirs += offlineVoiceDir
         if (isFeatureEnabled('FEATURE_OFFLINE_VOICE')) {
             main.assets.srcDirs += 'src/offlineVoice/assets'
+            // TinyASR; built by android/tinyasr/build.sh.
+            main.jniLibs.srcDirs += 'src/offlineVoice/jniLibs'
         }
     }
 

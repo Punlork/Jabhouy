@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ class VoiceScope extends InheritedWidget {
     required super.child,
     this.language,
     this.khmerOnly = false,
+    this.panel = false,
     this.numbers = normalizeSpokenNumbers,
     this.onWritten,
     this.notSent,
@@ -31,6 +33,10 @@ class VoiceScope extends InheritedWidget {
 
   /// [service] knows no other language: no language tag.
   final bool khmerOnly;
+
+  /// The words show in a panel over the page while they are said, and go
+  /// into the field at the end; else straight into the field.
+  final bool panel;
 
   /// See [DictationSession.numbers]. The same function on every build, not
   /// a new closure: a change writes the last words again.
@@ -50,6 +56,7 @@ class VoiceScope extends InheritedWidget {
   bool updateShouldNotify(VoiceScope old) =>
       service != old.service ||
       language != old.language ||
+      panel != old.panel ||
       numbers != old.numbers;
 }
 
@@ -91,6 +98,7 @@ class MicButton extends StatefulWidget {
 class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
   DictationSession? _session;
   VoiceScope? _scope;
+  final _panel = OverlayPortalController();
 
   @override
   void initState() {
@@ -104,7 +112,8 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
     final scope = VoiceScope.maybeOf(context);
     final changed =
         scope?.service != _scope?.service ||
-        scope?.language != _scope?.language;
+        scope?.language != _scope?.language ||
+        scope?.panel != _scope?.panel;
     final newNumbers = scope?.numbers != _scope?.numbers;
     _scope = scope;
     if (changed) {
@@ -140,6 +149,7 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
             language: scope.khmerOnly ? null : scope.language,
             maxLength: widget.maxLength,
             numbers: scope.numbers,
+            hold: scope.panel,
             onChanged: (text) => widget.onChanged?.call(text),
             onProblem: _problem,
             onWritten: (took) => _scope?.onWritten?.call(took),
@@ -147,7 +157,20 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final session = _session;
+    final open =
+        (_scope?.panel ?? false) &&
+        session != null &&
+        (session.listening || session.finishing);
+    if (open && !_panel.isShowing) {
+      // The keyboard would leave no room for the words.
+      FocusManager.instance.primaryFocus?.unfocus();
+      _panel.show();
+    } else if (!open && _panel.isShowing) {
+      _panel.hide();
+    }
+    setState(() {});
   }
 
   void _problem(DictationProblem problem) {
@@ -175,64 +198,38 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final session = _session;
-    if (session == null) return const SizedBox.shrink();
+  Widget _mic(DictationSession session) {
     final t = context.tokens;
-    final l10n = context.l10n;
-    if (session.finishing) {
-      return SizedBox.square(
-        dimension: widget.big ? 56 : 48,
-        child: Padding(
-          padding: EdgeInsets.all(widget.big ? 14 : 13),
-          child: CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: t.textMuted,
-          ),
-        ),
-      );
-    }
-    // Not a stop for the keyboard's Next key.
-    if (!session.listening) {
-      final service = _scope?.service;
-      final early = service is EarlySpeechService ? service : null;
-      final button = ExcludeFocus(
-        child: IconButton(
-          tooltip: widget.fieldLabel,
-          style: widget.big
-              ? IconButton.styleFrom(
-                  fixedSize: const Size.square(56),
-                  backgroundColor: t.textPrimary,
-                  foregroundColor: t.onPrimary,
-                )
-              : null,
-          onPressed: session.start,
-          icon: widget.big
-              ? const Icon(Icons.mic_rounded, size: 30)
-              : Icon(Icons.mic_none_rounded, color: t.textMuted),
-        ),
-      );
-      if (early == null) return button;
-      return Listener(
-        onPointerDown: (_) => early.touch(),
-        onPointerCancel: (_) => early.untouch(),
-        child: button,
-      );
-    }
-
-    final stop = _StopButton(
-      big: widget.big,
-      tooltip: l10n.voiceListening,
-      level: session.level,
-      hearing: session.hearing,
-      onPressed: session.stop,
+    final service = _scope?.service;
+    final early = service is EarlySpeechService ? service : null;
+    final button = ExcludeFocus(
+      child: IconButton(
+        tooltip: widget.fieldLabel,
+        style: widget.big
+            ? IconButton.styleFrom(
+                fixedSize: const Size.square(56),
+                backgroundColor: t.textPrimary,
+                foregroundColor: t.onPrimary,
+              )
+            : null,
+        onPressed: session.start,
+        icon: widget.big
+            ? const Icon(Icons.mic_rounded, size: 30)
+            : Icon(Icons.mic_none_rounded, color: t.textMuted),
+      ),
     );
-    if (widget.compact) return ExcludeFocus(child: stop);
+    if (early == null) return button;
+    return Listener(
+      onPointerDown: (_) => early.touch(),
+      onPointerCancel: (_) => early.untouch(),
+      child: button,
+    );
+  }
 
-    final khmerOnly = _scope?.khmerOnly ?? false;
+  Widget _languageTag(DictationSession session) {
+    final t = context.tokens;
     final khmer = session.locale == VoiceLanguage.khmer;
-    final tag = Semantics(
+    return Semantics(
       button: true,
       label: khmer ? 'ខ្មែរ → EN' : 'EN → ខ្មែរ',
       excludeSemantics: true,
@@ -263,6 +260,60 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = _session;
+    if (session == null) return const SizedBox.shrink();
+    if (_scope?.panel ?? false) {
+      final busy = session.listening || session.finishing;
+      return PopScope(
+        canPop: !busy,
+        // Back takes back the round, not the page.
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped && session.listening) unawaited(session.cancel());
+        },
+        child: OverlayPortal(
+          controller: _panel,
+          overlayChildBuilder: (_) => _VoicePanel(
+            session: session,
+            language: _scope!.khmerOnly ? null : _languageTag(session),
+          ),
+          child: Visibility.maintain(visible: !busy, child: _mic(session)),
+        ),
+      );
+    }
+    final t = context.tokens;
+    final l10n = context.l10n;
+    if (session.finishing) {
+      return SizedBox.square(
+        dimension: widget.big ? 56 : 48,
+        child: Padding(
+          padding: EdgeInsets.all(widget.big ? 14 : 13),
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: t.textMuted,
+          ),
+        ),
+      );
+    }
+    // Not a stop for the keyboard's Next key.
+    if (!session.listening) {
+      return _mic(session);
+    }
+
+    final stop = _StopButton(
+      big: widget.big,
+      tooltip: l10n.voiceListening,
+      level: session.level,
+      hearing: session.hearing,
+      onPressed: session.stop,
+    );
+    if (widget.compact) return ExcludeFocus(child: stop);
+
+    final khmerOnly = _scope?.khmerOnly ?? false;
+    final tag = _languageTag(session);
     final cancel = IconButton(
       tooltip: MaterialLocalizations.of(context).cancelButtonLabel,
       onPressed: session.cancel,
@@ -277,6 +328,124 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
             ? [stop, if (!khmerOnly) tag, cancel]
             : [if (!khmerOnly) tag, cancel, stop],
       ),
+    );
+  }
+}
+
+/// What is being said, over the page: the words as they come, on as many
+/// lines as they need. Red stop (or a tap beside it) puts them into the
+/// field, ✕ drops them.
+class _VoicePanel extends StatelessWidget {
+  const _VoicePanel({required this.session, this.language});
+
+  final DictationSession session;
+  final Widget? language;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final l10n = context.l10n;
+    // The whole screen's: the page below has taken its own part out.
+    final screen =
+        Overlay.of(context).context
+            .getInheritedWidgetOfExactType<MediaQuery>()
+            ?.data ??
+        MediaQuery.of(context);
+    final words = session.said;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: session.stop,
+            child: ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
+          ),
+        ),
+        Positioned(
+          left: 12 + screen.viewPadding.left,
+          right: 12 + screen.viewPadding.right,
+          bottom:
+              12 +
+              math.max(screen.viewPadding.bottom, screen.viewInsets.bottom),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Material(
+                color: t.surface,
+                elevation: 8,
+                borderRadius: BorderRadius.circular(24),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: 64,
+                          maxHeight: screen.size.height * 0.4,
+                        ),
+                        // Reversed, so the newest words stay in view.
+                        child: SingleChildScrollView(
+                          reverse: true,
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              words.isEmpty ? l10n.voiceListening : words,
+                              style: AppTextTheme.body.copyWith(
+                                fontSize: 20,
+                                height: 1.6,
+                                color: words.isEmpty
+                                    ? t.textMuted
+                                    : t.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          IconButton(
+                            tooltip: MaterialLocalizations.of(context)
+                                .cancelButtonLabel,
+                            onPressed: session.listening
+                                ? session.cancel
+                                : null,
+                            icon: Icon(Icons.close_rounded, color: t.textMuted),
+                          ),
+                          ?language,
+                          const Spacer(),
+                          if (session.finishing)
+                            SizedBox.square(
+                              dimension: 56,
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: t.textMuted,
+                                ),
+                              ),
+                            )
+                          else
+                            _StopButton(
+                              big: true,
+                              tooltip: l10n.voiceListening,
+                              level: session.level,
+                              hearing: session.hearing,
+                              onPressed: session.stop,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

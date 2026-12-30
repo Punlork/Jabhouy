@@ -1525,9 +1525,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantMicFailed => 'Couldn\'t turn that into words. Try again.';
 
   @override
-  String get assistantMicFixNumbers => 'Fix numbers';
-
-  @override
   String get assistantMissingPrice => 'What price?';
 
   @override

@@ -39,6 +39,7 @@ class DictationSession extends ChangeNotifier {
     this.onChanged,
     this.onProblem,
     this.onWritten,
+    this.hold = false,
     this.silenceLimit = const Duration(seconds: 30),
     this.restartDelay = const Duration(milliseconds: 200),
     this.deafLimit = const Duration(seconds: 4),
@@ -73,6 +74,13 @@ class DictationSession extends ChangeNotifier {
 
   /// How long the last words took to arrive after [stop].
   final ValueChanged<Duration>? onWritten;
+
+  /// The words wait in [said] while listening, and go into the field when
+  /// the round is over.
+  final bool hold;
+
+  /// The words of this round so far, as they would be written.
+  String get said => _base == null ? '' : _words;
 
   /// Stops when nothing new is heard for this long, keeping the words.
   final Duration silenceLimit;
@@ -148,7 +156,7 @@ class DictationSession extends ChangeNotifier {
     _locked = '';
     _current = '';
     _echo = '';
-    controller.addListener(_onFieldChanged);
+    if (!hold) controller.addListener(_onFieldChanged);
     _resetSilence();
     unawaited(HapticFeedback.mediumImpact());
     notifyListeners();
@@ -260,8 +268,9 @@ class DictationSession extends ChangeNotifier {
     _write();
   }
 
-  void _write() {
-    final base = _base!;
+  void _write({bool now = false}) {
+    // Held: the field as it is when the words go in.
+    final base = hold ? controller.value : _base!;
     var value = _words.isEmpty ? base : insertDictation(base, _words);
     var full = false;
     final limit = maxLength;
@@ -276,6 +285,11 @@ class DictationSession extends ChangeNotifier {
         selection: TextSelection.collapsed(offset: text.length),
       );
       full = true;
+    }
+    if (hold && !now) {
+      notifyListeners();
+      if (full) unawaited(stop());
+      return;
     }
     _written = value;
     controller.value = value;
@@ -349,11 +363,13 @@ class DictationSession extends ChangeNotifier {
     _silence?.cancel();
     _deaf?.cancel();
     // Typing wins over words still to come.
-    if (keep && controller.value == _written) return _awaitLastWords();
+    if (keep && (hold || controller.value == _written)) {
+      return _awaitLastWords();
+    }
     _round++;
     controller.removeListener(_onFieldChanged);
     final base = _base;
-    if (!keep && base != null && controller.value != base) {
+    if (!hold && !keep && base != null && controller.value != base) {
       controller.value = base;
       onChanged?.call(base.text);
     }
@@ -384,6 +400,7 @@ class DictationSession extends ChangeNotifier {
 
   void _finished() {
     _finishing = false;
+    if (hold && _words.isNotEmpty) _write(now: true);
     controller.removeListener(_onFieldChanged);
     notifyListeners();
   }

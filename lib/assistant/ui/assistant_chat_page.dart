@@ -76,11 +76,13 @@ class AssistantChatPage extends StatefulWidget {
 }
 
 /// The mics being compared: Google on the phone, the seller's computer
-/// (24 Dec), or Kiri on the phone without internet (29 Dec).
+/// (24 Dec), or Kiri (29 Dec) and TinyASR (30 Dec) on the phone without
+/// internet.
 enum _Mic {
   google,
   computer,
-  kiri(OfflineModel.kiri);
+  kiri(OfflineModel.kiri),
+  tiny(OfflineModel.tiny);
 
   const _Mic([this.model]);
 
@@ -95,21 +97,18 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   /// Kept while the app runs.
   static _Mic _picked = _Mic.google;
 
-  /// Kiri's number words as digits, or just as it wrote them: a switch, to
-  /// compare the two. Kept while the app runs.
-  static bool _fixNumbers = true;
-  static String _asWritten(String words) => words;
-
   late final Map<_Mic, SpeechService> _services = {
     _Mic.google: GoogleSpeechService(),
     _Mic.computer: RecordedSpeechService(_cubit.transcribe),
     if (widget.offlineVoice case final offline?)
-      _Mic.kiri: LiveSpeechService(
-        hear: (sound, {required first}) =>
-            offline.hear(OfflineModel.kiri, sound, first: first),
-        finish: () => offline.finish(OfflineModel.kiri),
-        forget: () => offline.forget(OfflineModel.kiri),
-      ),
+      for (final mic in _Mic.values)
+        if (mic.model case final model?)
+          mic: LiveSpeechService(
+            hear: (sound, {required first}) =>
+                offline.hear(model, sound, first: first),
+            finish: () => offline.finish(model),
+            forget: () => offline.forget(model),
+          ),
   };
   Duration? _took;
 
@@ -119,6 +118,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
     if (widget.offlineVoice case final offline?) {
       offline.addListener(_offlineChanged);
       if (_picked.model case final model?) unawaited(offline.pick(model));
+      unawaited(offline.look());
     } else if (_picked.model != null) {
       _picked = _Mic.google;
     }
@@ -246,19 +246,10 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
                   label: Text(switch (mic) {
                     _Mic.google => 'Google',
                     _Mic.computer => l10n.assistantMicComputer,
-                    _Mic.kiri => OfflineModel.kiri.label,
+                    _Mic.kiri || _Mic.tiny => mic.model!.label,
                   }, style: AppTextTheme.label),
                   selected: _picked == mic,
                   onSelected: (_) => _pick(mic),
-                ),
-              if (model != null && ready)
-                FilterChip(
-                  label: Text(
-                    l10n.assistantMicFixNumbers,
-                    style: AppTextTheme.label,
-                  ),
-                  selected: _fixNumbers,
-                  onSelected: (on) => setState(() => _fixNumbers = on),
                 ),
               if (_took case final took?)
                 Text(
@@ -277,11 +268,8 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
           service: _services[_picked]!,
           language: scope.language,
           khmerOnly: _picked != _Mic.google,
-          numbers: model == null
-              ? scope.numbers
-              : _fixNumbers
-              ? writeHeardNumbers
-              : _asWritten,
+          panel: true,
+          numbers: model == null ? scope.numbers : writeHeardNumbers,
           notSent: model == null ? null : l10n.assistantMicFailed,
           onWritten: (took) {
             if (mounted) setState(() => _took = took);
@@ -343,7 +331,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
             TextButton(
               onPressed: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
-                  builder: (_) => MicTestPage(offline: offline),
+                  builder: (_) => MicTestPage(offline: offline, model: model),
                 ),
               ),
               child: Text('Mic test', style: muted),
@@ -390,6 +378,10 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
               controller: _text,
               autofocus: widget.autofocus,
               maxLength: 500,
+              // Long words go on to the next line; Enter still sends.
+              minLines: 1,
+              maxLines: 5,
+              keyboardType: TextInputType.text,
               textInputAction: TextInputAction.send,
               onSubmitted: _ask,
               style: AppTextTheme.body.copyWith(color: t.textPrimary),

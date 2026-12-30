@@ -100,6 +100,13 @@ class MicTestLine {
 /// One time a line was said: what the model wrote, and when what happened,
 /// in milliseconds from the finger's touch.
 class MicTry {
+  MicTry();
+
+  /// The sound of an earlier try, for another model to write down.
+  MicTry.again(Uint8List sound) {
+    _sound.add(sound);
+  }
+
   final _watch = Stopwatch()..start();
   final _sound = BytesBuilder();
 
@@ -185,8 +192,8 @@ class MicTestRound {
   }
 
   /// Everything as JSON, one try on a line.
-  String report({required bool sound}) => [
-    'Jabhouy mic test',
+  String report({required String model, required bool sound}) => [
+    'Jabhouy mic test: $model',
     for (final kind in MicTestKind.values)
       if (score(kind) case (final right, final said))
         '${kind.label}: $right of $said',

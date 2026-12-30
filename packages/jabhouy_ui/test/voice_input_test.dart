@@ -140,6 +140,82 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('a panel shows the words, on more lines as they grow; the field '
+      'gets them at stop', (tester) async {
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final speech = _FakeSpeech();
+    final field = TextEditingController(text: 'ដារា');
+    addTearDown(field.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: VoiceScope(
+            service: speech,
+            panel: true,
+            child: Center(
+              child: MicButton(fieldLabel: 'Note', controller: field),
+            ),
+          ),
+        ),
+      ),
+    );
+    final mic = find.byIcon(Icons.mic_none_rounded);
+    await tester.tap(mic);
+    await tester.pump();
+    expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+
+    speech.say('ជំពាក់');
+    await tester.pump();
+    final line = tester.getSize(find.text('ជំពាក់')).height;
+    expect(field.text, 'ដារា', reason: 'not yet');
+    final long = 'ជំពាក់ទឹកសុទ្ធ ' * 12;
+    speech.say(long);
+    await tester.pump();
+    expect(
+      tester.getSize(find.text(long.trim())).height,
+      greaterThan(line * 2),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byIcon(Icons.stop_rounded));
+    await tester.pump();
+    await tester.pump();
+    expect(field.text, 'ដារា ${long.trim()}');
+    expect(find.byIcon(Icons.stop_rounded), findsNothing);
+
+    // ✕, and Back, drop the round and stay on the page.
+    for (final drop in <Future<void> Function()>[
+      () => tester.tap(find.byIcon(Icons.close_rounded)),
+      () async => tester.binding.handlePopRoute(),
+    ]) {
+      field.text = 'ដារា';
+      await tester.tap(mic);
+      await tester.pump();
+      speech.say('អត់ទេ');
+      await tester.pump();
+      await drop();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byIcon(Icons.stop_rounded), findsNothing);
+      expect(field.text, 'ដារា');
+      expect(find.byType(MicButton), findsOneWidget);
+    }
+
+    // Beside the panel: done, words kept.
+    await tester.tap(mic);
+    await tester.pump();
+    speech.say('ហើយ');
+    await tester.pump();
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pump();
+    await tester.pump();
+    expect(field.text, 'ដារា ហើយ');
+  });
+
   group('DictationSession', () {
     late _FakeSpeech speech;
     late TextEditingController field;

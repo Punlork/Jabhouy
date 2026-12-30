@@ -6,9 +6,6 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import java.io.File
-import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Kiri ASR small, through sherpa-onnx, with the settings that did best in khmer_voice_test.
@@ -16,7 +13,7 @@ import kotlin.math.min
  * Kiri often misses the start of a short number. So it always hears [firstWord], a recording of
  * [FIRST], before the seller; that word is taken out of the text again.
  */
-class Kiri(folder: File, private val firstWord: FloatArray) : AutoCloseable {
+class Kiri(folder: File, private val firstWord: FloatArray) : Listener {
     private val recognizer = OnlineRecognizer(
         null,
         OnlineRecognizerConfig(
@@ -44,36 +41,21 @@ class Kiri(folder: File, private val firstWord: FloatArray) : AutoCloseable {
     /** What is being said now. */
     private var stream: OnlineStream? = null
 
+    private val voice = Loudness()
+
     /** The next piece of 16 kHz mono sound. Answers with all words so far; the last ones can still change. */
-    fun hear(sound: FloatArray): String {
+    override fun hear(sound: FloatArray): String {
         val now = stream ?: recognizer.createStream("").also {
             it.acceptWaveform(firstWord, RATE)
             stream = it
-            loudest = QUIET
-            gain = 0f
+            voice.reset()
         }
-        now.acceptWaveform(louder(sound), RATE)
+        now.acceptWaveform(voice.louder(sound), RATE)
         return words(now)
     }
 
-    private var loudest = QUIET
-    private var gain = 0f
-
-    /** Kiri hears a quiet voice badly, so that is turned up, by its loudest moment so far. */
-    private fun louder(sound: FloatArray): FloatArray {
-        for (it in sound) loudest = max(loudest, abs(it))
-        val next = max(1f, LOUD / loudest)
-        val before = if (gain == 0f) next else gain
-        gain = next
-        // Over 10 ms, or it would click.
-        return FloatArray(sound.size) {
-            val now = before + (next - before) * min(it / (RATE / 100f), 1f)
-            (sound[it] * now).coerceIn(-1f, 1f)
-        }
-    }
-
     /** All words, now that nothing more is said. */
-    fun finish(): String {
+    override fun finish(): String {
         val now = stream ?: return ""
         // A second of quiet lets the last word out.
         now.acceptWaveform(FloatArray(RATE), RATE)
@@ -82,7 +64,7 @@ class Kiri(folder: File, private val firstWord: FloatArray) : AutoCloseable {
     }
 
     /** Drops what was said so far. */
-    fun forget() {
+    override fun forget() {
         stream?.release()
         stream = null
     }
@@ -102,9 +84,5 @@ class Kiri(folder: File, private val firstWord: FloatArray) : AutoCloseable {
     private companion object {
         const val RATE = 16_000
         const val FIRST = "តម្លៃ"
-        const val LOUD = 0.25f
-
-        /** Quieter than this is taken for the room. */
-        const val QUIET = 0.03f
     }
 }

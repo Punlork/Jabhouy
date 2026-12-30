@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 
 /// A speech model that runs on the phone, without internet.
 enum OfflineModel {
-  kiri('Kiri', 27);
+  kiri('Kiri', 27),
+  tiny('TinyASR', 32);
 
   const OfflineModel(this.label, this.megabytes);
 
@@ -91,6 +92,17 @@ class OfflineVoice extends ChangeNotifier {
           : const ModelMissing(),
     );
     if (ready) await _load(model);
+  }
+
+  /// Which models are on the phone, without getting any ready.
+  Future<void> look() async {
+    for (final model in OfflineModel.values) {
+      if (_states[model] != null) continue;
+      final ready = await _call<bool>('ready', model) ?? false;
+      if (_states[model] == null) {
+        _set(model, ready ? const ModelReady() : const ModelMissing());
+      }
+    }
   }
 
   Future<void> _load(OfflineModel model) async {

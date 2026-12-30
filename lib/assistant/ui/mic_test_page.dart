@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:jabhouy/assistant/data/mic_test.dart';
@@ -8,34 +10,48 @@ import 'package:jabhouy_ui/jabhouy_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// Says line after line into the real mic and scores what Kiri writes. A
-/// tool for the dev app, so in plain English.
+/// Says line after line into the real mic and scores what the
+/// model writes. A tool for the dev app, so in plain English.
 class MicTestPage extends StatefulWidget {
-  const MicTestPage({required this.offline, this.round, super.key});
+  const MicTestPage({
+    required this.offline,
+    required this.model,
+    this.rounds,
+    super.key,
+  });
 
   final OfflineVoice offline;
 
-  /// For tests; else the one kept while the app runs.
-  final MicTestRound? round;
+  /// The one to begin with.
+  final OfflineModel model;
+
+  /// For tests; else the ones kept while the app runs.
+  final Map<OfflineModel, MicTestRound>? rounds;
 
   @override
   State<MicTestPage> createState() => _MicTestPageState();
 }
 
 class _MicTestPageState extends State<MicTestPage> {
-  static MicTestRound _kept = MicTestRound();
+  static final _kept = <OfflineModel, MicTestRound>{};
 
-  late MicTestRound _round = widget.round ?? _kept;
+  late OfflineModel _model = widget.model;
+  late final _rounds = widget.rounds ?? _kept;
+  MicTestRound get _round => _rounds[_model] ??= MicTestRound();
   late final _mic = WatchedSpeechService(
     hear: (sound, {required first}) =>
-        widget.offline.hear(OfflineModel.kiri, sound, first: first),
-    finish: () => widget.offline.finish(OfflineModel.kiri),
-    forget: () => widget.offline.forget(OfflineModel.kiri),
+        widget.offline.hear(_model, sound, first: first),
+    finish: () => widget.offline.finish(_model),
+    forget: () => widget.offline.forget(_model),
   );
   final _text = TextEditingController();
   bool _fast = false;
   bool _withSound = false;
   bool _sharing = false;
+
+  /// How many recordings the other model has written down; null when it is
+  /// not at it.
+  int? _again;
 
   @override
   void dispose() {
@@ -73,23 +89,76 @@ class _MicTestPageState extends State<MicTestPage> {
   });
 
   void _startOver() => setState(() {
-    _round = MicTestRound();
-    if (widget.round == null) _kept = _round;
+    _rounds[_model] = MicTestRound();
     _text.clear();
   });
+
+  void _pick(OfflineModel model) {
+    setState(() => _model = model);
+    _text.clear();
+    unawaited(widget.offline.pick(model));
+  }
+
+  /// Said once, written by both: [other] gets the recordings of this round,
+  /// in the same pieces as from the mic, and its own round of them.
+  Future<void> _tryOther(OfflineModel other) async {
+    final said = [..._round.results];
+    final round = MicTestRound();
+    setState(() => _again = 0);
+    try {
+      for (final result in said) {
+        final sound = result.tried.sound;
+        final tried = MicTry.again(sound);
+        if (sound.isNotEmpty) {
+          for (var at = 0; at < sound.length; at += _piece) {
+            await widget.offline.hear(
+              other,
+              Uint8List.sublistView(
+                sound,
+                at,
+                math.min(at + _piece, sound.length),
+              ),
+              first: at == 0,
+            );
+          }
+          tried.raw = await widget.offline.finish(other);
+        }
+        round.results.add(
+          MicTestResult(
+            result.line,
+            tried,
+            writeHeardNumbers(tried.raw),
+            fast: result.fast,
+          ),
+        );
+        if (!mounted) return;
+        setState(() => _again = round.results.length);
+      }
+      round.at = _round.at;
+      _rounds[other] = round;
+      if (mounted) setState(() => _model = other);
+    } on Exception catch (e) {
+      if (mounted) showErrorSnackBar(context, '${other.label} stopped: $e');
+    } finally {
+      if (mounted) setState(() => _again = null);
+    }
+  }
+
+  /// 0.2 s.
+  static const _piece = 6400;
 
   Future<void> _share() async {
     setState(() => _sharing = true);
     try {
       if (!_withSound) {
         await SharePlus.instance.share(
-          ShareParams(text: _round.report(sound: false)),
+          ShareParams(text: _round.report(model: _model.label, sound: false)),
         );
         return;
       }
       final folder = await getTemporaryDirectory();
       final file = File('${folder.path}/jabhouy-mic-test.txt');
-      await file.writeAsString(_round.report(sound: true));
+      await file.writeAsString(_round.report(model: _model.label, sound: true));
       await SharePlus.instance.share(
         ShareParams(files: [XFile(file.path, mimeType: 'text/plain')]),
       );
@@ -111,7 +180,7 @@ class _MicTestPageState extends State<MicTestPage> {
         title: const Text('Mic test'),
         actions: [
           TextButton(
-            onPressed: said.isEmpty ? null : _startOver,
+            onPressed: said.isEmpty || _again != null ? null : _startOver,
             child: const Text('Start over'),
           ),
         ],
@@ -122,7 +191,30 @@ class _MicTestPageState extends State<MicTestPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
-              if (_round.at < MicTestLine.all.length) _line() else _allSaid(),
+              if (_ready.length > 1)
+                Wrap(
+                  spacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final model in _ready)
+                      ChoiceChip(
+                        label: Text(model.label, style: AppTextTheme.label),
+                        selected: _model == model,
+                        onSelected: _again != null ? null : (_) => _pick(model),
+                      ),
+                  ],
+                ),
+              if (_again case final done?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: LinearProgressIndicator(
+                    value: done / _round.results.length,
+                  ),
+                )
+              else if (_round.at < MicTestLine.all.length)
+                _line()
+              else
+                _allSaid(),
               if (said.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 _score(),
@@ -134,6 +226,13 @@ class _MicTestPageState extends State<MicTestPage> {
       ),
     );
   }
+
+  /// The models on this phone.
+  List<OfflineModel> get _ready => [
+    for (final model in OfflineModel.values)
+      if (model == widget.model || widget.offline.state(model) is ModelReady)
+        model,
+  ];
 
   Widget _allSaid() => Padding(
     padding: const EdgeInsets.symmetric(vertical: 24),
@@ -182,11 +281,12 @@ class _MicTestPageState extends State<MicTestPage> {
         VoiceScope(
           service: _mic,
           khmerOnly: true,
+          panel: true,
           numbers: writeHeardNumbers,
-          notSent: 'Kiri could not write it. Say it again.',
+          notSent: '${_model.label} could not write it. Say it again.',
           onWritten: _said,
           child: MicButton(
-            key: ValueKey(_round),
+            key: ValueKey((_model, _round)),
             fieldLabel: 'Say it',
             controller: _text,
             big: true,
@@ -243,6 +343,14 @@ class _MicTestPageState extends State<MicTestPage> {
           icon: const Icon(Icons.share_rounded),
           label: const Text('Share'),
         ),
+        for (final other in _ready)
+          if (other != _model)
+            OutlinedButton(
+              onPressed: _again != null
+                  ? null
+                  : () => unawaited(_tryOther(other)),
+              child: Text('Same recordings with ${other.label}'),
+            ),
         const SizedBox(height: 8),
       ],
     );
@@ -263,7 +371,7 @@ class _MicTestPageState extends State<MicTestPage> {
         style: AppTextTheme.body.copyWith(color: t.textPrimary),
       ),
       subtitle: Text(
-        '${result.asked.say}\nKiri: ${tried.raw}'
+        '${result.asked.say}\n${_model.label}: ${tried.raw}'
         '${tried.hears == null ? '' : ' · ${tried.hears} ms'}',
         style: AppTextTheme.hint.copyWith(color: t.textMuted),
       ),

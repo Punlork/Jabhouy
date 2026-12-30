@@ -34,6 +34,7 @@ void main() {
     const mic = MethodChannel('jabhouy/voice');
     const models = MethodChannel('jabhouy/offline_voice');
     final calls = <String>[];
+    final written = <Object?>[];
     var id = 0;
     var words = 'មួយ';
     final messenger = tester.binding.defaultBinaryMessenger
@@ -43,13 +44,15 @@ void main() {
         id = (call.arguments as Map<Object?, Object?>)['id']! as int;
         return true;
       })
-      ..setMockMethodCallHandler(
-        models,
-        (call) async => switch (call.method) {
-          'hear' || 'finish' => words,
+      ..setMockMethodCallHandler(models, (call) async {
+        final args = call.arguments as Map<Object?, Object?>;
+        if (call.method == 'finish') written.add(args['model']);
+        return switch (call.method) {
+          'ready' || 'load' => true,
+          'hear' || 'finish' => args['model'] == 'tiny' ? 'បួន' : words,
           _ => null,
-        },
-      );
+        };
+      });
     addTearDown(() {
       messenger
         ..setMockMethodCallHandler(mic, null)
@@ -78,13 +81,20 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final round = MicTestRound();
+    final offline = OfflineVoice.forTest();
+    await offline.look();
+    final rounds = {OfflineModel.kiri: round};
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: MicTestPage(offline: OfflineVoice.forTest(), round: round),
+        home: MicTestPage(
+          offline: offline,
+          model: OfflineModel.kiri,
+          rounds: rounds,
+        ),
       ),
     );
     expect(find.text('1 of 30 · Numbers alone'), findsOneWidget);
@@ -127,11 +137,29 @@ void main() {
     expect(find.text('4 of 30 · Numbers alone'), findsOneWidget);
 
     // The voice is only in it when asked for.
-    expect(round.report(sound: false), isNot(contains('"sound"')));
-    final last = round.report(sound: true).split('\n').last;
+    expect(
+      round.report(model: 'Kiri', sound: false),
+      isNot(contains('"sound"')),
+    );
+    final last = round.report(model: 'Kiri', sound: true).split('\n').last;
     final shared = jsonDecode(last) as Map<String, Object?>;
     expect(shared['fast'], isTrue);
     expect(base64Decode(shared['sound']! as String), hasLength(6400));
+
+    // The same recordings, written by the other model.
+    written.clear();
+    await tester.tap(find.text('Same recordings with TinyASR'));
+    await tester.pump();
+    await tester.pump();
+    expect(written, ['tiny', 'tiny', 'tiny']);
+    final other = rounds[OfflineModel.tiny]!;
+    expect(other.results.map((r) => r.text), everyElement('4'));
+    expect(other.results.last.tried.sound, hasLength(6400));
+    expect(round.results, hasLength(3), reason: 'its own round stays');
+    expect(find.text('Numbers alone: 0 of 2'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Kiri'));
+    await tester.pump();
+    expect(find.text('Numbers alone: 2 of 2'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
   });
 }

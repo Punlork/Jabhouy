@@ -792,12 +792,14 @@ void main() {
     await tester.pump();
     expect(calls.last.arguments, containsPair('locale', 'km-KH'));
     await event('text', 'ដារា');
-    expect(field(), 'ដារា');
+    expect(find.text('ដារា'), findsOneWidget, reason: 'in the panel');
     await event('phrase', null);
     await event('text', 'ជំពាក់');
-    expect(field(), 'ដារា ជំពាក់');
+    expect(find.text('ដារា ជំពាក់'), findsOneWidget);
+    expect(field(), isEmpty);
     await tester.tap(find.byIcon(Icons.stop_rounded));
     await settle(tester);
+    expect(field(), 'ដារា ជំពាក់');
     expect(asked, isEmpty, reason: 'never sent by itself');
     expect(find.textContaining(' s'), findsWidgets);
 
@@ -907,10 +909,12 @@ void main() {
     // Written while it is said, before stop.
     words = 'ដារា';
     await say();
-    expect(field(), 'ដារា');
+    expect(find.text('ដារា'), findsOneWidget, reason: 'in the panel');
+    expect(field(), isEmpty);
     words = 'ដារា ជំពា';
     await say();
-    expect(field(), 'ដារា ជំពា');
+    expect(find.text('ដារា ជំពា'), findsOneWidget);
+    expect(field(), isEmpty);
     await tester.tap(find.byIcon(Icons.stop_rounded));
     await settle(tester);
     expect(calls.last, 'finish kiri');
@@ -922,7 +926,7 @@ void main() {
     await tester.pump();
     words = 'អត់ទេ';
     await say();
-    expect(field(), contains('អត់ទេ'));
+    expect(find.text('អត់ទេ'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.close_rounded));
     await settle(tester);
     expect(calls.last, 'forget kiri');
@@ -954,14 +958,14 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('the Fix numbers switch shows the same words both ways', (
+  testWidgets('both models without internet always write digits', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     const mic = MethodChannel('jabhouy/voice');
     const models = MethodChannel('jabhouy/offline_voice');
     const heard = 'ពីរ មិន មួយ ពាន់ រៀល';
-    var ready = false;
+    final loaded = <Object?>[];
     var id = 0;
     bool listening(MethodCall call) {
       final args = call.arguments as Map<Object?, Object?>;
@@ -981,8 +985,11 @@ void main() {
       ..setMockMethodCallHandler(
         models,
         (call) async => switch (call.method) {
-          'ready' => ready,
-          'load' => true,
+          'ready' => true,
+          'load' => () {
+            loaded.add((call.arguments as Map<Object?, Object?>)['model']);
+            return true;
+          }(),
           'hear' || 'finish' => heard,
           _ => null,
         },
@@ -992,15 +999,8 @@ void main() {
         ..setMockMethodCallHandler(mic, null)
         ..setMockMethodCallHandler(models, null);
     });
-    final fix = find.widgetWithText(FilterChip, 'Fix numbers');
     String field() =>
         tester.widget<TextField>(find.byType(TextField)).controller!.text;
-    Future<void> flip() async {
-      await tester.tap(fix);
-      await tester.pump();
-      await tester.pump();
-    }
-
     Future<void> dictate() async {
       await tester.tap(find.byIcon(Icons.mic_none_rounded).last);
       await tester.pump();
@@ -1017,45 +1017,31 @@ void main() {
 
     reply = (_) => {'type': 'not_offered'};
     await open(tester, voice: true, offline: OfflineVoice.forTest());
-    expect(fix, findsNothing, reason: 'Google needs no switch');
-    await tester.tap(find.text('Kiri'));
-    await settle(tester);
-    expect(fix, findsNothing, reason: 'not on the phone yet');
-    ready = true;
-    await tester.tap(find.text('Kiri'));
-    await settle(tester);
-    expect(tester.widget<FilterChip>(fix).selected, isTrue);
+    for (final model in ['Kiri', 'TinyASR']) {
+      await tester.tap(find.text(model));
+      await settle(tester);
+      expect(find.byType(FilterChip), findsNothing);
+      await tester.enterText(find.byType(TextField), '');
+      await dictate();
+      expect(field(), '21000 រៀល', reason: model);
+    }
+    expect(loaded, ['kiri', 'tiny']);
 
-    await dictate();
-    expect(field(), '21000 រៀល');
-    await flip();
-    expect(field(), heard);
-    await flip();
-    expect(field(), '21000 រៀល');
+    // Kept while the app runs: Google again, for other tests.
+    await tester.tap(find.text('Google'));
+    await tester.pump();
+    debugDefaultTargetPlatformOverride = null;
+  });
 
-    // Typed since: the typing stays.
-    await tester.enterText(find.byType(TextField), '21000 រៀល ដារា');
-    await flip();
-    expect(field(), '21000 រៀល ដារា');
-
-    // Off when speaking: as it was written.
-    await tester.enterText(find.byType(TextField), '');
-    await dictate();
-    expect(field(), heard);
-
-    // Sent: nothing comes back into the empty field.
+  testWidgets('long words go on to the next line of the field', (tester) async {
+    reply = (_) => {'type': 'not_offered'};
+    await open(tester);
+    final one = tester.getSize(find.byType(TextField)).height;
+    await tester.enterText(find.byType(TextField), 'ទឹកសុទ្ធ មួយកេស ' * 10);
+    await tester.pump();
+    expect(tester.getSize(find.byType(TextField)).height, greaterThan(one));
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await settle(tester);
     expect(asked, hasLength(1));
-    expect(field(), isEmpty);
-    await flip();
-    expect(field(), isEmpty);
-
-    // Kept while the app runs: on again, and Google, for other tests.
-    expect(tester.widget<FilterChip>(fix).selected, isTrue);
-    await tester.tap(find.text('Google'));
-    await tester.pump();
-    expect(fix, findsNothing);
-    debugDefaultTargetPlatformOverride = null;
   });
 }

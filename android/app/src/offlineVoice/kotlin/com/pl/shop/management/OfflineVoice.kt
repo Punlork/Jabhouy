@@ -12,8 +12,8 @@ import java.nio.ByteOrder
 import java.util.concurrent.Executors
 
 /**
- * Speech to text without internet, to compare with Google: Kiri, a small model.
- * It is not in the app; it is downloaded once, when the seller asks for it.
+ * Speech to text without internet, to compare with Google: two small models, Kiri and TinyASR.
+ * They are not in the app; each is downloaded once, when the seller asks for it. One is loaded at a time.
  */
 class OfflineVoice(private val context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "jabhouy/offline_voice")
@@ -26,14 +26,15 @@ class OfflineVoice(private val context: Context, messenger: BinaryMessenger) {
     @Volatile private var download: ModelDownload? = null
 
     // Only touched on [writer].
-    private var loaded: Kiri? = null
+    private var loaded: Listener? = null
+    private var loadedName: String? = null
 
     init {
         // Krama, a second model until 29 Dec 2026, left 384 MB on the phones that had it.
         downloader.execute { runCatching { File(root, "krama").deleteRecursively() } }
         channel.setMethodCallHandler { call, result ->
-            val model = VoiceModel.kiri
-            if (call.argument<String>("model") != model.name) {
+            val model = VoiceModel.named(call.argument<String>("model"))
+            if (model == null) {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
@@ -58,7 +59,7 @@ class OfflineVoice(private val context: Context, messenger: BinaryMessenger) {
                     result.success(null)
                 }
                 "remove" -> writer.run(result) {
-                    unload()
+                    if (loadedName == model.name) unload()
                     folder.deleteRecursively()
                 }
                 // Loading takes a moment, so it starts when the model is picked.
@@ -71,12 +72,12 @@ class OfflineVoice(private val context: Context, messenger: BinaryMessenger) {
                     val sound = call.argument<ByteArray>("sound") ?: ByteArray(0)
                     val first = call.argument<Boolean>("first") == true
                     writer.run(result) {
-                        val kiri = load(model, folder)
-                        if (first) kiri.forget()
-                        kiri.hear(floats(sound))
+                        val listener = load(model, folder)
+                        if (first) listener.forget()
+                        listener.hear(floats(sound))
                     }
                 }
-                "finish" -> writer.run(result) { loaded?.finish() ?: "" }
+                "finish" -> writer.run(result) { loaded?.takeIf { loadedName == model.name }?.finish() ?: "" }
                 "forget" -> writer.run(result) {
                     loaded?.forget()
                     null
@@ -103,16 +104,24 @@ class OfflineVoice(private val context: Context, messenger: BinaryMessenger) {
         }
     }
 
-    private fun load(model: VoiceModel, folder: File): Kiri {
-        loaded?.let { return it }
+    private fun load(model: VoiceModel, folder: File): Listener {
+        loaded?.takeIf { loadedName == model.name }?.let { return it }
         check(model.isIn(folder)) { "${model.name} is not on this phone" }
         val firstWord = context.assets.open("kiri/first-word.pcm").use { floats(it.readBytes()) }
-        return Kiri(folder, firstWord).also { loaded = it }
+        unload()
+        val listener = when (model) {
+            VoiceModel.kiri -> Kiri(folder, firstWord)
+            else -> Tiny(folder, context.cacheDir, firstWord)
+        }
+        loaded = listener
+        loadedName = model.name
+        return listener
     }
 
     private fun unload() {
         loaded?.close()
         loaded = null
+        loadedName = null
     }
 
     fun close() {
