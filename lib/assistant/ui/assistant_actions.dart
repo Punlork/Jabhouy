@@ -88,6 +88,23 @@ class AssistantActions {
         FindNotesAction() => _notes(context, action),
       };
 
+  /// What the seller will most likely name: who owes, items opened lately,
+  /// then everyone and everything else.
+  Future<List<String>> names() async {
+    final customers = await _credits.watchCustomers().first;
+    final recent = await _items.watchRecentItems().first;
+    final items = await _items.watchItems().first;
+    bool owes(CustomerBalance b) => b.owed != null || b.unknownCount > 0;
+    return [
+      for (final b in customers)
+        if (owes(b)) b.customer.name,
+      for (final item in recent) item.name,
+      for (final b in customers)
+        if (!owes(b)) b.customer.name,
+      for (final item in items) item.name,
+    ];
+  }
+
   Future<CreditCustomer?> _customer(NamedRef? ref) async {
     if (ref == null) return null;
     for (final b in await _credits.watchCustomers().first) {

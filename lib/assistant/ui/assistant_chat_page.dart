@@ -119,8 +119,17 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       offline.addListener(_offlineChanged);
       if (_picked.model case final model?) unawaited(offline.pick(model));
       unawaited(offline.look());
+      unawaited(_learnNames(offline));
     } else if (_picked.model != null) {
       _picked = _Mic.google;
+    }
+  }
+
+  Future<void> _learnNames(OfflineVoice offline) async {
+    try {
+      offline.names = await widget.actions.names();
+    } on Exception {
+      // It writes without them too.
     }
   }
 

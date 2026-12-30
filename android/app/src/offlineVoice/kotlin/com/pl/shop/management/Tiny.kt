@@ -33,6 +33,9 @@ class Tiny(folder: File, temporary: File, firstWord: FloatArray) : Listener {
         return text(TinyLib.hear(native, sound, live))
     }
 
+    /** Customers and items of the shop, for the next round on. */
+    fun names(names: List<String>) = TinyLib.names(native, (names.joinToString("\n") + "\u0000").toByteArray())
+
     override fun finish(): String {
         if (!heard) return ""
         heard = false
@@ -68,6 +71,7 @@ internal object TinyLib {
 
     @JvmStatic external fun open(model: String, vad: String, firstWord: FloatArray, threads: Int): Long
     @JvmStatic external fun hear(voice: Long, sound: FloatArray, live: Boolean): ByteArray?
+    @JvmStatic external fun names(voice: Long, names: ByteArray)
     @JvmStatic external fun finish(voice: Long): ByteArray?
     @JvmStatic external fun forget(voice: Long)
     @JvmStatic external fun close(voice: Long)

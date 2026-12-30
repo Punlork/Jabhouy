@@ -15,6 +15,9 @@
 /// * it repairs the digits TinyASR writes itself: `15,00` is 15000, and no
 ///   price ends in single riels, so `702 រៀល` and `70 2 រៀល` are 72.
 ///
+/// * `4,200លាន` is 4,200 riel: it writes `លាន` for `រៀល`, and no shop counts
+///   in hundreds of millions.
+///
 /// Number words that belong to one amount join up over spaces. Text without
 /// numbers comes back as it was, apart from its spaces.
 String writeHeardNumbers(String text) {
@@ -33,6 +36,7 @@ String writeHeardNumbers(String text) {
         RegExp(r'(?<![\d,.])([2-9])0 ?([1-9])(?=\s?រៀល)'),
         (m) => '${m[1]}${m[2]}',
       );
+  line = line.replaceAllMapped(_notMillions, (m) => '${m[1]} រៀល');
   for (final (heard, meant) in _repairs) {
     line = line.replaceAllMapped(heard, meant);
   }
@@ -133,6 +137,13 @@ final _size = '(?:${_any(_sizes.keys)})';
 
 /// Not inside a word: no vowel sign or subscript follows.
 const _wordEnd = '(?![\u17B6-\u17D3])';
+
+/// `650លាន`, `5ពាន់លាន`, unless money or a smaller size follows: then it was
+/// said that way.
+final _notMillions = RegExp(
+  r'(?<![\d,.])(\d{1,3}(?:,\d{3})+|\d{3,}|\d+ *(?:ពាន់|ម៉ឺន|សែន)) *លាន'
+  '$_wordEnd(?! *(?:រៀល|ដុល្លា|\\d+ *(?:ពាន់|ម៉ឺន|សែន)))',
+);
 
 /// What the model writes, and what was said. Each only where the words
 /// around it make no sense otherwise.

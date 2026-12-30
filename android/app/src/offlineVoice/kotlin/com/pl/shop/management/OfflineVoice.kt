@@ -74,10 +74,14 @@ class OfflineVoice(private val context: Context, messenger: BinaryMessenger) {
                 "hear" -> {
                     val sound = call.argument<ByteArray>("sound") ?: ByteArray(0)
                     val first = call.argument<Boolean>("first") == true
+                    val names = call.argument<List<String>>("names")
                     if (first) stopped = false
                     writer.run(result) {
                         val listener = load(model, folder)
-                        if (first) listener.forget()
+                        if (first) {
+                            listener.forget()
+                            if (names != null && listener is Tiny) listener.names(names)
+                        }
                         listener.hear(floats(sound), live = !stopped)
                     }
                 }

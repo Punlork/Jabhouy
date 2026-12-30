@@ -3,50 +3,43 @@
 //! TinyASR writes nothing for many short words said alone. So, like Kiri, it always hears a recording of `FIRST`
 //! before the seller; that word is taken out of the text again.
 use std::ffi::{CStr, CString, c_char};
-use tinyasr::{Event, Models, Options, Session, Transcription, Word};
+use tinyasr::{Event, Models, Options, Session, Word};
 
 /// The recorded word, and what TinyASR makes of it at times.
 const FIRST: [&str; 3] = ["តម្លៃ", "តម្លែក", "កម្លែក"];
 
-/// A pause this long (samples) starts the careful pass, so its words are mostly there when the seller stops.
-const PAUSE: usize = 16000 * 3 / 10;
 /// 40 ms, the piece in which loudness is measured.
 const FRAME: usize = 640;
-/// Quieter than this part of the loudest moment is no speech.
-const QUIET: f32 = 0.05;
 /// A phone gives a voice at arm's length very quietly (Android asks for that), and the models miss it then. So it is
 /// turned up until its loudest moment is this, but never more than MOST times.
 const LOUD: f32 = 0.25;
 const MOST: f32 = 40.0;
 
-/// What the careful pass wrote, and how much of the sound it read.
-struct Careful {
-    text: String,
-    until: usize,
-}
+/// How strongly the shop's names are preferred. More, and they replace words that were said.
+const NAMES: f32 = 2.0;
 
 pub struct Voice {
     // Before `models`, which it borrows.
     session: Option<Session<'static>>,
     models: *mut Models,
     first: Vec<f32>,
-    /// All sound of this round as the microphone gave it, after the first word: finish() reads it again as a whole.
-    sound: Vec<f32>,
+    /// Names of the shop's customers and items, which the model would not know.
+    names: Vec<String>,
     fixed: Vec<Word>,
     open: Vec<Word>,
-    /// Loudness of the seller's sound, by FRAME, and its highest sample.
-    loud: Vec<f32>,
+    /// The highest sample of each FRAME of the seller's sound.
     peaks: Vec<f32>,
-    /// How much the last live piece was turned up.
+    /// How much the last piece was turned up.
     gain: f32,
-    careful: Option<Careful>,
+    /// For tests of a slower device: it writes less often when writing takes long.
+    pub slower: f64,
 }
 
 impl Voice {
     pub fn open(asr: &str, vad: &str, first: Vec<f32>, threads: usize) -> Result<Voice, String> {
         let mut models = Models::load_file(asr, vad)?;
         models.set_threads(threads);
-        Ok(Voice { session: None, models: Box::into_raw(Box::new(models)), first, sound: vec![], fixed: vec![], open: vec![], loud: vec![], peaks: vec![], gain: 0.0, careful: None })
+        Ok(Voice { session: None, models: Box::into_raw(Box::new(models)), first, names: vec![], fixed: vec![], open: vec![], peaks: vec![], gain: 0.0, slower: 1.0 })
     }
 
     fn models(&self) -> &'static Models {
@@ -54,62 +47,40 @@ impl Voice {
         unsafe { &*self.models }
     }
 
+    /// For the next round on; TinyASR takes the first 64.
+    pub fn names(&mut self, names: Vec<String>) {
+        self.names = names;
+    }
+
     /// The next piece of 16 kHz mono sound; all words so far, the last ones may still change.
-    /// Not `live`: the seller has stopped, so it is only kept for finish(), which writes it all.
+    /// Not `live`: the seller has stopped, so nothing is written before finish(), which then decodes only once.
     pub fn hear(&mut self, sound: &[f32], live: bool) -> Result<String, String> {
-        if !live {
-            if self.sound.is_empty() {
-                self.sound.extend_from_slice(&self.first);
-            }
-            self.keep(sound);
-            return Ok(String::new());
-        }
         if self.session.is_none() {
             let start = std::time::Instant::now();
-            let clock = move || start.elapsed().as_secs_f64();
-            let options = Options { clock: Some(Box::new(clock)), beam: 1, low_cpu: true, ..Default::default() };
-            self.session = Some(Session::new(self.models(), "km", options)?);
+            let slower = self.slower;
+            let clock = move || start.elapsed().as_secs_f64() * slower;
+            let mut session = Session::new(self.models(), "km", Options { clock: Some(Box::new(clock)), ..Default::default() })?;
+            if !self.names.is_empty() {
+                session.set_context_phrases(&self.names.iter().map(String::as_str).collect::<Vec<_>>(), NAMES);
+            }
+            self.session = Some(session);
             let first = self.first.clone();
-            self.sound.extend_from_slice(&first);
-            self.take(&first);
+            self.take(|session| session.push(&first));
         }
-        self.keep(sound);
+        self.peaks.extend(sound.chunks(FRAME).map(|frame| frame.iter().fold(0.0, |a: f32, x| x.abs().max(a))));
         let louder = self.louder(sound);
-        self.take(&louder);
-        if self.spoke_since_careful() && self.quiet_from(self.sound.len().saturating_sub(PAUSE)) {
-            let text = self.read_all()?;
-            self.careful = Some(Careful { text, until: self.sound.len() });
-        }
-        let words = self.fixed.iter().chain(&self.open);
-        let Some(careful) = &self.careful else { return Ok(self.without_first(words)) };
-        // The careful words stay; the live ones go on after them.
-        let end = careful.until as f32 / 16000.0;
-        let more = join(words.filter(|w| (w.start + w.end) / 2.0 >= end));
-        let space = if careful.text.is_empty() || more.is_empty() { "" } else { " " };
-        Ok(format!("{}{space}{more}", careful.text))
-    }
-
-    fn keep(&mut self, sound: &[f32]) {
-        self.sound.extend_from_slice(sound);
-        let said = &self.sound[self.first.len()..];
-        for frame in said[self.loud.len() * FRAME..].chunks_exact(FRAME) {
-            self.peaks.push(frame.iter().fold(0.0, |a, x| x.abs().max(a)));
-            self.loud.push((frame.iter().map(|x| x * x).sum::<f32>() / FRAME as f32).sqrt());
-        }
-    }
-
-    /// No speech from this sample on.
-    fn quiet_from(&self, sample: usize) -> bool {
-        let Some(from) = sample.checked_sub(self.first.len()) else { return false };
-        let limit = loudest(&self.loud) * QUIET;
-        self.loud[(from / FRAME).min(self.loud.len())..].iter().all(|&l| l < limit)
+        self.take(|session| {
+            session.ending = !live;
+            session.push(&louder)
+        });
+        Ok(if live { self.text() } else { String::new() })
     }
 
     fn wanted(&self) -> f32 {
         (LOUD / loudest(&self.peaks).max(1e-6)).clamp(1.0, MOST)
     }
 
-    /// A live piece turned up by what was heard so far; the change goes over 10 ms, or it would click.
+    /// A piece turned up by what was heard so far; the change goes over 10 ms, or it would click.
     fn louder(&mut self, sound: &[f32]) -> Vec<f32> {
         let next = self.wanted();
         let before = if self.gain == 0.0 { next } else { self.gain };
@@ -118,13 +89,9 @@ impl Voice {
         sound.iter().enumerate().map(|(i, x)| (x * gain(i)).clamp(-1.0, 1.0)).collect()
     }
 
-    fn spoke_since_careful(&self) -> bool {
-        !self.quiet_from(self.careful.as_ref().map_or(self.first.len(), |c| c.until))
-    }
-
-    fn take(&mut self, sound: &[f32]) {
+    fn take(&mut self, step: impl FnOnce(&mut Session<'static>) -> Vec<Event>) {
         let Some(session) = &mut self.session else { return };
-        for event in session.push(sound) {
+        for event in step(session) {
             match event {
                 Event::Commit(words) => {
                     self.fixed.extend(words);
@@ -139,37 +106,24 @@ impl Voice {
         }
     }
 
-    /// All words, from a careful pass over the whole sound: better than what was written live.
-    pub fn finish(&mut self) -> Result<String, String> {
-        let text = match self.careful.take() {
-            Some(careful) if self.quiet_from(careful.until) => Ok(careful.text),
-            _ if self.sound.is_empty() => Ok(String::new()),
-            _ => self.read_all(),
-        };
+    fn text(&self) -> String {
+        self.without_first(self.fixed.iter().chain(&self.open))
+    }
+
+    /// All words. When only quiet came after the last live words, these are the same ones, at once.
+    pub fn finish(&mut self) -> String {
+        self.take(Session::finish);
+        let text = self.text();
         self.forget();
         text
     }
 
-    fn read_all(&self) -> Result<String, String> {
-        let mut all = Transcription::new(self.models(), "km", 4)?;
-        // All of it turned up alike.
-        let gain = self.wanted();
-        all.push(&self.first);
-        all.push(&self.sound[self.first.len()..].iter().map(|x| (x * gain).clamp(-1.0, 1.0)).collect::<Vec<_>>());
-        all.finish();
-        let words: Vec<Word> = all.flatten().collect();
-        Ok(self.without_first(words.iter()))
-    }
-
     pub fn forget(&mut self) {
         self.session = None;
-        self.sound.clear();
         self.fixed.clear();
         self.open.clear();
-        self.loud.clear();
         self.peaks.clear();
         self.gain = 0.0;
-        self.careful = None;
     }
 
     fn without_first<'a>(&self, words: impl Iterator<Item = &'a Word> + Clone) -> String {
@@ -244,10 +198,18 @@ pub unsafe extern "C" fn voice_hear(voice: *mut Voice, sound: *const f32, n: usi
 }
 
 /// # Safety
+/// `voice` is from voice_open; `names` ends in NUL, one name on each line.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn voice_names(voice: *mut Voice, names: *const c_char) {
+    let names = unsafe { CStr::from_ptr(names) }.to_string_lossy();
+    unsafe { &mut *voice }.names(names.lines().map(str::to_string).collect());
+}
+
+/// # Safety
 /// As voice_hear.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn voice_finish(voice: *mut Voice) -> *mut c_char {
-    give(unsafe { &mut *voice }.finish())
+    give(Ok(unsafe { &mut *voice }.finish()))
 }
 
 /// # Safety

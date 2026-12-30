@@ -51,6 +51,10 @@ class OfflineVoice extends ChangeNotifier {
 
   static const _channel = MethodChannel('jabhouy/offline_voice');
 
+  /// Names of the shop's customers and items, the most likely first: TinyASR
+  /// writes them right more often when it knows them.
+  List<String> names = const [];
+
   final _states = <OfflineModel, OfflineModelState>{};
 
   OfflineModelState? state(OfflineModel model) => _states[model];
@@ -140,7 +144,11 @@ class OfflineVoice extends ChangeNotifier {
     Uint8List sound, {
     required bool first,
   }) async =>
-      await _call<String>('hear', model, {'sound': sound, 'first': first}) ??
+      await _call<String>('hear', model, {
+        'sound': sound,
+        'first': first,
+        if (first) 'names': namesToHear(names),
+      }) ??
       '';
 
   /// All words, after the last piece.
@@ -149,3 +157,12 @@ class OfflineVoice extends ChangeNotifier {
 
   Future<void> forget(OfflineModel model) => _call<void>('forget', model);
 }
+
+/// The first 64 of [names] in Khmer letters, which is all TinyASR takes; it
+/// writes Khmer, so a name in Latin letters is no help.
+@visibleForTesting
+List<String> namesToHear(List<String> names) => {
+  for (final name in names)
+    if (name.contains(RegExp('[\u1780-\u17B3]')))
+      name.replaceAll('\u200B', '').replaceAll(RegExp(r'\s+'), ' ').trim(),
+}.take(64).toList();
