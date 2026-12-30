@@ -10,6 +10,7 @@ class AppNavRail extends StatelessWidget {
     required this.tabs,
     required this.selectedIndex,
     required this.onTabChanged,
+    this.bottom,
     super.key,
   });
 
@@ -18,6 +19,9 @@ class AppNavRail extends StatelessWidget {
   final List<AppNavTab> tabs;
   final int selectedIndex;
   final ValueChanged<int> onTabChanged;
+
+  /// Pinned at the foot of the rail, where [AppBottomNav] has its centre.
+  final Widget? bottom;
 
   @override
   Widget build(BuildContext context) {
@@ -33,12 +37,26 @@ class AppNavRail extends StatelessWidget {
           width: width,
           child: Column(
             children: [
-              const SizedBox(height: 16),
-              for (final (i, tab) in tabs.indexed)
-                _RailItem(
-                  tab: tab,
-                  selected: i == selectedIndex,
-                  onTap: () => onTabChanged(i),
+              // Scrolls when the screen is short, such as a phone on its side.
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Column(
+                    children: [
+                      for (final (i, tab) in tabs.indexed)
+                        _RailItem(
+                          tab: tab,
+                          selected: i == selectedIndex,
+                          onTap: () => onTabChanged(i),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              if (bottom case final bottom?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: bottom,
                 ),
             ],
           ),

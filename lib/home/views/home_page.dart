@@ -428,7 +428,12 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
             : null,
         body: _withTabletRail(
           isTablet: isTablet,
-          rail: AppNavRail(tabs: navTabs, selectedIndex: _selectedIndex, onTabChanged: onTabChanged),
+          rail: AppNavRail(
+            tabs: navTabs,
+            selectedIndex: _selectedIndex,
+            onTabChanged: onTabChanged,
+            bottom: _assistantButton(),
+          ),
           content: SafeArea(
             bottom: false,
             child: Column(
@@ -531,7 +536,8 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     );
   }
 
-  /// The centre mic: hidden when no assistant server is set.
+  /// The mic, in the middle of the bottom bar or at the foot of the tablet
+  /// rail. Hidden when no assistant server is set.
   Widget? _assistantButton() {
     final url = _assistantUrl;
     if (url == null) return null;
