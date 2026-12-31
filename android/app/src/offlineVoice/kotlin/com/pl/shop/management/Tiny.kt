@@ -9,7 +9,6 @@ import java.util.zip.GZIPInputStream
  * seller, is in android/tinyasr.
  */
 class Tiny(folder: File, temporary: File, firstWord: FloatArray) : Listener {
-    private val voice = Loudness()
     private var native: Long
 
     init {
@@ -20,7 +19,7 @@ class Tiny(folder: File, temporary: File, firstWord: FloatArray) : Listener {
         try {
             unpack(File(folder, "en-km.tzf.gz"), model)
             unpack(File(folder, "silero_vad.onnx.gz"), vad)
-            native = TinyLib.open(model.path, vad.path, firstWord, 2)
+            native = TinyLib.open(model.path, vad.path, firstWord, THREADS)
         } finally {
             model.delete()
             vad.delete()
@@ -30,11 +29,13 @@ class Tiny(folder: File, temporary: File, firstWord: FloatArray) : Listener {
 
     private var heard = false
 
-    override fun hear(sound: FloatArray): String {
-        if (!heard) voice.reset()
+    override fun hear(sound: FloatArray, live: Boolean): String {
         heard = true
-        return text(TinyLib.hear(native, voice.louder(sound)))
+        return text(TinyLib.hear(native, sound, live))
     }
+
+    /** Customers and items of the shop, for the next round on. */
+    fun names(names: List<String>) = TinyLib.names(native, (names.joinToString("\n") + "\u0000").toByteArray())
 
     override fun finish(): String {
         if (!heard) return ""
@@ -54,6 +55,10 @@ class Tiny(folder: File, temporary: File, firstWord: FloatArray) : Listener {
 
     private fun text(words: ByteArray?) = words?.toString(Charsets.UTF_8) ?: throw IOException("TinyASR could not write")
 
+    private companion object {
+        val THREADS = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+    }
+
     private fun unpack(from: File, to: File) = GZIPInputStream(from.inputStream().buffered()).use { packed ->
         to.outputStream().use { packed.copyTo(it, 64 * 1024) }
     }
@@ -65,7 +70,8 @@ internal object TinyLib {
     val isHere = runCatching { System.loadLibrary("tinyvoice") }.isSuccess
 
     @JvmStatic external fun open(model: String, vad: String, firstWord: FloatArray, threads: Int): Long
-    @JvmStatic external fun hear(voice: Long, sound: FloatArray): ByteArray?
+    @JvmStatic external fun hear(voice: Long, sound: FloatArray, live: Boolean): ByteArray?
+    @JvmStatic external fun names(voice: Long, names: ByteArray)
     @JvmStatic external fun finish(voice: Long): ByteArray?
     @JvmStatic external fun forget(voice: Long)
     @JvmStatic external fun close(voice: Long)

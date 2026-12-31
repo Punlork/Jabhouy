@@ -50,6 +50,14 @@ abstract interface class EarlySpeechService implements SpeechService {
   void untouch();
 }
 
+/// One that kept the sound, so the seller can hear what the mic heard.
+abstract interface class ReplaySpeechService implements SpeechService {
+  /// Plays the last recording; completes when it is over, or [quiet].
+  Future<void> play();
+
+  Future<void> quiet();
+}
+
 /// The phone's own speech engine.
 ///
 /// Android needs care to listen again after a pause (device test, 10 Dec:

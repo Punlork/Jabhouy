@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
@@ -58,6 +60,26 @@ class _FakeSpeech implements SpeechService {
 
   /// What still happens between stop and the end.
   Future<void> Function()? lastWords;
+}
+
+/// One that kept the sound.
+class _ReplaySpeech extends _FakeSpeech implements ReplaySpeechService {
+  final events = <String>[];
+  Completer<void>? _over;
+
+  void playedToTheEnd() => _over!.complete();
+
+  @override
+  Future<void> play() {
+    events.add('play');
+    return (_over = Completer()).future;
+  }
+
+  @override
+  Future<void> quiet() async {
+    events.add('quiet');
+    if (!(_over?.isCompleted ?? true)) _over!.complete();
+  }
 }
 
 /// One that listens from the finger's touch.
@@ -214,6 +236,182 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(field.text, 'ដារា ហើយ');
+  });
+
+  group('the bar', () {
+    late _ReplaySpeech speech;
+    late TextEditingController field;
+
+    Future<void> open(
+      WidgetTester tester, {
+      Size size = const Size(960, 600),
+      bool keepEmpty = true,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      speech = _ReplaySpeech();
+      field = TextEditingController();
+      addTearDown(field.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: VoiceScope(
+                  service: speech,
+                  khmerOnly: true,
+                  panel: true,
+                  keepEmpty: keepEmpty,
+                  child: VoiceBarArea(
+                    child: TextField(
+                      controller: field,
+                      decoration: InputDecoration(
+                        suffixIcon: MicButton(
+                          fieldLabel: 'Ask',
+                          controller: field,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      await tester.pump();
+    }
+
+    Rect bar(WidgetTester tester) => tester.getRect(
+      find
+          .ancestor(
+            of: find.byIcon(Icons.close_rounded),
+            matching: find.byType(Material),
+          )
+          // The button's own, then the bar's.
+          .at(1),
+    );
+
+    for (final size in const [Size(960, 600), Size(360, 640)]) {
+      testWidgets('lies on the field and grows up from it at $size', (
+        tester,
+      ) async {
+        await open(tester, size: size);
+        expect(find.textContaining('Wait'), findsOneWidget);
+        speech.loud(0.8);
+        await tester.pump();
+        expect(find.textContaining('Wait'), findsNothing);
+        final on = tester.getRect(find.byType(TextField));
+        final small = bar(tester);
+        expect(small.left, on.left);
+        expect(small.right, on.right);
+        expect(small.bottom, on.bottom);
+        expect(small.height, lessThan(70));
+        speech.say('ជំពាក់ទឹកសុទ្ធ ' * 40);
+        await tester.pump();
+        expect(bar(tester).bottom, on.bottom);
+        expect(bar(tester).height, inInclusiveRange(120, 200));
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byIcon(Icons.stop_rounded));
+        await tester.pump();
+        await tester.pump();
+        expect(field.text, isNotEmpty);
+        expect(speech.events, isEmpty);
+      });
+    }
+
+    testWidgets('hear myself: stops, plays, then the words go in', (
+      tester,
+    ) async {
+      await open(tester);
+      speech
+        ..loud(0.8)
+        ..say('បួន');
+      await tester.pump();
+      await tester.tap(find.text('Hear myself'));
+      await tester.pump();
+      await tester.pump();
+      expect(speech.discards, [false]);
+      expect(speech.events, ['play']);
+      expect(field.text, isEmpty);
+      expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+      speech.playedToTheEnd();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      // Again, and stopped halfway.
+      await tester.tap(find.text('Hear myself'));
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.tap(find.text('Hear myself'));
+      await tester.pump();
+      await tester.pump();
+      expect(speech.events, ['play', 'play', 'quiet']);
+      await tester.tap(find.byIcon(Icons.check_rounded));
+      await tester.pump();
+      expect(field.text, '4');
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
+    });
+
+    testWidgets('no words: says so, plays, and listens again', (tester) async {
+      await open(tester);
+      speech.loud(0.8);
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.stop_rounded));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('No words found'), findsOneWidget);
+      await tester.tap(find.byTooltip('Tap to listen again'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+      expect(speech.locales, hasLength(2));
+      // Back drops it, also while the recording is looked at.
+      speech.loud(0.8);
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.stop_rounded));
+      await tester.pump();
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
+      expect(field.text, isEmpty);
+    });
+
+    testWidgets('no words, not kept: over at stop', (tester) async {
+      await open(tester, keepEmpty: false);
+      speech.loud(0.8);
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.stop_rounded));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
+    });
+
+    testWidgets('a quiet mic is told', (tester) async {
+      await open(tester);
+      speech.loud(0.1);
+      await tester.pump();
+      expect(find.textContaining('almost nothing'), findsNothing);
+      // The session measures real time.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 3100)),
+      );
+      speech.loud(0.1);
+      await tester.pump();
+      expect(find.textContaining('almost nothing'), findsOneWidget);
+      speech.loud(0.8);
+      await tester.pump();
+      expect(find.textContaining('almost nothing'), findsNothing);
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pump();
+    });
   });
 
   group('DictationSession', () {

@@ -1,0 +1,41 @@
+diff --git a/src/session.rs b/src/session.rs
+index 21ba657..23248f2 100644
+--- a/src/session.rs
++++ b/src/session.rs
+@@ -78,6 +78,8 @@ pub struct Session<'m> {
+     dec_len: i64,
+     last_shown: String,
+     finished: bool,
++    /// No more live text is wanted: finish() decodes the rest at once.
++    pub ending: bool,
+     ev: Vec<Event>,
+     unfinished: bool, // in a pause the end-of-turn head says the speaker goes on after
+     skip_stream: bool, // second-pass only (enabled dynamically when falling behind)
+@@ -130,6 +132,7 @@ impl<'m> Session<'m> {
+             dec_len: 0,
+             last_shown: String::new(),
+             finished: false,
++            ending: false,
+             ev: Vec::new(),
+             unfinished: false,
+             skip_stream: false,
+@@ -205,7 +208,10 @@ impl<'m> Session<'m> {
+         if !self.skip_stream {
+             self.stream.finish();
+         }
+-        self.redecode(true);
++        // Only quiet since the last re-decode: it already heard all of the speech.
++        if self.full_dirty || self.full_at == 0 {
++            self.redecode(true);
++        }
+         self.close_last();
+         self.commit(true);
+         self.stoks.clear();
+@@ -611,6 +617,7 @@ impl<'m> Session<'m> {
+         // not on the first moments of a sound: the model guesses whole words from 40 ms of it
+         let onset = voiced && self.vf.iter().rev().take(ONSET).any(|v| !v);
+         if self.full_dirty
++            && !self.ending
+             && !onset
+             && (self.pos - self.full_at) as f64 >= self.gap
+             && (self.quiet >= PAUSE || self.pos - self.full_at >= refresh)

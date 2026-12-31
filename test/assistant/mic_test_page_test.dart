@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,23 +11,17 @@ import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
 
 void main() {
-  test('every line is right when it is written as it is said', () {
+  test('each line, written as said, is right; with a wrong amount not', () {
     for (final line in MicTestLine.all) {
       final text = writeHeardNumbers(line.say);
       expect(line.isRight(text), isTrue, reason: '${line.say} -> $text');
+      expect(line.letters(text), 1);
+      expect(line.isRight(''), isFalse);
+      if (line.amounts.isNotEmpty) {
+        final wrong = text.replaceAll('${line.amounts.first}', '7');
+        expect(line.isRight(wrong), isFalse, reason: wrong);
+      }
     }
-  });
-
-  test('a wrong or a second amount is not right', () {
-    const price = MicTestLine(MicTestKind.price, 'មួយម៉ឺនប្រាំពាន់រៀល', 15000);
-    expect(price.isRight('15000 រៀល'), isTrue);
-    expect(price.isRight('១៥,០០០ រៀល'), isTrue);
-    expect(price.isRight('10000 5000 រៀល'), isFalse);
-    expect(price.isRight('150000 រៀល'), isFalse);
-    expect(price.isRight(''), isFalse);
-    const owes = MicTestLine(MicTestKind.sentence, 'មួយដប 1200', 1200);
-    expect(owes.isRight('1 ដប 1200'), isTrue);
-    expect(owes.isRight('1 ដប 200'), isFalse);
   });
 
   testWidgets('says a line, scores it, and keeps what is needed to look into '
@@ -36,7 +31,7 @@ void main() {
     final calls = <String>[];
     final written = <Object?>[];
     var id = 0;
-    var words = 'មួយ';
+    var words = 'ពូសំជំពាក់ មួយម៉ឺនប្រាំពាន់រៀល';
     final messenger = tester.binding.defaultBinaryMessenger
       ..setMockMethodCallHandler(mic, (call) async {
         calls.add(call.method);
@@ -97,34 +92,35 @@ void main() {
         ),
       ),
     );
-    expect(find.text('1 of 30 · Numbers alone'), findsOneWidget);
+    expect(find.text('1 of 24 · Who owes'), findsOneWidget);
 
     await say();
     expect(calls, ['touch', 'start', 'stop']);
-    expect(find.text('2 of 30 · Numbers alone'), findsOneWidget);
-    expect(find.text('Numbers alone: 1 of 1'), findsOneWidget);
+    expect(find.text('2 of 24 · Who owes'), findsOneWidget);
+    expect(find.text('Who owes: 1 of 1'), findsOneWidget);
     final first = round.results.single;
-    expect(first.tried.raw, 'មួយ');
+    expect(first.tried.raw, 'ពូសំជំពាក់ មួយម៉ឺនប្រាំពាន់រៀល');
+    expect(find.text('Letters right: 100%'), findsOneWidget);
     expect(first.tried.sound, hasLength(6400));
     expect(first.tried.hears, isNotNull);
     expect(first.tried.stopped, isNotNull);
 
     // The second line is heard as something else; then said again.
-    words = 'ប្រាំ';
+    words = 'មីងហេងសងលុយ ប្រាំរៀល';
     await tester.tap(find.text('I talk fast'));
     await say();
-    expect(find.text('Numbers alone: 1 of 2'), findsOneWidget);
+    expect(find.text('Who owes: 1 of 2'), findsOneWidget);
     expect(find.byIcon(Icons.close_rounded), findsOneWidget);
     await tester.tap(find.text('Again').first);
     await tester.pump();
-    expect(find.text('2 of 30 · Numbers alone'), findsOneWidget);
-    words = 'បី';
+    expect(find.text('2 of 24 · Who owes'), findsOneWidget);
+    words = 'មីងហេងសងលុយ ១ ម៉ឺន ពីរពាន់';
     await say();
-    expect(find.text('Numbers alone: 2 of 2'), findsOneWidget);
-    expect(find.text('3 of 30 · Numbers alone'), findsOneWidget);
+    expect(find.text('Who owes: 2 of 2'), findsOneWidget);
+    expect(find.text('3 of 24 · Who owes'), findsOneWidget);
     await tester.tap(find.text('Skip'));
     await tester.pump();
-    expect(find.text('4 of 30 · Numbers alone'), findsOneWidget);
+    expect(find.text('4 of 24 · Who owes'), findsOneWidget);
 
     // Thrown away: no try, and the same line again.
     await tester.tap(find.byIcon(Icons.mic_rounded));
@@ -134,17 +130,27 @@ void main() {
     await tester.tap(find.byTooltip('Cancel'));
     await tester.pump();
     expect(round.results, hasLength(3));
-    expect(find.text('4 of 30 · Numbers alone'), findsOneWidget);
+    expect(find.text('4 of 24 · Who owes'), findsOneWidget);
 
     // The voice is only in it when asked for.
-    expect(
-      round.report(model: 'Kiri', sound: false),
-      isNot(contains('"sound"')),
-    );
-    final last = round.report(model: 'Kiri', sound: true).split('\n').last;
+    expect(round.report(model: 'Kiri'), isNot(contains('.wav')));
+    final files = ZipDecoder().decodeBytes(round.zip(model: 'Kiri'));
+    expect(files.files.map((f) => f.name), [
+      'results.txt',
+      '01.wav',
+      '02.wav',
+      '02-2.wav',
+    ]);
+    final wav = files.findFile('02-2.wav')!.content;
+    expect(wav, hasLength(44 + 6400));
+    expect(ascii.decode(wav.sublist(0, 4)), 'RIFF');
+    final last = utf8
+        .decode(files.findFile('results.txt')!.content)
+        .split('\n')
+        .last;
     final shared = jsonDecode(last) as Map<String, Object?>;
     expect(shared['fast'], isTrue);
-    expect(base64Decode(shared['sound']! as String), hasLength(6400));
+    expect(shared['file'], '02-2.wav');
 
     // The same recordings, written by the other model.
     written.clear();
@@ -156,10 +162,10 @@ void main() {
     expect(other.results.map((r) => r.text), everyElement('4'));
     expect(other.results.last.tried.sound, hasLength(6400));
     expect(round.results, hasLength(3), reason: 'its own round stays');
-    expect(find.text('Numbers alone: 0 of 2'), findsOneWidget);
+    expect(find.text('Who owes: 0 of 2'), findsOneWidget);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Kiri'));
     await tester.pump();
-    expect(find.text('Numbers alone: 2 of 2'), findsOneWidget);
+    expect(find.text('Who owes: 2 of 2'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
   });
 }

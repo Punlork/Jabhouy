@@ -122,8 +122,17 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       offline.addListener(_offlineChanged);
       if (_picked.model case final model?) unawaited(offline.pick(model));
       unawaited(offline.look());
+      unawaited(_learnNames(offline));
     } else if (_picked.model != null) {
       _picked = _Mic.google;
+    }
+  }
+
+  Future<void> _learnNames(OfflineVoice offline) async {
+    try {
+      offline.names = await widget.actions.names();
+    } on Exception {
+      // It writes without them too.
     }
   }
 
@@ -378,45 +387,49 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: t.dividerStrong)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _text,
-              autofocus: widget.autofocus,
-              // UTF-16 units, as the mic counts.
-              inputFormatters: const [Utf16LengthLimitingFormatter(_maxLength)],
-              // Long words go on to the next line; Enter still sends.
-              minLines: 1,
-              maxLines: 5,
-              keyboardType: TextInputType.text,
-              textInputAction: TextInputAction.send,
-              onSubmitted: _ask,
-              style: AppTextTheme.body.copyWith(color: t.textPrimary),
-              decoration: InputDecoration(
-                hintText: l10n.assistantHint,
-                suffixIcon: mic
-                    ? MicButton(
-                        fieldLabel: l10n.assistantTitle,
-                        controller: _text,
-                        maxLength: _maxLength,
-                      )
-                    : null,
+      child: VoiceBarArea(
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _text,
+                autofocus: widget.autofocus,
+                // UTF-16 units, as the mic counts.
+                inputFormatters: const [
+                  Utf16LengthLimitingFormatter(_maxLength),
+                ],
+                // Long words go on to the next line; Enter still sends.
+                minLines: 1,
+                maxLines: 5,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.send,
+                onSubmitted: _ask,
+                style: AppTextTheme.body.copyWith(color: t.textPrimary),
+                decoration: InputDecoration(
+                  hintText: l10n.assistantHint,
+                  suffixIcon: mic
+                      ? MicButton(
+                          fieldLabel: l10n.assistantTitle,
+                          controller: _text,
+                          maxLength: _maxLength,
+                        )
+                      : null,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          IconButton.filled(
-            style: IconButton.styleFrom(
-              backgroundColor: t.textPrimary,
-              foregroundColor: t.onPrimary,
-              minimumSize: const Size.square(AppSizes.minTapTarget),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              style: IconButton.styleFrom(
+                backgroundColor: t.textPrimary,
+                foregroundColor: t.onPrimary,
+                minimumSize: const Size.square(AppSizes.minTapTarget),
+              ),
+              tooltip: l10n.assistantAsk,
+              onPressed: busy ? null : () => _ask(_text.text),
+              icon: const Icon(Icons.arrow_upward_rounded),
             ),
-            tooltip: l10n.assistantAsk,
-            onPressed: busy ? null : () => _ask(_text.text),
-            icon: const Icon(Icons.arrow_upward_rounded),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

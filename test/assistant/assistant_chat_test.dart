@@ -1010,12 +1010,14 @@ void main() {
         },
       );
     final calls = <String>[];
+    Object? names;
     var download = Completer<bool>();
     var words = '';
     Completer<String>? writing;
     messenger.setMockMethodCallHandler(models, (call) async {
       final args = call.arguments as Map<Object?, Object?>;
       calls.add('${call.method} ${args['model']}');
+      if (args['first'] == true) names = args['names'];
       return switch (call.method) {
         'ready' => false,
         'download' => await download.future,
@@ -1079,6 +1081,7 @@ void main() {
     words = 'ដារា';
     await say();
     expect(find.text('ដារា'), findsOneWidget, reason: 'in the panel');
+    expect(names, ['ដារា', _water.name], reason: 'what the shop has');
     expect(field(), isEmpty);
     words = 'ដារា ជំពា';
     await say();

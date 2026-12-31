@@ -4,27 +4,43 @@
 //! before the seller; that word is taken out of the text again.
 use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use tinyasr::{Event, Models, Options, Session, Transcription, Word};
+use tinyasr::{Event, Models, Options, Session, Word};
 
 /// The recorded word, and what TinyASR makes of it at times.
 const FIRST: [&str; 3] = ["តម្លៃ", "តម្លែក", "កម្លែក"];
+
+/// 40 ms, the piece in which loudness is measured.
+const FRAME: usize = 640;
+/// A phone gives a voice at arm's length very quietly (Android asks for that), and the models miss it then. So it is
+/// turned up until its loudest moment is this, but never more than MOST times.
+const LOUD: f32 = 0.25;
+const MOST: f32 = 40.0;
+
+/// How strongly the shop's names are preferred. More, and they replace words that were said.
+const NAMES: f32 = 2.0;
 
 pub struct Voice {
     // Before `models`, which it borrows.
     session: Option<Session<'static>>,
     models: *mut Models,
     first: Vec<f32>,
-    /// All sound of this round, with the first word: finish() reads it again as a whole.
-    sound: Vec<f32>,
+    /// Names of the shop's customers and items, which the model would not know.
+    names: Vec<String>,
     fixed: Vec<Word>,
     open: Vec<Word>,
+    /// The highest sample of each FRAME of the seller's sound.
+    peaks: Vec<f32>,
+    /// How much the last piece was turned up.
+    gain: f32,
+    /// For tests of a slower device: it writes less often when writing takes long.
+    pub slower: f64,
 }
 
 impl Voice {
     pub fn open(asr: &str, vad: &str, first: Vec<f32>, threads: usize) -> Result<Voice, String> {
         let mut models = Models::load_file(asr, vad)?;
         models.set_threads(threads);
-        Ok(Voice { session: None, models: Box::into_raw(Box::new(models)), first, sound: vec![], fixed: vec![], open: vec![] })
+        Ok(Voice { session: None, models: Box::into_raw(Box::new(models)), first, names: vec![], fixed: vec![], open: vec![], peaks: vec![], gain: 0.0, slower: 1.0 })
     }
 
     fn models(&self) -> &'static Models {
@@ -32,24 +48,51 @@ impl Voice {
         unsafe { &*self.models }
     }
 
-    /// The next piece of 16 kHz mono sound; all words so far, the last ones may still change.
-    pub fn hear(&mut self, sound: &[f32]) -> Result<String, String> {
-        if self.session.is_none() {
-            let start = std::time::Instant::now();
-            let clock = move || start.elapsed().as_secs_f64();
-            let options = Options { clock: Some(Box::new(clock)), beam: 1, low_cpu: true, ..Default::default() };
-            self.session = Some(Session::new(self.models(), "km", options)?);
-            let first = self.first.clone();
-            self.take(&first);
-        }
-        self.take(sound);
-        Ok(self.without_first(self.fixed.iter().chain(&self.open)))
+    /// For the next round on; TinyASR takes the first 64.
+    pub fn names(&mut self, names: Vec<String>) {
+        self.names = names;
     }
 
-    fn take(&mut self, sound: &[f32]) {
-        self.sound.extend_from_slice(sound);
+    /// The next piece of 16 kHz mono sound; all words so far, the last ones may still change.
+    /// Not `live`: the seller has stopped, so nothing is written before finish(), which then decodes only once.
+    pub fn hear(&mut self, sound: &[f32], live: bool) -> Result<String, String> {
+        if self.session.is_none() {
+            let start = std::time::Instant::now();
+            let slower = self.slower;
+            let clock = move || start.elapsed().as_secs_f64() * slower;
+            let mut session = Session::new(self.models(), "km", Options { clock: Some(Box::new(clock)), ..Default::default() })?;
+            if !self.names.is_empty() {
+                session.set_context_phrases(&self.names.iter().map(String::as_str).collect::<Vec<_>>(), NAMES);
+            }
+            self.session = Some(session);
+            let first = self.first.clone();
+            self.take(|session| session.push(&first));
+        }
+        self.peaks.extend(sound.chunks(FRAME).map(|frame| frame.iter().fold(0.0, |a: f32, x| x.abs().max(a))));
+        let louder = self.louder(sound);
+        self.take(|session| {
+            session.ending = !live;
+            session.push(&louder)
+        });
+        Ok(if live { self.text() } else { String::new() })
+    }
+
+    fn wanted(&self) -> f32 {
+        (LOUD / loudest(&self.peaks).max(1e-6)).clamp(1.0, MOST)
+    }
+
+    /// A piece turned up by what was heard so far; the change goes over 10 ms, or it would click.
+    fn louder(&mut self, sound: &[f32]) -> Vec<f32> {
+        let next = self.wanted();
+        let before = if self.gain == 0.0 { next } else { self.gain };
+        self.gain = next;
+        let gain = |i: usize| before + (next - before) * (i as f32 / 160.0).min(1.0);
+        sound.iter().enumerate().map(|(i, x)| (x * gain(i)).clamp(-1.0, 1.0)).collect()
+    }
+
+    fn take(&mut self, step: impl FnOnce(&mut Session<'static>) -> Vec<Event>) {
         let Some(session) = &mut self.session else { return };
-        for event in session.push(sound) {
+        for event in step(session) {
             match event {
                 Event::Commit(words) => {
                     self.fixed.extend(words);
@@ -64,25 +107,24 @@ impl Voice {
         }
     }
 
-    /// All words, from one careful pass over the whole sound: better than what was written live.
-    pub fn finish(&mut self) -> Result<String, String> {
-        let sound = std::mem::take(&mut self.sound);
+    fn text(&self) -> String {
+        self.without_first(self.fixed.iter().chain(&self.open))
+    }
+
+    /// All words. When only quiet came after the last live words, these are the same ones, at once.
+    pub fn finish(&mut self) -> String {
+        self.take(Session::finish);
+        let text = self.text();
         self.forget();
-        if sound.is_empty() {
-            return Ok(String::new());
-        }
-        let mut all = Transcription::new(self.models(), "km", 4)?;
-        all.push(&sound);
-        all.finish();
-        let words: Vec<Word> = all.flatten().collect();
-        Ok(self.without_first(words.iter()))
+        text
     }
 
     pub fn forget(&mut self) {
         self.session = None;
-        self.sound.clear();
         self.fixed.clear();
         self.open.clear();
+        self.peaks.clear();
+        self.gain = 0.0;
     }
 
     fn without_first<'a>(&self, words: impl Iterator<Item = &'a Word> + Clone) -> String {
@@ -106,6 +148,18 @@ impl Drop for Voice {
         // SAFETY: from Box::into_raw, and nothing borrows it any more.
         drop(unsafe { Box::from_raw(self.models) });
     }
+}
+
+/// The loudest of these but for two: a knock on the phone is no voice.
+fn loudest(all: &[f32]) -> f32 {
+    let mut top = [0f32; 3];
+    for &x in all {
+        if x > top[2] {
+            top[2] = x;
+            top.sort_by(|a, b| b.total_cmp(a));
+        }
+    }
+    if all.len() < 10 { top[0] } else { top[2] }
 }
 
 fn join<'a>(words: impl Iterator<Item = &'a Word>) -> String {
@@ -153,16 +207,24 @@ pub unsafe extern "C" fn voice_open(asr: *const c_char, vad: *const c_char, firs
 /// # Safety
 /// `voice` is from voice_open; `sound` holds `n` samples. Free the text with voice_free_text.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn voice_hear(voice: *mut Voice, sound: *const f32, n: usize) -> *mut c_char {
+pub unsafe extern "C" fn voice_hear(voice: *mut Voice, sound: *const f32, n: usize, live: bool) -> *mut c_char {
     let sound = unsafe { std::slice::from_raw_parts(sound, n) };
-    guard_round(unsafe { &mut *voice }, |v| v.hear(sound))
+    guard_round(unsafe { &mut *voice }, |v| v.hear(sound, live))
+}
+
+/// # Safety
+/// `voice` is from voice_open; `names` ends in NUL, one name on each line.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn voice_names(voice: *mut Voice, names: *const c_char) {
+    let names = unsafe { CStr::from_ptr(names) }.to_string_lossy();
+    unsafe { &mut *voice }.names(names.lines().map(str::to_string).collect());
 }
 
 /// # Safety
 /// As voice_hear.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn voice_finish(voice: *mut Voice) -> *mut c_char {
-    guard_round(unsafe { &mut *voice }, Voice::finish)
+    guard_round(unsafe { &mut *voice }, |v| Ok(v.finish()))
 }
 
 /// # Safety

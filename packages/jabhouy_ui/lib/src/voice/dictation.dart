@@ -18,6 +18,25 @@ enum DictationProblem {
   notSent,
 }
 
+/// How loud it was, sound by sound, for the wave: 0 to 1 each.
+class VoiceLevels extends ChangeNotifier {
+  final all = <double>[];
+
+  /// The time between two of them; true for recordings, a guess for an
+  /// engine of the phone.
+  static const every = Duration(milliseconds: 50);
+
+  void _add(double level) {
+    all.add(level);
+    notifyListeners();
+  }
+
+  void _clear() {
+    all.clear();
+    notifyListeners();
+  }
+}
+
 /// One round of talking into a field (voice plan, 10 Dec): tap to start,
 /// words appear live in [controller] at the cursor, tap to stop. The phone's
 /// engine stops on its own after a pause; this starts it again quietly and
@@ -40,6 +59,7 @@ class DictationSession extends ChangeNotifier {
     this.onProblem,
     this.onWritten,
     this.hold = false,
+    this.keepEmpty = true,
     this.silenceLimit = const Duration(seconds: 30),
     this.restartDelay = const Duration(milliseconds: 200),
     this.deafLimit = const Duration(seconds: 4),
@@ -79,6 +99,10 @@ class DictationSession extends ChangeNotifier {
   /// the round is over.
   final bool hold;
 
+  /// With [hold]: a round without words is not over at [stop], but
+  /// [reviewing], so the seller can find out why.
+  final bool keepEmpty;
+
   /// The words of this round so far, as they would be written.
   String get said => _base == null ? '' : _words;
 
@@ -108,6 +132,43 @@ class DictationSession extends ChangeNotifier {
   /// Stopped, but the last words are still on their way.
   bool _finishing = false;
   bool get finishing => _finishing;
+
+  /// The round is said and written, but not yet in the field: the seller
+  /// can hear it first. [use] or [cancel] ends it.
+  bool _reviewing = false;
+  bool get reviewing => _reviewing;
+
+  /// Go to [reviewing] and play, once the words are there.
+  bool _listenBack = false;
+
+  bool _playing = false;
+  bool get playing => _playing;
+
+  /// Any of these: the round is not over.
+  bool get busy => _listening || _finishing || _reviewing;
+
+  ReplaySpeechService? get _replay => switch (service) {
+    final ReplaySpeechService replay => replay,
+    _ => null,
+  };
+
+  /// Whether the seller can hear this round.
+  bool get canReplay => hold && _replay != null;
+
+  /// The microphone is on but has heard nothing loud for a while.
+  bool _tooQuiet = false;
+  bool get tooQuiet => _tooQuiet;
+  int _quietFrom = 0;
+  final _clock = Stopwatch();
+
+  /// About -54 dB: a voice at arm's length is above, a room below.
+  static const _loud = 0.2;
+  static const _quietLimit = Duration(seconds: 3);
+
+  /// All of [level] in this round.
+  final levels = VoiceLevels();
+
+  Duration _took = Duration.zero;
 
   /// How loud the microphone hears it now, 0 to 1, for the listening wave.
   final ValueNotifier<double> level = ValueNotifier(0);
@@ -148,9 +209,16 @@ class DictationSession extends ChangeNotifier {
       _numbers([_locked, _current].where((w) => w.isNotEmpty).join(' '));
 
   Future<void> start() async {
-    if (_listening || _finishing) return;
+    if (busy) return;
     _listening = true;
     _hearing = false;
+    _listenBack = false;
+    _tooQuiet = false;
+    _quietFrom = 0;
+    _clock
+      ..reset()
+      ..start();
+    levels._clear();
     _base = controller.value;
     _written = controller.value;
     _locked = '';
@@ -195,6 +263,7 @@ class DictationSession extends ChangeNotifier {
           if (round != _round) return;
           heardSomething();
           level.value = value;
+          if (_listening) _loudness(value);
         },
         onStopped: () {
           if (round != _round) return;
@@ -231,6 +300,17 @@ class DictationSession extends ChangeNotifier {
         _retry();
       });
     }
+  }
+
+  void _loudness(double value) {
+    levels._add(value);
+    final now = _clock.elapsedMilliseconds;
+    if (value >= _loud) _quietFrom = now;
+    final quiet =
+        _words.isEmpty && now - _quietFrom >= _quietLimit.inMilliseconds;
+    if (quiet == _tooQuiet) return;
+    _tooQuiet = quiet;
+    notifyListeners();
   }
 
   /// The engine did not start: try again a little later, a few times.
@@ -354,7 +434,47 @@ class DictationSession extends ChangeNotifier {
   Future<void> stop() => _finish();
 
   /// ✕: throw away this round only; earlier text stays.
-  Future<void> cancel() => _finish(keep: false);
+  Future<void> cancel() async {
+    if (!_reviewing) return _finish(keep: false);
+    _reviewing = false;
+    notifyListeners();
+    await quiet();
+  }
+
+  /// Plays what the microphone heard; while listening, that ends first.
+  Future<void> listenBack() async {
+    if (!canReplay) return;
+    if (_listening) {
+      _listenBack = true;
+      return _finish();
+    }
+    if (!_reviewing || _playing) return;
+    _playing = true;
+    notifyListeners();
+    try {
+      await _replay!.play();
+    } on Exception {
+      // Nothing to hear; the words are still there.
+    }
+    if (!_playing) return;
+    _playing = false;
+    notifyListeners();
+  }
+
+  /// Stops [listenBack].
+  Future<void> quiet() async {
+    if (_playing) await _replay?.quiet();
+  }
+
+  /// After [reviewing]: the words go into the field.
+  void use() {
+    if (!_reviewing) return;
+    _reviewing = false;
+    unawaited(quiet());
+    if (_words.isNotEmpty) _write(now: true);
+    notifyListeners();
+    onWritten?.call(_took);
+  }
 
   Future<void> _finish({bool keep = true}) async {
     if (!_listening) return;
@@ -392,10 +512,18 @@ class DictationSession extends ChangeNotifier {
     }
     if (round != _round || !_finishing) return;
     _round++;
+    _took = watch.elapsed;
+    final nothing = keepEmpty && _words.isEmpty && !lost;
+    if (canReplay && levels.all.isNotEmpty && (_listenBack || nothing)) {
+      _finishing = false;
+      _reviewing = true;
+      notifyListeners();
+      if (lost) onProblem?.call(DictationProblem.notSent);
+      if (_listenBack) await listenBack();
+      return;
+    }
     _finished();
-    lost
-        ? onProblem?.call(DictationProblem.notSent)
-        : onWritten?.call(watch.elapsed);
+    lost ? onProblem?.call(DictationProblem.notSent) : onWritten?.call(_took);
   }
 
   void _finished() {
@@ -417,7 +545,12 @@ class DictationSession extends ChangeNotifier {
       _finishing = false;
       controller.removeListener(_onFieldChanged);
     }
+    if (_playing) {
+      _playing = false;
+      unawaited(_replay?.quiet());
+    }
     level.dispose();
+    levels.dispose();
     super.dispose();
   }
 }

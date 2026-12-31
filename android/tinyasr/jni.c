@@ -1,12 +1,14 @@
 // Between Tiny.kt and src/lib.rs. Text goes over as UTF-8 bytes.
 #include <jni.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
 typedef struct Voice Voice;
 Voice *voice_open(const char *asr, const char *vad, const float *first, size_t n, size_t threads);
-char *voice_hear(Voice *voice, const float *sound, size_t n);
+char *voice_hear(Voice *voice, const float *sound, size_t n, bool live);
 char *voice_finish(Voice *voice);
+void voice_names(Voice *voice, const char *names);
 void voice_forget(Voice *voice);
 void voice_close(Voice *voice);
 void voice_free_text(char *text);
@@ -34,16 +36,24 @@ JNIEXPORT jlong JNICALL NAME(open)(JNIEnv *env, jclass c, jstring asr, jstring v
     return (jlong)(intptr_t)voice;
 }
 
-JNIEXPORT jbyteArray JNICALL NAME(hear)(JNIEnv *env, jclass c, jlong voice, jfloatArray sound) {
+JNIEXPORT jbyteArray JNICALL NAME(hear)(JNIEnv *env, jclass c, jlong voice, jfloatArray sound, jboolean live) {
     jfloat *s = (*env)->GetFloatArrayElements(env, sound, NULL);
     if (s == NULL) return NULL;
-    char *text = voice_hear(VOICE(voice), s, (size_t)(*env)->GetArrayLength(env, sound));
+    char *text = voice_hear(VOICE(voice), s, (size_t)(*env)->GetArrayLength(env, sound), live);
     (*env)->ReleaseFloatArrayElements(env, sound, s, JNI_ABORT);
     return give(env, text);
 }
 
 JNIEXPORT jbyteArray JNICALL NAME(finish)(JNIEnv *env, jclass c, jlong voice) {
     return give(env, voice_finish(VOICE(voice)));
+}
+
+// UTF-8 bytes that end in a NUL: Java's own strings write some letters differently.
+JNIEXPORT void JNICALL NAME(names)(JNIEnv *env, jclass c, jlong voice, jbyteArray names) {
+    jbyte *n = (*env)->GetByteArrayElements(env, names, NULL);
+    if (n == NULL) return;
+    voice_names(VOICE(voice), (const char *)n);
+    (*env)->ReleaseByteArrayElements(env, names, n, JNI_ABORT);
 }
 
 JNIEXPORT void JNICALL NAME(forget)(JNIEnv *env, jclass c, jlong voice) { voice_forget(VOICE(voice)); }

@@ -61,9 +61,18 @@ final class GoogleSpeechService extends _NativeMic {
       _NativeMic._channel.invokeMethod<void>(discard ? 'cancel' : 'stop');
 }
 
+/// The recorded ones keep the last sound in memory, on Android's side.
+base mixin _Replay on _NativeMic implements ReplaySpeechService {
+  @override
+  Future<void> play() => _NativeMic._channel.invokeMethod<void>('play');
+
+  @override
+  Future<void> quiet() => _NativeMic._channel.invokeMethod<void>('quiet');
+}
+
 /// Records, then has the seller's computer write it down: the words come all
 /// at once after stop.
-final class RecordedSpeechService extends _NativeMic {
+final class RecordedSpeechService extends _NativeMic with _Replay {
   RecordedSpeechService(this._transcribe);
 
   /// 16 kHz mono WAV in, words out.
@@ -108,7 +117,9 @@ final class RecordedSpeechService extends _NativeMic {
 
 /// A model on the phone (Kiri, TinyASR) that writes while the seller talks: the words
 /// appear as they are said.
-final class LiveSpeechService extends _NativeMic implements EarlySpeechService {
+final class LiveSpeechService extends _NativeMic
+    with _Replay
+    implements EarlySpeechService {
   LiveSpeechService({
     required this.hear,
     required this.finish,
