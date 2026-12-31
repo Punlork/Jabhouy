@@ -3,6 +3,7 @@
 //! TinyASR writes nothing for many short words said alone. So, like Kiri, it always hears a recording of `FIRST`
 //! before the seller; that word is taken out of the text again.
 use std::ffi::{CStr, CString, c_char};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use tinyasr::{Event, Models, Options, Session, Transcription, Word};
 
 /// The recorded word, and what TinyASR makes of it at times.
@@ -125,13 +126,27 @@ fn give(text: Result<String, String>) -> *mut c_char {
     }
 }
 
+/// Runs `work`; a panic in it becomes an error, so the app says "try again" instead of closing.
+fn guard<T>(work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err("panic".into()))
+}
+
+/// guard() for a round: one that panicked is dropped, for its session may be half done.
+fn guard_round(voice: &mut Voice, work: impl FnOnce(&mut Voice) -> Result<String, String>) -> *mut c_char {
+    let text = guard(|| work(voice));
+    if text.is_err() {
+        let _ = guard(|| Ok(voice.forget()));
+    }
+    give(text)
+}
+
 /// # Safety
 /// Paths end in NUL; `first` holds `n` samples. Null when a model does not load.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn voice_open(asr: *const c_char, vad: *const c_char, first: *const f32, n: usize, threads: usize) -> *mut Voice {
     let path = |p| unsafe { CStr::from_ptr(p) }.to_str().map_err(|e| e.to_string());
     let first = unsafe { std::slice::from_raw_parts(first, n) }.to_vec();
-    let voice = path(asr).and_then(|asr| path(vad).and_then(|vad| Voice::open(asr, vad, first, threads)));
+    let voice = path(asr).and_then(|asr| path(vad).and_then(|vad| guard(|| Voice::open(asr, vad, first, threads))));
     voice.map_or(std::ptr::null_mut(), |v| Box::into_raw(Box::new(v)))
 }
 
@@ -140,28 +155,30 @@ pub unsafe extern "C" fn voice_open(asr: *const c_char, vad: *const c_char, firs
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn voice_hear(voice: *mut Voice, sound: *const f32, n: usize) -> *mut c_char {
     let sound = unsafe { std::slice::from_raw_parts(sound, n) };
-    give(unsafe { &mut *voice }.hear(sound))
+    guard_round(unsafe { &mut *voice }, |v| v.hear(sound))
 }
 
 /// # Safety
 /// As voice_hear.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn voice_finish(voice: *mut Voice) -> *mut c_char {
-    give(unsafe { &mut *voice }.finish())
+    guard_round(unsafe { &mut *voice }, Voice::finish)
 }
 
 /// # Safety
 /// `voice` is from voice_open.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn voice_forget(voice: *mut Voice) {
-    unsafe { &mut *voice }.forget();
+    let voice = unsafe { &mut *voice };
+    let _ = guard(|| Ok(voice.forget()));
 }
 
 /// # Safety
 /// `voice` is from voice_open and not used again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn voice_close(voice: *mut Voice) {
-    drop(unsafe { Box::from_raw(voice) });
+    let voice = unsafe { Box::from_raw(voice) };
+    let _ = guard(|| Ok(drop(voice)));
 }
 
 /// # Safety
@@ -170,5 +187,16 @@ pub unsafe extern "C" fn voice_close(voice: *mut Voice) {
 pub unsafe extern "C" fn voice_free_text(text: *mut c_char) {
     if !text.is_null() {
         drop(unsafe { CString::from_raw(text) });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::guard;
+
+    #[test]
+    fn a_panic_is_an_error() {
+        assert_eq!(guard(|| Ok(1)), Ok(1));
+        assert!(guard::<()>(|| panic!("in TinyASR")).is_err());
     }
 }

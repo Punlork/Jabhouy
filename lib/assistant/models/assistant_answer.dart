@@ -221,6 +221,9 @@ final class ChooseCredit extends AssistantAnswer {
   /// Only "paid" makes sense for all at once with one tap.
   bool get allowsAll => !delete && change == null;
 
+  /// The [ProposedAction.key] of what a tap opens.
+  String get key => pick([credits.first.id]).key;
+
   /// What a tap on these credits opens.
   ProposedAction pick(List<String> ids) => switch (change) {
     _ when delete => DeleteCreditsAction(customer, ids),

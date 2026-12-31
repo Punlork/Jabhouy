@@ -13,6 +13,7 @@ class Tiny(folder: File, temporary: File, firstWord: FloatArray) : Listener {
     private var native: Long
 
     init {
+        if (!TinyLib.isHere) throw IOException("TinyASR does not run on this phone")
         // It reads unpacked files, and only while it loads.
         val model = File(temporary, "tiny.tzf")
         val vad = File(temporary, "tiny-vad.onnx")
@@ -60,9 +61,8 @@ class Tiny(folder: File, temporary: File, firstWord: FloatArray) : Listener {
 
 /** jni.c. */
 internal object TinyLib {
-    init {
-        System.loadLibrary("tinyvoice")
-    }
+    /** Built for arm64 only: false on a 32-bit phone or an emulator. */
+    val isHere = runCatching { System.loadLibrary("tinyvoice") }.isSuccess
 
     @JvmStatic external fun open(model: String, vad: String, firstWord: FloatArray, threads: Int): Long
     @JvmStatic external fun hear(voice: Long, sound: FloatArray): ByteArray?

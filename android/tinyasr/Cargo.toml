@@ -15,5 +15,6 @@ tinyasr = { path = "target/tinyasr" }
 opt-level = 3
 lto = "thin"
 codegen-units = 1
-panic = "abort"
+# Not "abort": lib.rs catches a panic, or it would close the app.
+panic = "unwind"
 strip = true

@@ -834,8 +834,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceUnavailable => 'Voice input is not available on this phone';
 
   @override
-  String get voiceNotSent =>
-      'Couldn\'t turn that into words. Check that the computer and Tailscale are on, then try again.';
+  String get voiceNotSent => 'Couldn\'t turn that into words. Try again.';
 
   @override
   String get voiceLanguageMissing =>
@@ -1522,7 +1521,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get assistantMicFailed => 'Couldn\'t turn that into words. Try again.';
+  String get assistantMicComputerFailed =>
+      'Couldn\'t turn that into words. Check that the computer and Tailscale are on, then try again.';
 
   @override
   String get assistantMissingPrice => 'What price?';

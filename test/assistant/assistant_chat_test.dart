@@ -23,8 +23,10 @@ import 'package:mocktail/mocktail.dart';
 class _Connectivity extends Mock implements ConnectivityService {}
 
 class _Scope implements ShopScope {
+  _Scope([this.role = MemberRole.owner]);
+
   @override
-  MemberRole get role => MemberRole.owner;
+  final MemberRole role;
   @override
   String get shopId => 's1';
   @override
@@ -76,6 +78,7 @@ void main() {
     WidgetTester tester, {
     bool voice = false,
     OfflineVoice? offline,
+    MemberRole role = MemberRole.owner,
   }) async {
     final db = AppDatabase(NativeDatabase.memory());
     final connectivity = _Connectivity();
@@ -84,14 +87,10 @@ void main() {
       database: db,
       transport: AdapterSyncTransport([]),
     );
-    credits = CreditRepository(CreditDao(db), _Scope(), engine, connectivity);
-    items = ItemRepository(ItemDao(db), _Scope(), engine, connectivity);
-    notebook = NotebookRepository(
-      NotebookDao(db),
-      _Scope(),
-      engine,
-      connectivity,
-    );
+    final scope = _Scope(role);
+    credits = CreditRepository(CreditDao(db), scope, engine, connectivity);
+    items = ItemRepository(ItemDao(db), scope, engine, connectivity);
+    notebook = NotebookRepository(NotebookDao(db), scope, engine, connectivity);
     asked = [];
     await tester.runAsync(() async {
       await credits.saveCustomer(const CreditCustomer(id: 'c3', name: 'ដារា'));
@@ -314,6 +313,66 @@ void main() {
     await settle(tester);
     expect(find.textContaining('Undo is too late'), findsOneWidget);
     expect(await real(tester, () => credits.credit(saved.id)), isNotNull);
+  });
+
+  Credit edited(
+    Credit c, {
+    String? customerId,
+    String? dueDate,
+    String? note,
+  }) => Credit(
+    id: c.id,
+    customerId: customerId ?? c.customerId,
+    currency: c.currency,
+    khrPerUsd: c.khrPerUsd,
+    amount: c.amount,
+    takenAt: c.takenAt,
+    dueDate: dueDate ?? c.dueDate,
+    note: note ?? c.note,
+    lines: c.lines,
+  );
+  for (final (what, change) in <(String, Credit Function(Credit))>[
+    ('note', (c) => edited(c, note: 'pays on Friday')),
+    ('due date', (c) => edited(c, dueDate: '2027-01-15')),
+    ('customer', (c) => edited(c, customerId: 'c4')),
+  ]) {
+    testWidgets('undo leaves a credit with a new $what alone', (tester) async {
+      await open(tester);
+      reply = (_) => proposal('credit.create', addCredit);
+      await say(tester, 'x');
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      final saved = (await unpaid(tester)).firstWhere((c) => c.amount == 40000);
+      await tester.runAsync(() async {
+        await credits.saveCustomer(
+          const CreditCustomer(id: 'c4', name: 'សុខា'),
+        );
+        await credits.saveCredit(change(saved));
+      });
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect(find.textContaining('Undo is too late'), findsOneWidget);
+      expect(await real(tester, () => credits.credit(saved.id)), isNotNull);
+    });
+  }
+
+  testWidgets('a viewer adds a credit or customer, but gets no Undo', (
+    tester,
+  ) async {
+    await open(tester, role: MemberRole.viewer);
+    reply = (_) => proposal('credit.create', addCredit);
+    await say(tester, 'x');
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(find.text('Saved: ដារា · 40,000 ៛'), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
+
+    reply = (_) => proposal('customer.create', {'name': 'សុខា'});
+    await say(tester, 'y');
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(find.text('Saved: សុខា'), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
   });
 
   testWidgets('mark paid lists the credits first, and undo unpays them', (
@@ -748,6 +807,116 @@ void main() {
       'type': 'ask',
       'reason': 'missing_note',
     });
+  });
+
+  testWidgets('a credit picked from a list and saved is no open question', (
+    tester,
+  ) async {
+    await open(tester);
+    reply = (_) => {
+      'type': 'ask',
+      'reason': 'which_credit',
+      'customer': dara,
+      'operation': 'update',
+      'fields': <String, dynamic>{},
+      'credits': [credit('k1', 25000), credit('k2', 9000)],
+    };
+    await say(tester, 'ដារា paid');
+    await tester.tap(find.textContaining('9,000 ៛'));
+    await settle(tester);
+    await tester.tap(find.text('Mark as paid'));
+    await settle(tester);
+    expect(find.textContaining('Saved: '), findsOneWidget);
+    reply = (_) => {'type': 'not_offered'};
+    await say(tester, 'next');
+    expect((asked.last['history'] as List<dynamic>).last, {
+      'said': 'ដារា paid',
+      'type': 'proposal',
+      'tool': 'credit.paid',
+      'name': 'ដារា',
+      'step': 'saved',
+    });
+  });
+
+  testWidgets('what is said stops at the 500 of the field, and a lost round '
+      'names the computer only for its own mic', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    const channel = MethodChannel('jabhouy/voice');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var id = 0;
+    var lost = false;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'start') {
+        id = (call.arguments as Map<Object?, Object?>)['id']! as int;
+        return true;
+      }
+      if (call.method == 'stop' && lost) throw PlatformException(code: 'x');
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    reply = (_) => {'type': 'not_offered'};
+    await open(tester, voice: true);
+    final mic = find.byIcon(Icons.mic_none_rounded);
+    await tester.tap(mic.last);
+    await tester.pump();
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(
+        MethodCall('text', {'id': id, 'value': 'ក' * 600}),
+      ),
+      (_) {},
+    );
+    await settle(tester);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'ក' * 500,
+    );
+
+    lost = true;
+    await tester.enterText(find.byType(TextField), '');
+    for (final (name, namesComputer) in [
+      ('Google', false),
+      ('My computer', true),
+    ]) {
+      await tester.tap(find.text(name));
+      await tester.pump();
+      await tester.tap(mic.last);
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.stop_rounded));
+      await settle(tester);
+      expect(find.textContaining("Couldn't turn that"), findsOneWidget);
+      expect(
+        find.textContaining('Tailscale'),
+        namesComputer ? findsOneWidget : findsNothing,
+      );
+      await tester.pump(const Duration(seconds: 10));
+      await settle(tester);
+    }
+    await tester.tap(find.text('Google'));
+    await tester.pump();
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('a model not built for this phone is not offered', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    const models = MethodChannel('jabhouy/offline_voice');
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(models, (call) async {
+        final model = (call.arguments as Map<Object?, Object?>)['model'];
+        return switch (call.method) {
+          'runs' => model != 'tiny',
+          'ready' => false,
+          _ => null,
+        };
+      });
+    addTearDown(() => messenger.setMockMethodCallHandler(models, null));
+    await open(tester, voice: true, offline: OfflineVoice.forTest());
+    await settle(tester);
+    expect(find.text('Kiri'), findsOneWidget);
+    expect(find.text('TinyASR'), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('two mics: live words from Google, or the computer after stop', (

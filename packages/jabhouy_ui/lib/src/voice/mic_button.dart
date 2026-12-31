@@ -45,8 +45,7 @@ class VoiceScope extends InheritedWidget {
   /// See [DictationSession.onWritten].
   final ValueChanged<Duration>? onWritten;
 
-  /// What to say when [service] lost the words; null for the usual one,
-  /// about the computer.
+  /// What to say when [service] lost the words; null for the usual one.
   final String? notSent;
 
   static VoiceScope? maybeOf(BuildContext context) =>

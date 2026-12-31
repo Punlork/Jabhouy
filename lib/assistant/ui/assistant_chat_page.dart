@@ -112,6 +112,9 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   };
   Duration? _took;
 
+  /// A question's limit, typed or said.
+  static const _maxLength = 500;
+
   @override
   void initState() {
     super.initState();
@@ -242,15 +245,17 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
                 color: context.tokens.textMuted,
               ),
               for (final mic in _services.keys)
-                ChoiceChip(
-                  label: Text(switch (mic) {
-                    _Mic.google => 'Google',
-                    _Mic.computer => l10n.assistantMicComputer,
-                    _Mic.kiri || _Mic.tiny => mic.model!.label,
-                  }, style: AppTextTheme.label),
-                  selected: _picked == mic,
-                  onSelected: (_) => _pick(mic),
-                ),
+                if (mic.model == null ||
+                    widget.offlineVoice?.state(mic.model!) is! ModelUnsupported)
+                  ChoiceChip(
+                    label: Text(switch (mic) {
+                      _Mic.google => 'Google',
+                      _Mic.computer => l10n.assistantMicComputer,
+                      _Mic.kiri || _Mic.tiny => mic.model!.label,
+                    }, style: AppTextTheme.label),
+                    selected: _picked == mic,
+                    onSelected: (_) => _pick(mic),
+                  ),
               if (_took case final took?)
                 Text(
                   l10n.assistantMicTook(
@@ -270,7 +275,9 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
           khmerOnly: _picked != _Mic.google,
           panel: true,
           numbers: model == null ? scope.numbers : writeHeardNumbers,
-          notSent: model == null ? null : l10n.assistantMicFailed,
+          notSent: _picked == _Mic.computer
+              ? l10n.assistantMicComputerFailed
+              : null,
           onWritten: (took) {
             if (mounted) setState(() => _took = took);
           },
@@ -288,7 +295,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
       child: switch (offline.state(model)) {
-        null => const SizedBox.shrink(),
+        null || ModelUnsupported() => const SizedBox.shrink(),
         ModelMissing(:final failed) => Row(
           children: [
             Expanded(
@@ -377,7 +384,8 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
             child: TextField(
               controller: _text,
               autofocus: widget.autofocus,
-              maxLength: 500,
+              // UTF-16 units, as the mic counts.
+              inputFormatters: const [Utf16LengthLimitingFormatter(_maxLength)],
               // Long words go on to the next line; Enter still sends.
               minLines: 1,
               maxLines: 5,
@@ -386,12 +394,12 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
               onSubmitted: _ask,
               style: AppTextTheme.body.copyWith(color: t.textPrimary),
               decoration: InputDecoration(
-                counterText: '',
                 hintText: l10n.assistantHint,
                 suffixIcon: mic
                     ? MicButton(
                         fieldLabel: l10n.assistantTitle,
                         controller: _text,
+                        maxLength: _maxLength,
                       )
                     : null,
               ),
@@ -574,7 +582,8 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       ChangeStep.noNote => [_line(l10n.assistantNoNote)],
       ChangeStep.saved => [
         _line(_done(entry.saved!)),
-        _chips([(l10n.notebookUndo, () => _cubit.undo(at))]),
+        if (entry.saved!.undo != null)
+          _chips([(l10n.notebookUndo, () => _cubit.undo(at))]),
       ],
       ChangeStep.undone => [
         _line(_done(entry.saved!), muted: true),

@@ -12,7 +12,8 @@
 ///   `ពី ម៉ឺន` is "from 10000", or a badly heard 20000;
 /// * it joins a ten in digits and the one after it: `២០ ប្រាំបី` is 28.
 ///
-/// * it repairs the digits TinyASR writes itself: `15,00` is 15000, and no
+/// * it repairs the digits TinyASR writes itself: `15,00` is 15000 (not
+///   before dollars, where it may be 15.00), and no
 ///   price ends in single riels, so `702 រៀល` and `70 2 រៀល` are 72.
 ///
 /// Number words that belong to one amount join up over spaces. Text without
@@ -26,7 +27,7 @@ String writeHeardNumbers(String text) {
       );
   line = line
       .replaceAllMapped(
-        RegExp(r'(?<![\d,.])(\d{1,3}),00(?![\d,])'),
+        RegExp(r'(?<![\d,.]|\$ ?)(\d{1,3}),00(?![\d,]|\s*(?:\$|ដុល្លា))'),
         (m) => '${m[1]},000',
       )
       .replaceAllMapped(
