@@ -20,6 +20,7 @@ class VoiceScope extends InheritedWidget {
     this.language,
     this.khmerOnly = false,
     this.panel = false,
+    this.keepEmpty = true,
     this.numbers = normalizeSpokenNumbers,
     this.onWritten,
     this.notSent,
@@ -34,9 +35,13 @@ class VoiceScope extends InheritedWidget {
   /// [service] knows no other language: no language tag.
   final bool khmerOnly;
 
-  /// The words show in a panel over the page while they are said, and go
-  /// into the field at the end; else straight into the field.
+  /// The words show in a small bar while they are said, and go into the
+  /// field at the end; else straight into the field. The bar lies over the
+  /// [VoiceBarArea] around the mic, or at the foot of the screen.
   final bool panel;
+
+  /// See [DictationSession.keepEmpty].
+  final bool keepEmpty;
 
   /// See [DictationSession.numbers]. The same function on every build, not
   /// a new closure: a change writes the last words again.
@@ -56,7 +61,26 @@ class VoiceScope extends InheritedWidget {
       service != old.service ||
       language != old.language ||
       panel != old.panel ||
+      keepEmpty != old.keepEmpty ||
       numbers != old.numbers;
+}
+
+/// The field with its buttons, which the bar covers while the seller talks.
+class VoiceBarArea extends StatefulWidget {
+  const VoiceBarArea({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<VoiceBarArea> createState() => _VoiceBarAreaState();
+}
+
+class _VoiceBarAreaState extends State<VoiceBarArea> {
+  final link = LayerLink();
+
+  @override
+  Widget build(BuildContext context) =>
+      CompositedTransformTarget(link: link, child: widget.child);
 }
 
 /// Mic for a free-text field (never a number field). Tap: the words go
@@ -112,7 +136,8 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
     final changed =
         scope?.service != _scope?.service ||
         scope?.language != _scope?.language ||
-        scope?.panel != _scope?.panel;
+        scope?.panel != _scope?.panel ||
+        scope?.keepEmpty != _scope?.keepEmpty;
     final newNumbers = scope?.numbers != _scope?.numbers;
     _scope = scope;
     if (changed) {
@@ -149,6 +174,7 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
             maxLength: widget.maxLength,
             numbers: scope.numbers,
             hold: scope.panel,
+            keepEmpty: scope.keepEmpty,
             onChanged: (text) => widget.onChanged?.call(text),
             onProblem: _problem,
             onWritten: (took) => _scope?.onWritten?.call(took),
@@ -158,10 +184,7 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
   void _changed() {
     if (!mounted) return;
     final session = _session;
-    final open =
-        (_scope?.panel ?? false) &&
-        session != null &&
-        (session.listening || session.finishing);
+    final open = (_scope?.panel ?? false) && session != null && session.busy;
     if (open && !_panel.isShowing) {
       // The keyboard would leave no room for the words.
       FocusManager.instance.primaryFocus?.unfocus();
@@ -185,7 +208,18 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
   /// Leaving the app or a phone call: stop, keep what was said.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _session?.stop();
+    if (state == AppLifecycleState.resumed) return;
+    _session?.stop();
+    _session?.quiet();
+  }
+
+  /// Turned, or another window size: the bar takes the field's new width.
+  @override
+  void didChangeMetrics() {
+    if (!_panel.isShowing) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -266,17 +300,19 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
     final session = _session;
     if (session == null) return const SizedBox.shrink();
     if (_scope?.panel ?? false) {
-      final busy = session.listening || session.finishing;
+      final busy = session.busy;
+      final area = context.findAncestorStateOfType<_VoiceBarAreaState>();
       return PopScope(
         canPop: !busy,
         // Back takes back the round, not the page.
         onPopInvokedWithResult: (popped, _) {
-          if (!popped && session.listening) unawaited(session.cancel());
+          if (!popped && !session.finishing) unawaited(session.cancel());
         },
         child: OverlayPortal(
           controller: _panel,
           overlayChildBuilder: (_) => _VoicePanel(
             session: session,
+            area: area,
             language: _scope!.khmerOnly ? null : _languageTag(session),
           ),
           child: Visibility.maintain(visible: !busy, child: _mic(session)),
@@ -331,122 +367,339 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
   }
 }
 
-/// What is being said, over the page: the words as they come, on as many
-/// lines as they need. Red stop (or a tap beside it) puts them into the
-/// field, ✕ drops them.
+/// What is being said, in a small bar: the sound as a wave, so it is plain
+/// the mic works, and the words above it, on as many lines as they need.
+/// Red stop (or a tap beside the bar) puts them into the field, ✕ drops
+/// them, and the seller can hear the recording first.
 class _VoicePanel extends StatelessWidget {
-  const _VoicePanel({required this.session, this.language});
+  const _VoicePanel({required this.session, this.area, this.language});
 
   final DictationSession session;
+
+  /// What the bar covers; without one it is at the foot of the screen.
+  final _VoiceBarAreaState? area;
   final Widget? language;
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    final l10n = context.l10n;
     // The whole screen's: the page below has taken its own part out.
     final screen =
         Overlay.of(context).context
             .getInheritedWidgetOfExactType<MediaQuery>()
             ?.data ??
         MediaQuery.of(context);
-    final words = session.said;
+    final box = area?.context.findRenderObject() as RenderBox?;
+    final size = box != null && box.hasSize ? box.size : null;
     return Stack(
       children: [
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
-            onTap: session.stop,
-            child: ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
+            onTap: session.reviewing ? session.use : session.stop,
           ),
         ),
-        Positioned(
-          left: 12 + screen.viewPadding.left,
-          right: 12 + screen.viewPadding.right,
-          bottom:
-              12 +
-              math.max(screen.viewPadding.bottom, screen.viewInsets.bottom),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Material(
-                color: t.surface,
-                elevation: 8,
-                borderRadius: BorderRadius.circular(24),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: 64,
-                          maxHeight: screen.size.height * 0.4,
-                        ),
-                        // Reversed, so the newest words stay in view.
-                        child: SingleChildScrollView(
-                          reverse: true,
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              words.isEmpty ? l10n.voiceListening : words,
-                              style: AppTextTheme.body.copyWith(
-                                fontSize: 20,
-                                height: 1.6,
-                                color: words.isEmpty
-                                    ? t.textMuted
-                                    : t.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          IconButton(
-                            tooltip: MaterialLocalizations.of(context)
-                                .cancelButtonLabel,
-                            onPressed: session.listening
-                                ? session.cancel
-                                : null,
-                            icon: Icon(Icons.close_rounded, color: t.textMuted),
-                          ),
-                          ?language,
-                          const Spacer(),
-                          if (session.finishing)
-                            SizedBox.square(
-                              dimension: 56,
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: t.textMuted,
-                                ),
-                              ),
-                            )
-                          else
-                            _StopButton(
-                              big: true,
-                              tooltip: l10n.voiceListening,
-                              level: session.level,
-                              hearing: session.hearing,
-                              onPressed: session.stop,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+        if (area != null && size != null)
+          Positioned(
+            left: 0,
+            top: 0,
+            width: size.width,
+            child: CompositedTransformFollower(
+              link: area!.link,
+              targetAnchor: Alignment.bottomLeft,
+              followerAnchor: Alignment.bottomLeft,
+              child: _bar(context, minHeight: size.height),
+            ),
+          )
+        else
+          Positioned(
+            left: 12 + screen.viewPadding.left,
+            right: 12 + screen.viewPadding.right,
+            bottom:
+                12 +
+                math.max(screen.viewPadding.bottom, screen.viewInsets.bottom),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: _bar(context),
               ),
             ),
           ),
-        ),
       ],
     );
   }
+
+  Widget _bar(BuildContext context, {double minHeight = 0}) {
+    final t = context.tokens;
+    final l10n = context.l10n;
+    final words = session.said;
+    // Only when there is something to tell; the wave says the rest.
+    final note = words.isNotEmpty
+        ? null
+        : session.reviewing
+        ? l10n.voiceNoWords
+        : session.finishing
+        ? l10n.voiceWriting
+        : !session.hearing
+        ? l10n.voiceStarting
+        : session.tooQuiet
+        ? l10n.voiceTooQuiet
+        : null;
+    final wrong = session.reviewing || session.tooQuiet;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minHeight),
+      child: Material(
+        color: t.surface,
+        elevation: 4,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: t.dividerStrong),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (words.isNotEmpty || note != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 132),
+                // Reversed, so the newest words stay in view.
+                child: SingleChildScrollView(
+                  reverse: true,
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      note ?? words,
+                      style: note == null
+                          ? AppTextTheme.body.copyWith(color: t.textPrimary)
+                          : AppTextTheme.hint.copyWith(
+                              color: wrong ? t.dangerText : t.textMuted,
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            LayoutBuilder(
+              builder: (context, box) => Row(
+                children: [
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(context)
+                        .cancelButtonLabel,
+                    onPressed: session.finishing ? null : session.cancel,
+                    icon: Icon(Icons.close_rounded, color: t.textMuted),
+                  ),
+                  if (session.listening) ?language,
+                  Expanded(
+                    child: SizedBox(
+                      height: 36,
+                      child: _VoiceWave(session: session),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  if (session.canReplay)
+                    _hear(context, label: box.maxWidth >= 480),
+                  _end(context),
+                  const SizedBox(width: 4),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _hear(BuildContext context, {required bool label}) {
+    final t = context.tokens;
+    final text = context.l10n.voiceHearMyself;
+    final icon = Icon(
+      session.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+    );
+    final onPressed = session.finishing || !session.hearing
+        ? null
+        : session.playing
+        ? session.quiet
+        : session.listenBack;
+    if (!label) {
+      return IconButton(
+        tooltip: text,
+        color: t.textPrimary,
+        onPressed: onPressed,
+        icon: icon,
+      );
+    }
+    return TextButton.icon(
+      style: TextButton.styleFrom(
+        foregroundColor: t.textPrimary,
+        textStyle: AppTextTheme.label,
+      ),
+      onPressed: onPressed,
+      icon: icon,
+      label: Text(text),
+    );
+  }
+
+  /// Red stop; then the words into the field, or again when there are none.
+  Widget _end(BuildContext context) {
+    final t = context.tokens;
+    final l10n = context.l10n;
+    if (session.finishing) {
+      return SizedBox.square(
+        dimension: 48,
+        child: Padding(
+          padding: const EdgeInsets.all(13),
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: t.textMuted,
+          ),
+        ),
+      );
+    }
+    if (session.listening) {
+      return _StopButton(
+        big: false,
+        tooltip: l10n.voiceListening,
+        level: session.level,
+        hearing: session.hearing,
+        onPressed: session.stop,
+      );
+    }
+    final nothing = session.said.isEmpty;
+    return IconButton.filled(
+      style: IconButton.styleFrom(
+        backgroundColor: t.textPrimary,
+        foregroundColor: t.onPrimary,
+      ),
+      tooltip: nothing ? l10n.voiceRetry : l10n.voiceUse,
+      onPressed: nothing
+          ? () async {
+              await session.cancel();
+              await session.start();
+            }
+          : session.use,
+      icon: Icon(nothing ? Icons.mic_rounded : Icons.check_rounded),
+    );
+  }
+}
+
+/// The sound of the round: the newest at the end while listening; all of
+/// it, and how far it has played, after that.
+class _VoiceWave extends StatefulWidget {
+  const _VoiceWave({required this.session});
+
+  final DictationSession session;
+
+  @override
+  State<_VoiceWave> createState() => _VoiceWaveState();
+}
+
+class _VoiceWaveState extends State<_VoiceWave>
+    with SingleTickerProviderStateMixin {
+  late final _played = AnimationController(vsync: this);
+
+  @override
+  void didUpdateWidget(_VoiceWave old) {
+    super.didUpdateWidget(old);
+    final playing = widget.session.playing;
+    if (playing && !_played.isAnimating) {
+      _played.duration =
+          VoiceLevels.every * math.max(1, widget.session.levels.all.length);
+      unawaited(_played.forward(from: 0));
+    } else if (!playing) {
+      _played.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _played.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final session = widget.session;
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          size: Size.infinite,
+          painter: _BarsPainter(
+            levels: session.levels,
+            played: _played,
+            whole: !session.listening,
+            color: session.listening ? t.dangerText : t.textPrimary,
+            still: t.dividerStrong,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BarsPainter extends CustomPainter {
+  _BarsPainter({
+    required this.levels,
+    required this.played,
+    required this.whole,
+    required this.color,
+    required this.still,
+  }) : super(repaint: Listenable.merge([levels, played]));
+
+  final VoiceLevels levels;
+  final Animation<double> played;
+
+  /// All of the round, else its last seconds.
+  final bool whole;
+  final Color color;
+  final Color still;
+
+  static const _bar = 3.0;
+  static const _step = 5.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = size.width ~/ _step;
+    final all = levels.all;
+    final paint = Paint()
+      ..strokeWidth = _bar
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < n; i++) {
+      var level = 0.0;
+      var on = false;
+      if (whole) {
+        if (all.isNotEmpty) {
+          final from = i * all.length ~/ n;
+          final to = math.max(from + 1, (i + 1) * all.length ~/ n);
+          level = all.sublist(from, to).reduce(math.max);
+          on = i < played.value * n;
+        }
+      } else {
+        final at = all.length - n + i;
+        if (at >= 0) {
+          level = all[at];
+          on = true;
+        }
+      }
+      // A quiet room is under 0.1: that stays a dot.
+      final height =
+          _bar + (size.height - 2 * _bar) * ((level - 0.1) / 0.75).clamp(0, 1);
+      final x = i * _step + _step / 2;
+      canvas.drawLine(
+        Offset(x, (size.height - height + _bar) / 2),
+        Offset(x, (size.height + height - _bar) / 2),
+        paint..color = on ? color : still,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarsPainter old) =>
+      old.levels != levels ||
+      old.whole != whole ||
+      old.color != color ||
+      old.still != still;
 }
 
 /// Red while listening, with rings rippling out like a sound wave: they

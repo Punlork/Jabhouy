@@ -15,6 +15,9 @@ if [ "$(git -C $src rev-parse HEAD 2>/dev/null)" != "$commit" ]; then
   git -C $src fetch -q --depth 1 --filter=blob:none https://github.com/dkaraush/tinyasr.git $commit
   git -C $src checkout -q $commit
 fi
+# Its live mode decodes everything once more at the end, even when nothing was said since.
+git -C $src checkout -q -- .
+git -C $src apply ../../tinyasr.patch
 cargo build --release --target aarch64-linux-android
 bin=$(echo "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin)
 out=../app/src/offlineVoice/jniLibs/arm64-v8a

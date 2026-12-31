@@ -6,8 +6,11 @@ import kotlin.math.min
 
 /** A speech model that is loaded and writes while the seller talks. */
 interface Listener : AutoCloseable {
-    /** The next piece of 16 kHz mono sound. Answers with all words so far; the last ones can still change. */
-    fun hear(sound: FloatArray): String
+    /**
+     * The next piece of 16 kHz mono sound. Answers with all words so far; the last ones can still change.
+     * Not [live]: the seller has stopped and [finish] comes next, so words are not needed before that.
+     */
+    fun hear(sound: FloatArray, live: Boolean): String
 
     /** All words, now that nothing more is said. */
     fun finish(): String
@@ -16,7 +19,7 @@ interface Listener : AutoCloseable {
     fun forget()
 }
 
-/** The models hear a quiet voice badly, so that is turned up, by its loudest moment so far. */
+/** Kiri hears a quiet voice badly, so that is turned up, by its loudest moment so far. TinyASR does it by itself. */
 class Loudness {
     private var loudest = QUIET
     private var gain = 0f

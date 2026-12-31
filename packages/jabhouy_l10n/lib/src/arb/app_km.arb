@@ -1022,6 +1022,11 @@
   "@voiceListening": {
     "description": "Shown while voice input listens"
   },
+  "voiceStarting": "មីក្រូហ្វូនកំពុងបើក។ សូមរង់ចាំ…",
+  "voiceTooQuiet": "ស្តាប់ស្ទើរមិនឮទេ។ សូមនិយាយឱ្យជិតទូរស័ព្ទ។",
+  "voiceWriting": "កំពុងសរសេរ…",
+  "voiceNoWords": "រកមិនឃើញពាក្យទេ។ ចុចស្តាប់ ដើម្បីពិនិត្យមីក្រូហ្វូន។",
+  "voiceHearMyself": "ស្តាប់សំឡេងខ្ញុំ",
   "voiceUnavailable": "មិនអាចប្រើសំឡេងបានទេ",
   "@voiceUnavailable": {
     "description": "Shown when the phone has no speech engine or the microphone is refused"

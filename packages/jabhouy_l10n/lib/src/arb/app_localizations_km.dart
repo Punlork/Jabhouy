@@ -810,6 +810,22 @@ class AppLocalizationsKm extends AppLocalizations {
   String get voiceListening => 'កំពុងស្តាប់…';
 
   @override
+  String get voiceStarting => 'មីក្រូហ្វូនកំពុងបើក។ សូមរង់ចាំ…';
+
+  @override
+  String get voiceTooQuiet => 'ស្តាប់ស្ទើរមិនឮទេ។ សូមនិយាយឱ្យជិតទូរស័ព្ទ។';
+
+  @override
+  String get voiceWriting => 'កំពុងសរសេរ…';
+
+  @override
+  String get voiceNoWords =>
+      'រកមិនឃើញពាក្យទេ។ ចុចស្តាប់ ដើម្បីពិនិត្យមីក្រូហ្វូន។';
+
+  @override
+  String get voiceHearMyself => 'ស្តាប់សំឡេងខ្ញុំ';
+
+  @override
   String get voiceUnavailable => 'មិនអាចប្រើសំឡេងបានទេ';
 
   @override

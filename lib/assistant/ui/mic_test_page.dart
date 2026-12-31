@@ -152,15 +152,15 @@ class _MicTestPageState extends State<MicTestPage> {
     try {
       if (!_withSound) {
         await SharePlus.instance.share(
-          ShareParams(text: _round.report(model: _model.label, sound: false)),
+          ShareParams(text: _round.report(model: _model.label)),
         );
         return;
       }
       final folder = await getTemporaryDirectory();
-      final file = File('${folder.path}/jabhouy-mic-test.txt');
-      await file.writeAsString(_round.report(model: _model.label, sound: true));
+      final file = File('${folder.path}/jabhouy-mic-test-${_model.name}.zip');
+      await file.writeAsBytes(_round.zip(model: _model.label));
       await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path, mimeType: 'text/plain')]),
+        ShareParams(files: [XFile(file.path, mimeType: 'application/zip')]),
       );
     } on Exception catch (e) {
       if (mounted) showErrorSnackBar(context, 'Not shared: $e');
@@ -263,7 +263,7 @@ class _MicTestPageState extends State<MicTestPage> {
             fontWeight: FontWeight.w600,
           ),
         ),
-        Text('${line.amount}', style: muted),
+        Text(line.amounts.join(' · '), style: muted),
         const SizedBox(height: 12),
         // Always there, so the button does not move when words come.
         ConstrainedBox(
@@ -282,6 +282,8 @@ class _MicTestPageState extends State<MicTestPage> {
           service: _mic,
           khmerOnly: true,
           panel: true,
+          // No words is a result too.
+          keepEmpty: false,
           numbers: writeHeardNumbers,
           notSent: '${_model.label} could not write it. Say it again.',
           onWritten: _said,
@@ -326,13 +328,16 @@ class _MicTestPageState extends State<MicTestPage> {
         for (final kind in MicTestKind.values)
           if (_round.score(kind) case (final right, final said) when said > 0)
             Text('${kind.label}: $right of $said', style: style),
+        if (_round.letters case final part?)
+          Text('Letters right: ${(part * 100).round()}%', style: style),
         if (_round.hears case final ms?)
           Text('Mic hears after ${ms / 1000} s', style: style),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text('Include my recordings', style: style),
           subtitle: Text(
-            'Off: only the results. Your voice stays on the phone.',
+            'On: a zip with your voice and the results. '
+            'Off: only the results, and your voice stays on the phone.',
             style: AppTextTheme.hint.copyWith(color: t.textMuted),
           ),
           value: _withSound,
