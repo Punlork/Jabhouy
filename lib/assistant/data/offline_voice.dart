@@ -33,6 +33,11 @@ final class ModelDownloading extends OfflineModelState {
   final double done;
 }
 
+/// Not built for this phone's processor, so it is not offered.
+final class ModelUnsupported extends OfflineModelState {
+  const ModelUnsupported();
+}
+
 final class ModelReady extends OfflineModelState {
   const ModelReady();
 }
@@ -77,10 +82,14 @@ class OfflineVoice extends ChangeNotifier {
     Map<String, Object> more = const {},
   ]) => _channel.invokeMethod<T>(method, {'model': model.name, ...more});
 
+  Future<bool> _runs(OfflineModel model) async =>
+      await _call<bool>('runs', model) ?? true;
+
   /// The seller picked [model]: looks whether it is here, and gets it ready
   /// so the first words do not wait for it.
   Future<void> pick(OfflineModel model) async {
     if (_states[model] is ModelDownloading) return;
+    if (!await _runs(model)) return _set(model, const ModelUnsupported());
     final ready = await _call<bool>('ready', model) ?? false;
     final before = _states[model];
     _set(
@@ -98,6 +107,10 @@ class OfflineVoice extends ChangeNotifier {
   Future<void> look() async {
     for (final model in OfflineModel.values) {
       if (_states[model] != null) continue;
+      if (!await _runs(model)) {
+        _set(model, const ModelUnsupported());
+        continue;
+      }
       final ready = await _call<bool>('ready', model) ?? false;
       if (_states[model] == null) {
         _set(model, ready ? const ModelReady() : const ModelMissing());

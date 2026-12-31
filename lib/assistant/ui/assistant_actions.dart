@@ -21,8 +21,9 @@ class SavedChange {
   final bool deleted;
 
   /// Reverses it with a new change. False when the record was changed again
-  /// since: then it is left alone.
-  final Future<bool> Function() undo;
+  /// since: then it is left alone. Null when this member may not reverse it:
+  /// a viewer adds but never deletes.
+  final Future<bool> Function()? undo;
 }
 
 sealed class ActionResult {
@@ -160,16 +161,16 @@ class AssistantActions {
           if (saved.amount case final amount?)
             Money(amount, saved.currency).format(),
         ].where((s) => s.isNotEmpty).join(' · '),
-        () async {
-          final now = await _credits.credit(saved.id);
-          if (now == null) return true;
-          if (now.status != saved.status ||
-              now.amount != saved.amount ||
-              now.currency != saved.currency) {
-            return false;
-          }
-          return await _credits.deleteCredit(saved.id) is Ok;
-        },
+        !_credits.canDelete
+            ? null
+            : () async {
+                final now = await _credits.credit(saved.id);
+                if (now == null) return true;
+                if (_creditText(now) != _creditText(stored ?? saved)) {
+                  return false;
+                }
+                return await _credits.deleteCredit(saved.id) is Ok;
+              },
       ),
     );
   }
@@ -315,14 +316,19 @@ class AssistantActions {
     );
     if (result case Ok(value: final saved)) {
       return ActionSaved(
-        SavedChange(saved.name, () async {
-          final now = (await _credits.watchCustomers().first).where(
-            (b) => b.customer.id == saved.id,
-          );
-          if (now.isEmpty) return true;
-          if (now.first.customer.name != saved.name) return false;
-          return await _credits.deleteCustomer(saved.id) is Ok;
-        }),
+        SavedChange(
+          saved.name,
+          !_credits.canDelete
+              ? null
+              : () async {
+                  final now = (await _credits.watchCustomers().first).where(
+                    (b) => b.customer.id == saved.id,
+                  );
+                  if (now.isEmpty) return true;
+                  if (now.first.customer.name != saved.name) return false;
+                  return await _credits.deleteCustomer(saved.id) is Ok;
+                },
+        ),
       );
     }
     return const ActionCancelled();
@@ -713,10 +719,14 @@ class AssistantActions {
     );
   }
 
+  /// Everything a Credit says. The lines have no order of their own.
   static String _creditText(Credit c) => [
     c.customerId, c.amount, c.currency.name, c.status.name, c.dueDate, //
     c.note, c.takenAt.toUtc(),
-    for (final l in c.lines) [l.priceId, l.name, l.unit, l.qty, l.unitPrice],
+    ...[
+      for (final l in c.lines)
+        '${[l.priceId, l.name, l.unit, l.qty, l.unitPrice]}',
+    ]..sort(),
   ].toString();
 
   /// Everything the form can change, so an undo never drops a later edit.

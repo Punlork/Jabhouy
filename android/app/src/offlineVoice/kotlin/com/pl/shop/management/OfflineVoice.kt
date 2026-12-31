@@ -40,6 +40,7 @@ class OfflineVoice(private val context: Context, messenger: BinaryMessenger) {
             }
             val folder = File(root, model.name)
             when (call.method) {
+                "runs" -> result.success(model != VoiceModel.tiny || TinyLib.isHere)
                 "ready" -> result.success(model.isIn(folder))
                 "download" -> {
                     if (download != null) {

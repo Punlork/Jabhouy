@@ -36,6 +36,10 @@ class ChatEntry {
 
   /// This turn for the server, in short: what was said and what came of it.
   Map<String, String> get turn {
+    final done = switch (step) {
+      ChangeStep.saved || ChangeStep.undone || ChangeStep.undoTooLate => true,
+      _ => false,
+    };
     final (type, reason, tool, name) = switch (answer!) {
       PriceAnswer(:final item) => ('price', '', '', item.name),
       BalanceAnswer(:final customer) => ('balance', '', '', customer.name),
@@ -43,6 +47,13 @@ class ChatEntry {
       ChooseCustomer(:final said) => ('ask', 'which_customer', '', said),
       ChooseItem() => ('ask', 'which_item', '', ''),
       ChooseUnit(:final item) => ('ask', 'which_unit', '', item.name),
+      // One was picked and the change went through: no open question.
+      final ChooseCredit it when done => (
+        'proposal',
+        '',
+        it.key,
+        it.customer.name,
+      ),
       ChooseCredit(:final customer) => (
         'ask',
         'which_credit',
@@ -163,10 +174,11 @@ class AssistantChatCubit extends Cubit<List<ChatEntry>> {
 
   Future<void> undo(int at) async {
     final entry = state[at];
-    if (entry.step != ChangeStep.saved) return;
+    final undo = entry.saved?.undo;
+    if (entry.step != ChangeStep.saved || undo == null) return;
     // Moved first, so a second tap does nothing.
     _replace(at, entry.moved(ChangeStep.undone));
-    if (!await entry.saved!.undo()) {
+    if (!await undo()) {
       _replace(at, entry.moved(ChangeStep.undoTooLate));
     }
   }

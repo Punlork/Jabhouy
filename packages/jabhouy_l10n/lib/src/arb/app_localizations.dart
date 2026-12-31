@@ -1625,10 +1625,10 @@ abstract class AppLocalizations {
   /// **'Voice input is not available on this phone'**
   String get voiceUnavailable;
 
-  /// The recording did not reach the seller's computer, or it could not write it down
+  /// What was said was lost before it became words
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t turn that into words. Check that the computer and Tailscale are on, then try again.'**
+  /// **'Couldn\'t turn that into words. Try again.'**
   String get voiceNotSent;
 
   /// Voice input sheet: the phone's speech engine has not got the picked language (often Khmer)
@@ -2843,11 +2843,11 @@ abstract class AppLocalizations {
   /// **'Remove {name} from this phone ({megabytes} MB)'**
   String assistantMicRemove(String name, int megabytes);
 
-  /// A speech model on the phone failed
+  /// The recording did not reach the seller's computer, or it could not write it down
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t turn that into words. Try again.'**
-  String get assistantMicFailed;
+  /// **'Couldn\'t turn that into words. Check that the computer and Tailscale are on, then try again.'**
+  String get assistantMicComputerFailed;
 
   /// A price is needed to add or change an item
   ///

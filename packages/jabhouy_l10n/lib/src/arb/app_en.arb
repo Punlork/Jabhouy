@@ -1074,9 +1074,9 @@
   "@voiceUnavailable": {
     "description": "Shown when the phone has no speech engine or the microphone is refused"
   },
-  "voiceNotSent": "Couldn't turn that into words. Check that the computer and Tailscale are on, then try again.",
+  "voiceNotSent": "Couldn't turn that into words. Try again.",
   "@voiceNotSent": {
-    "description": "The recording did not reach the seller's computer, or it could not write it down"
+    "description": "What was said was lost before it became words"
   },
   "voiceLanguageMissing": "This phone can't listen in this language. Tap the other language.",
   "@voiceLanguageMissing": {
@@ -2005,9 +2005,9 @@
       }
     }
   },
-  "assistantMicFailed": "Couldn't turn that into words. Try again.",
-  "@assistantMicFailed": {
-    "description": "A speech model on the phone failed"
+  "assistantMicComputerFailed": "Couldn't turn that into words. Check that the computer and Tailscale are on, then try again.",
+  "@assistantMicComputerFailed": {
+    "description": "The recording did not reach the seller's computer, or it could not write it down"
   },
   "assistantMissingPrice": "What price?",
   "@assistantMissingPrice": {

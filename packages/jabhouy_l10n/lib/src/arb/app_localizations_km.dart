@@ -813,8 +813,7 @@ class AppLocalizationsKm extends AppLocalizations {
   String get voiceUnavailable => 'មិនអាចប្រើសំឡេងបានទេ';
 
   @override
-  String get voiceNotSent =>
-      'បំប្លែងសំឡេងជាអក្សរមិនបានទេ។ សូមពិនិត្យថាកុំព្យូទ័រ និង Tailscale បើកហើយ រួចសាកម្តងទៀត។';
+  String get voiceNotSent => 'បំប្លែងសំឡេងជាអក្សរមិនបានទេ។ សូមព្យាយាមម្តងទៀត។';
 
   @override
   String get voiceLanguageMissing =>
@@ -1500,8 +1499,8 @@ class AppLocalizationsKm extends AppLocalizations {
   }
 
   @override
-  String get assistantMicFailed =>
-      'បំប្លែងសំឡេងជាអក្សរមិនបានទេ។ សូមព្យាយាមម្តងទៀត។';
+  String get assistantMicComputerFailed =>
+      'បំប្លែងសំឡេងជាអក្សរមិនបានទេ។ សូមពិនិត្យថាកុំព្យូទ័រ និង Tailscale បើកហើយ រួចសាកម្តងទៀត។';
 
   @override
   String get assistantMissingPrice => 'តម្លៃប៉ុន្មាន?';
