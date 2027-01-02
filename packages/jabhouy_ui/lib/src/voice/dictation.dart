@@ -129,6 +129,11 @@ class DictationSession extends ChangeNotifier {
   bool _hearing = false;
   bool get hearing => _hearing;
 
+  /// The engine has not answered yet: the phone may be asking the seller
+  /// whether the app can use the microphone.
+  bool _starting = false;
+  bool get starting => _starting;
+
   /// Stopped, but the last words are still on their way.
   bool _finishing = false;
   bool get finishing => _finishing;
@@ -251,6 +256,7 @@ class DictationSession extends ChangeNotifier {
     }
 
     bool ok;
+    _starting = true;
     try {
       ok = await service.start(
         localeId: _locale,
@@ -282,6 +288,7 @@ class DictationSession extends ChangeNotifier {
     } on Exception {
       ok = false;
     }
+    if (round == _round) _starting = false;
     if (round != _round || !_listening) {
       // Stopped while it was still starting (the permission question).
       if (ok && !_listening && !_finishing) {
