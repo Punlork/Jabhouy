@@ -246,19 +246,26 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
     final service = _scope?.service;
     final early = service is EarlySpeechService ? service : null;
     final button = ExcludeFocus(
-      child: IconButton(
-        tooltip: widget.fieldLabel,
-        style: widget.big
-            ? IconButton.styleFrom(
-                fixedSize: const Size.square(56),
-                backgroundColor: t.textPrimary,
-                foregroundColor: t.onPrimary,
-              )
-            : null,
-        onPressed: _start,
-        icon: widget.big
-            ? const Icon(Icons.mic_rounded, size: 30)
-            : Icon(Icons.mic_none_rounded, color: t.textMuted),
+      // A press longer than half a second starts it too: else the tooltip or
+      // the text field around the mic would take it, and nothing would happen.
+      child: TooltipTheme(
+        data: TooltipTheme.of(context)
+            .copyWith(triggerMode: TooltipTriggerMode.manual),
+        child: IconButton(
+          tooltip: widget.fieldLabel,
+          style: widget.big
+              ? IconButton.styleFrom(
+                  fixedSize: const Size.square(56),
+                  backgroundColor: t.textPrimary,
+                  foregroundColor: t.onPrimary,
+                )
+              : null,
+          onPressed: _start,
+          onLongPress: _start,
+          icon: widget.big
+              ? const Icon(Icons.mic_rounded, size: 30)
+              : Icon(Icons.mic_none_rounded, color: t.textMuted),
+        ),
       ),
     );
     if (early == null) return button;

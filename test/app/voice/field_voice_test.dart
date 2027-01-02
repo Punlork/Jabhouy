@@ -163,6 +163,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.mic_none_rounded));
     await tester.pumpAndSettle();
     expect(find.text('Khmer voice typing'), findsOneWidget);
+    expect(find.textContaining('CC BY-SA 4.0'), findsOneWidget);
     await tester.tap(find.text('Download 32 MB'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Remove TinyASR'), findsOneWidget);
