@@ -860,6 +860,23 @@ void main() {
       return speech;
     }
 
+    for (final big in [false, true]) {
+      testWidgets('held long, it starts once (big: $big)', (tester) async {
+        final field = TextEditingController();
+        addTearDown(field.dispose);
+        final speech = await pump(tester, field: field, big: big);
+        final mic = big ? Icons.mic_rounded : Icons.mic_none_rounded;
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byIcon(mic)),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        await finger.up();
+        await tester.pump();
+        expect(speech.locales, hasLength(1));
+        expect(speech.stops, 0);
+      });
+    }
+
     testWidgets('hidden without a VoiceScope', (tester) async {
       final field = TextEditingController();
       addTearDown(field.dispose);

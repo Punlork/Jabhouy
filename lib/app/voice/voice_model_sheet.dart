@@ -20,6 +20,14 @@ class _VoiceModelSheet extends StatelessWidget {
 
   static const _model = OfflineModel.tiny;
 
+  /// Asked for by the licences; names only, so not translated. The recording
+  /// is `first-word.pcm`, see the CREDIT.txt next to it.
+  static const _credit =
+      'TinyASR: github.com/dkaraush/tinyasr (Apache 2.0)\n'
+      'Khmer voice sample, changed: Bopha, '
+      'huggingface.co/sethartykun/kh-tts-bopha (CC BY-SA 4.0, '
+      'creativecommons.org/licenses/by-sa/4.0)';
+
   final OfflineVoice offline;
 
   @override
@@ -85,6 +93,8 @@ class _VoiceModelSheet extends StatelessWidget {
               style: AppTextTheme.hint.copyWith(color: t.textMuted),
             ),
           ],
+          const SizedBox(height: 16),
+          Text(_credit, style: AppTextTheme.hint.copyWith(color: t.textMuted)),
           const SizedBox(height: 16),
         ],
       ),
