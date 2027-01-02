@@ -213,6 +213,10 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) return;
+    // The question for the microphone lies over the app: it is still there.
+    if (state == AppLifecycleState.inactive && (_session?.starting ?? false)) {
+      return;
+    }
     _session?.stop();
     _session?.quiet();
   }

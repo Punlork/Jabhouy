@@ -12,6 +12,9 @@ class _FakeSpeech implements SpeechService {
 
   final bool ok;
 
+  /// The phone asks for the microphone: start answers after this.
+  Completer<void>? asking;
+
   /// What the next starts answer, before falling back to [ok].
   final answers = <bool>[];
   final locales = <String>[];
@@ -45,6 +48,7 @@ class _FakeSpeech implements SpeechService {
     _onLevel = onLevel;
     _onMissing = onLanguageMissing;
     _onPhraseDone = onPhraseDone;
+    await asking?.future;
     return answers.isEmpty ? ok : answers.removeAt(0);
   }
 
@@ -876,6 +880,37 @@ void main() {
         expect(speech.stops, 0);
       });
     }
+
+    testWidgets('the microphone question does not end it; leaving does', (
+      tester,
+    ) async {
+      final field = TextEditingController();
+      addTearDown(field.dispose);
+      addTearDown(
+        () => tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        ),
+      );
+      void app(AppLifecycleState state) =>
+          tester.binding.handleAppLifecycleStateChanged(state);
+      final speech = await pump(tester, field: field);
+      speech.asking = Completer();
+      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      await tester.pump();
+      app(AppLifecycleState.inactive);
+      await tester.pump();
+      speech.asking!.complete();
+      app(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(speech.stops, 0);
+      speech.say('អង្ករ');
+      await tester.pump();
+      expect(field.text, 'អង្ករ');
+
+      app(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(speech.stops, 1);
+    });
 
     testWidgets('hidden without a VoiceScope', (tester) async {
       final field = TextEditingController();

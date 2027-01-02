@@ -122,6 +122,26 @@ void main() {
     expect(writeFieldNumbers('Coca 15,00'), 'Coca 15,00');
   });
 
+  testWidgets('a model on the phone is loaded before the first tap', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    onPhone = true;
+    getIt
+      ..registerSingleton<FeatureFlags>(
+        const FixedFeatureFlags({Feature.voiceInput, Feature.tinyMic}),
+      )
+      ..registerSingleton(VoiceLanguage());
+    await tester.pumpWidget(const AppVoiceScope(child: SizedBox()));
+    await tester.pump();
+    expect(calls, isNot(contains('model load')));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(calls, contains('model load'));
+    await OfflineVoice.instance.remove(OfflineModel.tiny);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('the first tap offers the model, once; then TinyASR listens', (
     tester,
   ) async {

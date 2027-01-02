@@ -19,6 +19,13 @@ const MOST: f32 = 40.0;
 /// How strongly the shop's names are preferred. More, and they replace words that were said.
 const NAMES: f32 = 2.0;
 
+/// Short words said alone often come out as nothing, also after FIRST. Then the same sound is played again, this many
+/// times in a row with PAUSE between; that brings back about a third of them. Only for sound up to SHORT.
+const AGAIN: usize = 4;
+const PAUSE: usize = 2400;
+const SHORT: usize = 2 * 16000;
+const MOST_KEPT: usize = 10 * 16000;
+
 pub struct Voice {
     // Before `models`, which it borrows.
     session: Option<Session<'static>>,
@@ -30,6 +37,8 @@ pub struct Voice {
     open: Vec<Word>,
     /// The highest sample of each FRAME of the seller's sound.
     peaks: Vec<f32>,
+    /// The seller's sound, turned up; only its start when it is long.
+    sound: Vec<f32>,
     /// How much the last piece was turned up.
     gain: f32,
     /// For tests of a slower device: it writes less often when writing takes long.
@@ -40,7 +49,7 @@ impl Voice {
     pub fn open(asr: &str, vad: &str, first: Vec<f32>, threads: usize) -> Result<Voice, String> {
         let mut models = Models::load_file(asr, vad)?;
         models.set_threads(threads);
-        Ok(Voice { session: None, models: Box::into_raw(Box::new(models)), first, names: vec![], fixed: vec![], open: vec![], peaks: vec![], gain: 0.0, slower: 1.0 })
+        Ok(Voice { session: None, models: Box::into_raw(Box::new(models)), first, names: vec![], fixed: vec![], open: vec![], peaks: vec![], sound: vec![], gain: 0.0, slower: 1.0 })
     }
 
     fn models(&self) -> &'static Models {
@@ -53,23 +62,31 @@ impl Voice {
         self.names = names;
     }
 
+    fn session(&self) -> Result<Session<'static>, String> {
+        let start = std::time::Instant::now();
+        let slower = self.slower;
+        let clock = move || start.elapsed().as_secs_f64() * slower;
+        let mut session = Session::new(self.models(), "km", Options { clock: Some(Box::new(clock)), ..Default::default() })?;
+        if !self.names.is_empty() {
+            session.set_context_phrases(&self.names.iter().map(String::as_str).collect::<Vec<_>>(), NAMES);
+        }
+        Ok(session)
+    }
+
     /// The next piece of 16 kHz mono sound; all words so far, the last ones may still change.
     /// Not `live`: the seller has stopped, so nothing is written before finish(), which then decodes only once.
     pub fn hear(&mut self, sound: &[f32], live: bool) -> Result<String, String> {
         if self.session.is_none() {
-            let start = std::time::Instant::now();
-            let slower = self.slower;
-            let clock = move || start.elapsed().as_secs_f64() * slower;
-            let mut session = Session::new(self.models(), "km", Options { clock: Some(Box::new(clock)), ..Default::default() })?;
-            if !self.names.is_empty() {
-                session.set_context_phrases(&self.names.iter().map(String::as_str).collect::<Vec<_>>(), NAMES);
-            }
+            let session = self.session()?;
             self.session = Some(session);
             let first = self.first.clone();
             self.take(|session| session.push(&first));
         }
         self.peaks.extend(sound.chunks(FRAME).map(|frame| frame.iter().fold(0.0, |a: f32, x| x.abs().max(a))));
         let louder = self.louder(sound);
+        if self.sound.len() <= MOST_KEPT {
+            self.sound.extend(&louder);
+        }
         self.take(|session| {
             session.ending = !live;
             session.push(&louder)
@@ -114,9 +131,41 @@ impl Voice {
     /// All words. When only quiet came after the last live words, these are the same ones, at once.
     pub fn finish(&mut self) -> String {
         self.take(Session::finish);
-        let text = self.text();
+        let mut text = self.text();
+        if text.is_empty() {
+            text = self.again().unwrap_or_default();
+        }
         self.forget();
         text
+    }
+
+    /// What a short sound says when it is heard AGAIN times; only words heard the same at least twice.
+    fn again(&self) -> Option<String> {
+        if self.sound.len() > MOST_KEPT {
+            return None;
+        }
+        // The part with a voice in it, and a little around it.
+        let peaks: Vec<f32> = self.sound.chunks(FRAME).map(|frame| frame.iter().fold(0.0, |a: f32, x| x.abs().max(a))).collect();
+        let voice = loudest(&peaks) * 0.1;
+        let (from, to) = (peaks.iter().position(|&x| x > voice)?, peaks.iter().rposition(|&x| x > voice)? + 1);
+        let sound = &self.sound[from.saturating_sub(8) * FRAME..((to + 8) * FRAME).min(self.sound.len())];
+        if sound.len() > SHORT {
+            return None;
+        }
+        let mut session = self.session().ok()?;
+        session.ending = true;
+        let mut events = vec![];
+        for _ in 0..AGAIN {
+            events.extend(session.push(sound));
+            events.extend(session.push(&[0.0; PAUSE]));
+        }
+        events.extend(session.finish());
+        let words: Vec<Word> = events.into_iter().filter_map(|e| if let Event::Commit(words) = e { Some(words) } else { None }).flatten().collect();
+        let step = (sound.len() + PAUSE) as f32 / 16000.0;
+        let heard: Vec<String> = (0..AGAIN)
+            .map(|i| join(words.iter().filter(|w| ((w.start + w.end) / 2.0 / step) as usize == i)).trim_matches([' ', ',', '.', '។']).to_string())
+            .collect();
+        (0..AGAIN).find(|&i| !heard[i].is_empty() && heard[i + 1..].contains(&heard[i])).map(|i| heard[i].clone())
     }
 
     pub fn forget(&mut self) {
@@ -124,6 +173,7 @@ impl Voice {
         self.fixed.clear();
         self.open.clear();
         self.peaks.clear();
+        self.sound.clear();
         self.gain = 0.0;
     }
 
