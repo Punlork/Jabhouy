@@ -35,6 +35,7 @@ class _AppVoiceScopeState extends State<AppVoiceScope> {
 
   final _offline = fieldVoice;
   final _language = getIt<VoiceLanguage>();
+  Timer? _load;
 
   bool get _ready => _offline?.state(OfflineModel.tiny) is ModelReady;
 
@@ -58,8 +59,25 @@ class _AppVoiceScopeState extends State<AppVoiceScope> {
   void initState() {
     super.initState();
     if (_offline case final offline?) {
-      unawaited(offline.look(const [OfflineModel.tiny]));
+      unawaited(_getReady(offline));
     }
+  }
+
+  /// Loads the model, where it is on the phone, before the first tap: else
+  /// the first words of the day wait for it. Not while the app itself starts.
+  Future<void> _getReady(OfflineVoice offline) async {
+    await offline.look(const [OfflineModel.tiny]);
+    if (!mounted || !_ready) return;
+    _load = Timer(
+      const Duration(seconds: 2),
+      () => unawaited(offline.pick(OfflineModel.tiny)),
+    );
+  }
+
+  @override
+  void dispose() {
+    _load?.cancel();
+    super.dispose();
   }
 
   Future<void> _learnNames() async {

@@ -45,7 +45,9 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
 
   /// The search header slides away while scrolling down a list and comes
   /// back only once the list is at the top. Category chips live in the tab, so they stay
-  /// put and move up into the header's place (decision 43).
+  /// put and move up into the header's place (decision 43). The Notebook keeps
+  /// its header: it shows one sheet of paper, not a list, and the sheet would
+  /// change height under the finger.
   bool _chromeVisible = true;
   double _scrollRun = 0;
   static const _chromeScrollThreshold = 12.0;
@@ -57,6 +59,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   }
 
   bool _onPageScroll(ScrollUpdateNotification notification) {
+    if (_selectedTab == HomeTab.notebook) return false;
     final metrics = notification.metrics;
     // Category chips scroll sideways; only the tab's list counts.
     if (metrics.axis != Axis.vertical) return false;
