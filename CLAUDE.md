@@ -5,7 +5,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing structure; [docs/ARCHITE
 
 ## Commands
 
-The Flutter SDK is pinned by FVM (`.fvmrc`, 3.47.1). Prefix plain `flutter`/`dart` with `fvm`.
+The Flutter SDK is pinned by FVM (`.fvmrc`, 3.50.2). Prefix plain `flutter`/`dart` with `fvm`.
 
 ```bash
 fvm dart run melos run analyze   # whole workspace; errors fail

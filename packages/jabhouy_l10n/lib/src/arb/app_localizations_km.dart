@@ -810,7 +810,33 @@ class AppLocalizationsKm extends AppLocalizations {
   String get voiceListening => 'កំពុងស្តាប់…';
 
   @override
+  String get voiceStarting => 'មីក្រូហ្វូនកំពុងបើក។ សូមរង់ចាំ…';
+
+  @override
+  String get voiceTooQuiet => 'ស្តាប់ស្ទើរមិនឮទេ។ សូមនិយាយឱ្យជិតទូរស័ព្ទ។';
+
+  @override
+  String get voiceWriting => 'កំពុងសរសេរ…';
+
+  @override
+  String get voiceNoWords =>
+      'រកមិនឃើញពាក្យទេ។ ចុចស្តាប់ ដើម្បីពិនិត្យមីក្រូហ្វូន។';
+
+  @override
+  String get voiceHearMyself => 'ស្តាប់សំឡេងខ្ញុំ';
+
+  @override
+  String get voiceModel => 'បំប្លែងសំឡេងខ្មែរជាអក្សរ';
+
+  @override
+  String get voiceModelAbout =>
+      'ទាញយកតែម្តង រួចទូរស័ព្ទអាចបំប្លែងសំឡេងខ្មែរជាអក្សរ ដោយមិនបាច់មានអ៊ីនធឺណិត។';
+
+  @override
   String get voiceUnavailable => 'មិនអាចប្រើសំឡេងបានទេ';
+
+  @override
+  String get voiceNotSent => 'បំប្លែងសំឡេងជាអក្សរមិនបានទេ។ សូមព្យាយាមម្តងទៀត។';
 
   @override
   String get voiceLanguageMissing =>
@@ -1379,4 +1405,242 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get notebookEditTitle => 'កែកំណត់ចំណាំ';
+
+  @override
+  String get assistantTitle => 'សួរ Jabhouy';
+
+  @override
+  String get assistantHint => 'សួរតម្លៃ ឬអ្នកណាជំពាក់…';
+
+  @override
+  String get assistantExamplePrice => 'ទឹកមួយកេសថ្លៃប៉ុន្មាន?';
+
+  @override
+  String get assistantExampleOwes => 'ដារាជំពាក់ប៉ុន្មាន?';
+
+  @override
+  String get assistantExampleUnpaid => 'អ្នកណាខ្លះនៅជំពាក់?';
+
+  @override
+  String get assistantAsk => 'សួរ';
+
+  @override
+  String get assistantThinking => 'កំពុងគិត…';
+
+  @override
+  String assistantOwesNothing(Object name) {
+    return '$name មិនជំពាក់ទេ';
+  }
+
+  @override
+  String assistantOldest(Object date) {
+    return 'ជំពាក់យូរបំផុត៖ $date';
+  }
+
+  @override
+  String get assistantNobodyOwes => 'គ្មាននរណាជំពាក់ទេ';
+
+  @override
+  String assistantWhichCustomer(Object name) {
+    return '$name មួយណា?';
+  }
+
+  @override
+  String assistantNoItem(Object name) {
+    return 'រកមិនឃើញទំនិញឈ្មោះ $name ទេ។';
+  }
+
+  @override
+  String assistantNoCustomer(Object name) {
+    return 'រកមិនឃើញអតិថិជនឈ្មោះ $name ទេ។';
+  }
+
+  @override
+  String get assistantDidntCatch => 'ស្តាប់មិនបានច្បាស់ទេ។ សូមព្យាយាមម្តងទៀត។';
+
+  @override
+  String get assistantFailed =>
+      'សួរ Jabhouy មិនអាចឆ្លើយបានទេ។ សូមព្យាយាមម្តងទៀត។';
+
+  @override
+  String get assistantServerOff =>
+      'ភ្ជាប់ទៅ សួរ Jabhouy មិនបានទេ។ សូមពិនិត្យថាកុំព្យូទ័រ និង Tailscale បើកហើយ រួចព្យាយាមម្តងទៀត។';
+
+  @override
+  String get assistantSignInAgain => 'សូមចូលគណនីម្តងទៀត រួចសួរ។';
+
+  @override
+  String get assistantTooMany => 'សួរញឹកពេក។ សូមរង់ចាំបន្តិច រួចសួរម្តងទៀត។';
+
+  @override
+  String get assistantNoUnit => 'មិនមានតម្លៃសម្រាប់ឯកតានោះទេ។ តម្លៃផ្សេងទៀត៖';
+
+  @override
+  String get assistantWhichItem => 'ទំនិញមួយណា?';
+
+  @override
+  String assistantWhichUnit(String name) {
+    return '$name ឯកតាមួយណា?';
+  }
+
+  @override
+  String assistantWhichCredit(String name) {
+    return 'បំណុលមួយណារបស់ $name?';
+  }
+
+  @override
+  String get assistantAllCredits => 'ទាំងអស់';
+
+  @override
+  String get assistantMissingNote => 'ចង់ឱ្យចំណាំថាម៉េច?';
+
+  @override
+  String get assistantMicComputer => 'កុំព្យូទ័រខ្ញុំ';
+
+  @override
+  String assistantMicTook(String seconds) {
+    return '$seconds វិនាទី';
+  }
+
+  @override
+  String assistantMicMissing(String name) {
+    return '$name មិនទាន់មានក្នុងទូរស័ព្ទនេះទេ។';
+  }
+
+  @override
+  String assistantMicDownload(int megabytes) {
+    return 'ទាញយក $megabytes MB';
+  }
+
+  @override
+  String get assistantMicDownloadFailed =>
+      'ការទាញយកបានឈប់។ សូមព្យាយាមម្តងទៀត ដើម្បីបន្ត។';
+
+  @override
+  String assistantMicRemove(String name, int megabytes) {
+    return 'លុប $name ចេញពីទូរស័ព្ទនេះ ($megabytes MB)';
+  }
+
+  @override
+  String get assistantMicComputerFailed =>
+      'បំប្លែងសំឡេងជាអក្សរមិនបានទេ។ សូមពិនិត្យថាកុំព្យូទ័រ និង Tailscale បើកហើយ រួចសាកម្តងទៀត។';
+
+  @override
+  String get assistantMissingPrice => 'តម្លៃប៉ុន្មាន?';
+
+  @override
+  String get assistantMissingAmount => 'ប៉ុន្មាន ឬទំនិញអ្វី?';
+
+  @override
+  String get assistantUnknownCustomer =>
+      'អតិថិជននោះមិនទាន់មានក្នុងបញ្ជីទេ។ សូមបន្ថែមក្នុងជំពាក់ជាមុនសិន។';
+
+  @override
+  String get assistantNotOffered =>
+      'សួរ Jabhouy ធ្វើបែបនោះមិនបានទេ។ វាអាចរកតម្លៃ រកអ្នកជំពាក់ និងបំពេញជំពាក់ ការសង កំណត់ចំណាំ ទំនិញ ឬអតិថិជន ឱ្យអ្នកពិនិត្យ។';
+
+  @override
+  String get assistantOtherShop =>
+      'សួរ Jabhouy ដឹងតែអំពីហាងរបស់អ្នកប៉ុណ្ណោះ ដូច្នេះមិនអាចឆ្លើយអំពីហាងផ្សេងបានទេ។';
+
+  @override
+  String get assistantViewerOnly => 'តួនាទីរបស់អ្នកអាចមើលបានតែប៉ុណ្ណោះ។';
+
+  @override
+  String get assistantFilledIn =>
+      'សួរ Jabhouy បានបំពេញឱ្យ។ សូមពិនិត្យមុនរក្សាទុក។';
+
+  @override
+  String assistantNotAdded(String items) {
+    return 'មិនបានបន្ថែមទេ សូមជ្រើសរើស៖ $items';
+  }
+
+  @override
+  String assistantChooseCustomer(String name) {
+    return '$name មិនមានក្នុងបញ្ជីអតិថិជនទេ។ សូមជ្រើសរើស ឬបន្ថែម។';
+  }
+
+  @override
+  String assistantNewUnit(String unit) {
+    return 'ឯកតាថ្មី៖ $unit';
+  }
+
+  @override
+  String get assistantOpenForm => 'ពិនិត្យ និងរក្សាទុក';
+
+  @override
+  String assistantPriceChange(String what, String before, String after) {
+    return '$what: $before → $after';
+  }
+
+  @override
+  String get assistantNothingSaved => 'មិនបានរក្សាទុកអ្វីទេ។';
+
+  @override
+  String assistantSaved(String what) {
+    return 'បានរក្សាទុក៖ $what';
+  }
+
+  @override
+  String get assistantUndone => 'បានត្រឡប់វិញ។';
+
+  @override
+  String get assistantUndoTooLate =>
+      'វាត្រូវបានកែម្តងទៀតក្រោយពេលរក្សាទុក ដូច្នេះត្រឡប់វិញមិនបានទេ។';
+
+  @override
+  String assistantMarkPaidTitle(String name) {
+    return '$name សងទាំងនេះហើយ?';
+  }
+
+  @override
+  String assistantTotal(String amount) {
+    return 'សរុប៖ $amount';
+  }
+
+  @override
+  String get assistantNotOnPhone =>
+      'ទូរស័ព្ទនេះមិនទាន់មានទិន្នន័យនោះ ឬវាបានប្តូរហើយ។ សូមផ្ទុកឡើងវិញ រួចសួរម្តងទៀត។';
+
+  @override
+  String get assistantMissingCustomer => 'អតិថិជនណា?';
+
+  @override
+  String get assistantGreeting =>
+      'សួស្តី! សួរតម្លៃ ឬអ្នកណាជំពាក់ ឬប្រាប់ខ្ញុំថាចង់បន្ថែម កែ ឬលុបអ្វី។';
+
+  @override
+  String get assistantThanks => 'មិនអីទេ។';
+
+  @override
+  String get assistantBye => 'លាសិនហើយ!';
+
+  @override
+  String get assistantHelp =>
+      'ខ្ញុំអាចរកតម្លៃ អ្នកជំពាក់ និងកំណត់ចំណាំ។ ខ្ញុំក៏អាចបន្ថែម កែ ឬលុបទំនិញ អតិថិជន ការជំពាក់ និងកំណត់ចំណាំដែរ។ អ្នកពិនិត្យជាមុន ទើបរក្សាទុក។';
+
+  @override
+  String get assistantShowNotes => 'បង្ហាញកំណត់ចំណាំ';
+
+  @override
+  String get assistantWhichNote => 'កំណត់ចំណាំមួយណា?';
+
+  @override
+  String get assistantNoNote =>
+      'រកមិនឃើញកំណត់ចំណាំអំពីរឿងនោះក្នុងទូរស័ព្ទនេះទេ។';
+
+  @override
+  String assistantDeleted(String what) {
+    return 'បានលុប៖ $what';
+  }
+
+  @override
+  String assistantDeleteCreditsTitle(String name) {
+    return 'លុបការជំពាក់ទាំងនេះរបស់ $name?';
+  }
+
+  @override
+  String assistantAmountFromItems(String amount) {
+    return 'អ្នកបានប្រាប់ $amount ប៉ុន្តែចំនួននេះគិតពីទំនិញ។ សូមកែទំនិញខាងក្រោម។';
+  }
 }

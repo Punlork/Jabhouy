@@ -29,7 +29,7 @@ class _FakeSpeech implements SpeechService {
   }
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop({bool discard = false}) async {}
 }
 
 class _Scope implements ShopScope {

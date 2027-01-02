@@ -1,0 +1,4 @@
+first-word.pcm: a computer voice says one Khmer word, "price" (16 kHz, 16-bit, mono).
+Made with the voice Bopha, https://huggingface.co/sethartykun/kh-tts-bopha, licence CC BY-SA 4.0
+(https://creativecommons.org/licenses/by-sa/4.0/), trained on Google's Khmer speech data, OpenSLR 42.
+Changed: cut to the word, with faint noise added around it. This file has the same licence.

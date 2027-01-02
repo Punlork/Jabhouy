@@ -14,6 +14,8 @@ class AppNavTab {
 /// Bottom tabs with a floating extended button above them on the right.
 /// The active tab is a dark pill; the button's label follows the tab.
 /// A null [actionLabel] hides the button, for a tab with its own input.
+/// A [center] widget, such as the assistant's mic, sits in the middle of
+/// the bar between two equal halves of the tabs.
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
     required this.tabs,
@@ -21,6 +23,7 @@ class AppBottomNav extends StatelessWidget {
     required this.onTabChanged,
     required this.actionLabel,
     this.onAction,
+    this.center,
     super.key,
   });
 
@@ -31,6 +34,9 @@ class AppBottomNav extends StatelessWidget {
 
   /// Null shows the button disabled.
   final VoidCallback? onAction;
+
+  /// Shown in the middle of the bar; null keeps the tabs as they are.
+  final Widget? center;
 
   @override
   Widget build(BuildContext context) {
@@ -59,24 +65,43 @@ class AppBottomNav extends StatelessWidget {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-              child: Row(
-                children: [
-                  for (final (i, tab) in tabs.indexed)
-                    Expanded(
-                      child: _NavButton(
-                        tab: tab,
-                        selected: i == selectedIndex,
-                        onTap: () => onTabChanged(i),
-                      ),
+              child: center == null
+                  ? Row(children: [for (final (i, _) in tabs.indexed) Expanded(child: _button(i))])
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              for (var i = 0; i < tabs.length ~/ 2; i++)
+                                Expanded(child: _button(i)),
+                            ],
+                          ),
+                        ),
+                        center!,
+                        Expanded(
+                          child: Row(
+                            children: [
+                              for (var i = tabs.length ~/ 2; i < tabs.length; i++)
+                                Expanded(child: _button(i)),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                ],
-              ),
             ),
           ),
         ),
       ],
     );
   }
+}
+
+extension on AppBottomNav {
+  Widget _button(int i) => _NavButton(
+    tab: tabs[i],
+    selected: i == selectedIndex,
+    onTap: () => onTabChanged(i),
+  );
 }
 
 class _NavButton extends StatelessWidget {

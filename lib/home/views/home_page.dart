@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jabhouy/app/app.dart';
+import 'package:jabhouy/assistant/assistant.dart';
 import 'package:jabhouy/auth/auth.dart';
 import 'package:jabhouy/credit/credit.dart';
 import 'package:jabhouy/home/home_tabs.dart';
@@ -28,6 +29,9 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin {
   final _searchController = TextEditingController();
   final _isBarcodeScanEnabled = getIt<FeatureFlags>().isEnabled(Feature.barcodeScan);
+  final _assistantUrl = getIt<FeatureFlags>().isEnabled(Feature.assistant)
+      ? AssistantServer.configuredUrl()
+      : null;
   late final List<ScrollController> _scrollControllers;
   int _selectedIndex = 0;
   late final PageController _pageController;
@@ -424,7 +428,12 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
             : null,
         body: _withTabletRail(
           isTablet: isTablet,
-          rail: AppNavRail(tabs: navTabs, selectedIndex: _selectedIndex, onTabChanged: onTabChanged),
+          rail: AppNavRail(
+            tabs: navTabs,
+            selectedIndex: _selectedIndex,
+            onTabChanged: onTabChanged,
+            bottom: _assistantButton(),
+          ),
           content: SafeArea(
             bottom: false,
             child: Column(
@@ -521,8 +530,20 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
                 onTabChanged: onTabChanged,
                 actionLabel: bottomAction?.label,
                 onAction: bottomAction?.onPressed,
+                center: _assistantButton(),
               ),
       ),
+    );
+  }
+
+  /// The mic, in the middle of the bottom bar or at the foot of the tablet
+  /// rail. Hidden when no assistant server is set.
+  Widget? _assistantButton() {
+    final url = _assistantUrl;
+    if (url == null) return null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: AssistantButton(serverUrl: url),
     );
   }
 

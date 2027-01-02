@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_runtime_debugger/flutter_runtime_debugger.dart';
 import 'package:jabhouy/app/app.dart';
+import 'package:jabhouy/app/voice/app_voice_scope.dart';
 import 'package:jabhouy/auth/auth.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
@@ -51,11 +52,7 @@ class _MyApp extends StatelessWidget {
               ],
             );
             return getIt<FeatureFlags>().isEnabled(Feature.voiceInput)
-                ? VoiceScope(
-                    service: DeviceSpeechService(),
-                    language: getIt<VoiceLanguage>(),
-                    child: app,
-                  )
+                ? AppVoiceScope(child: app)
                 : app;
           },
           localizationsDelegates: AppLocalizations.localizationsDelegates,

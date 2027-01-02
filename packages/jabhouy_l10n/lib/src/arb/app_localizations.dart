@@ -1619,11 +1619,59 @@ abstract class AppLocalizations {
   /// **'Listening…'**
   String get voiceListening;
 
+  /// Shown over the wave until the microphone hears
+  ///
+  /// In en, this message translates to:
+  /// **'The microphone is starting. Wait…'**
+  String get voiceStarting;
+
+  /// Shown when the microphone is on but it has been quiet for seconds
+  ///
+  /// In en, this message translates to:
+  /// **'I hear almost nothing. Talk closer to the phone.'**
+  String get voiceTooQuiet;
+
+  /// Shown while the words are written after stop
+  ///
+  /// In en, this message translates to:
+  /// **'Writing…'**
+  String get voiceWriting;
+
+  /// Shown when the recording gave no words
+  ///
+  /// In en, this message translates to:
+  /// **'No words found. Play it to check your microphone.'**
+  String get voiceNoWords;
+
+  /// Button: plays what the microphone recorded
+  ///
+  /// In en, this message translates to:
+  /// **'Hear myself'**
+  String get voiceHearMyself;
+
+  /// Row in the settings, and the title of its sheet: the speech model on the phone
+  ///
+  /// In en, this message translates to:
+  /// **'Khmer voice typing'**
+  String get voiceModel;
+
+  /// Asked at the first tap on a mic, and in the settings
+  ///
+  /// In en, this message translates to:
+  /// **'Download it once, and the phone writes down Khmer speech without internet.'**
+  String get voiceModelAbout;
+
   /// Shown when the phone has no speech engine or the microphone is refused
   ///
   /// In en, this message translates to:
   /// **'Voice input is not available on this phone'**
   String get voiceUnavailable;
+
+  /// What was said was lost before it became words
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t turn that into words. Try again.'**
+  String get voiceNotSent;
 
   /// Voice input sheet: the phone's speech engine has not got the picked language (often Khmer)
   ///
@@ -2656,6 +2704,372 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit note'**
   String get notebookEditTitle;
+
+  /// Name of the assistant: sheet title and the centre button's label for screen readers
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Jabhouy'**
+  String get assistantTitle;
+
+  /// Hint in the assistant's text field
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a price or who owes…'**
+  String get assistantHint;
+
+  /// Example chip in the assistant
+  ///
+  /// In en, this message translates to:
+  /// **'How much is a case of water?'**
+  String get assistantExamplePrice;
+
+  /// Example chip in the assistant; Dara is a sample name
+  ///
+  /// In en, this message translates to:
+  /// **'How much does Dara owe?'**
+  String get assistantExampleOwes;
+
+  /// Example chip in the assistant
+  ///
+  /// In en, this message translates to:
+  /// **'Who still owes?'**
+  String get assistantExampleUnpaid;
+
+  /// Send button of the assistant
+  ///
+  /// In en, this message translates to:
+  /// **'Ask'**
+  String get assistantAsk;
+
+  /// While the assistant works out an answer
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking…'**
+  String get assistantThinking;
+
+  /// Balance answer when nothing is unpaid
+  ///
+  /// In en, this message translates to:
+  /// **'{name} owes nothing'**
+  String assistantOwesNothing(Object name);
+
+  /// Under a balance: the date of the oldest unpaid credit
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest unpaid: {date}'**
+  String assistantOldest(Object date);
+
+  /// Unpaid list answer when it is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody owes anything'**
+  String get assistantNobodyOwes;
+
+  /// When two customers match the name said
+  ///
+  /// In en, this message translates to:
+  /// **'Which {name}?'**
+  String assistantWhichCustomer(Object name);
+
+  /// When the item said is not in the price list
+  ///
+  /// In en, this message translates to:
+  /// **'No item called {name}.'**
+  String assistantNoItem(Object name);
+
+  /// When the customer said is not in the list
+  ///
+  /// In en, this message translates to:
+  /// **'No customer called {name}.'**
+  String assistantNoCustomer(Object name);
+
+  /// When the assistant's reply cannot be used
+  ///
+  /// In en, this message translates to:
+  /// **'I didn\'t catch that. Try again.'**
+  String get assistantDidntCatch;
+
+  /// When the assistant server fails
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Jabhouy couldn\'t answer. Try again.'**
+  String get assistantFailed;
+
+  /// The assistant's computer did not answer
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach Ask Jabhouy. Check that the computer and Tailscale are on, then try again.'**
+  String get assistantServerOff;
+
+  /// The assistant refused an old sign-in
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again, then ask.'**
+  String get assistantSignInAgain;
+
+  /// The assistant's question limit was reached
+  ///
+  /// In en, this message translates to:
+  /// **'Too many questions. Wait a little, then ask again.'**
+  String get assistantTooMany;
+
+  /// The item is not sold in the unit asked for; its other units follow
+  ///
+  /// In en, this message translates to:
+  /// **'No price for that unit. Its other prices:'**
+  String get assistantNoUnit;
+
+  /// Several items match
+  ///
+  /// In en, this message translates to:
+  /// **'Which item?'**
+  String get assistantWhichItem;
+
+  /// The item has several units
+  ///
+  /// In en, this message translates to:
+  /// **'Which unit of {name}?'**
+  String assistantWhichUnit(String name);
+
+  /// The customer has several unpaid credits
+  ///
+  /// In en, this message translates to:
+  /// **'Which of {name}\'s credits?'**
+  String assistantWhichCredit(String name);
+
+  /// Chip that picks every credit
+  ///
+  /// In en, this message translates to:
+  /// **'All of them'**
+  String get assistantAllCredits;
+
+  /// A note was asked for, but not its words
+  ///
+  /// In en, this message translates to:
+  /// **'What should the note say?'**
+  String get assistantMissingNote;
+
+  /// Chip that picks the seller's own computer to write down speech, next to a chip called Google
+  ///
+  /// In en, this message translates to:
+  /// **'My computer'**
+  String get assistantMicComputer;
+
+  /// How long the words took after stop
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String assistantMicTook(String seconds);
+
+  /// A speech model that works without internet has to be downloaded first
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is not on this phone yet.'**
+  String assistantMicMissing(String name);
+
+  /// No description provided for @assistantMicDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download {megabytes} MB'**
+  String assistantMicDownload(int megabytes);
+
+  /// It goes on where it stopped
+  ///
+  /// In en, this message translates to:
+  /// **'The download stopped. Try again to go on.'**
+  String get assistantMicDownloadFailed;
+
+  /// Button, and the question before a downloaded speech model is deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from this phone ({megabytes} MB)'**
+  String assistantMicRemove(String name, int megabytes);
+
+  /// The recording did not reach the seller's computer, or it could not write it down
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t turn that into words. Check that the computer and Tailscale are on, then try again.'**
+  String get assistantMicComputerFailed;
+
+  /// A price is needed to add or change an item
+  ///
+  /// In en, this message translates to:
+  /// **'What price?'**
+  String get assistantMissingPrice;
+
+  /// A credit needs an amount or items
+  ///
+  /// In en, this message translates to:
+  /// **'How much, or which items?'**
+  String get assistantMissingAmount;
+
+  /// The customer said is new
+  ///
+  /// In en, this message translates to:
+  /// **'That customer isn\'t in your list yet. Add them in Credit first.'**
+  String get assistantUnknownCustomer;
+
+  /// The request is not offered, such as deleting
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Jabhouy can\'t do that. It can look up prices and who owes, and fill in a credit, a payment, a note, an item or a customer for you to check.'**
+  String get assistantNotOffered;
+
+  /// The question was about another shop
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Jabhouy only knows your own shop, so it can\'t answer about another one.'**
+  String get assistantOtherShop;
+
+  /// A viewer asked for a change
+  ///
+  /// In en, this message translates to:
+  /// **'Your role can only look things up.'**
+  String get assistantViewerOnly;
+
+  /// Above a form the assistant filled in
+  ///
+  /// In en, this message translates to:
+  /// **'Filled in by Ask Jabhouy. Check it before you save.'**
+  String get assistantFilledIn;
+
+  /// Items the assistant could not match
+  ///
+  /// In en, this message translates to:
+  /// **'Not added, please choose: {items}'**
+  String assistantNotAdded(String items);
+
+  /// Above a credit form without a customer
+  ///
+  /// In en, this message translates to:
+  /// **'{name} isn\'t in your customers. Choose or add them.'**
+  String assistantChooseCustomer(String name);
+
+  /// A price for a unit the item did not have
+  ///
+  /// In en, this message translates to:
+  /// **'New unit: {unit}'**
+  String assistantNewUnit(String unit);
+
+  /// Opens the filled-in form
+  ///
+  /// In en, this message translates to:
+  /// **'Check and save'**
+  String get assistantOpenForm;
+
+  /// An old price and the new one filled in
+  ///
+  /// In en, this message translates to:
+  /// **'{what}: {before} → {after}'**
+  String assistantPriceChange(String what, String before, String after);
+
+  /// The form was closed without saving
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was saved.'**
+  String get assistantNothingSaved;
+
+  /// After saving a filled-in form
+  ///
+  /// In en, this message translates to:
+  /// **'Saved: {what}'**
+  String assistantSaved(String what);
+
+  /// The change was reversed
+  ///
+  /// In en, this message translates to:
+  /// **'Undone.'**
+  String get assistantUndone;
+
+  /// Undo refused because the record changed since
+  ///
+  /// In en, this message translates to:
+  /// **'This was changed again after you saved it, so Undo is too late.'**
+  String get assistantUndoTooLate;
+
+  /// Title of the sheet that confirms a payment
+  ///
+  /// In en, this message translates to:
+  /// **'{name} paid these?'**
+  String assistantMarkPaidTitle(String name);
+
+  /// Sum of the credits in the payment sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Total: {amount}'**
+  String assistantTotal(String amount);
+
+  /// The proposed change is about a record the phone cannot find
+  ///
+  /// In en, this message translates to:
+  /// **'This phone doesn\'t have that record yet, or it already changed. Refresh, then ask again.'**
+  String get assistantNotOnPhone;
+
+  /// Asks for the customer a request left out
+  ///
+  /// In en, this message translates to:
+  /// **'Which customer?'**
+  String get assistantMissingCustomer;
+
+  /// Reply to a greeting
+  ///
+  /// In en, this message translates to:
+  /// **'Hello! Ask me a price or who owes, or tell me what to add, change or delete.'**
+  String get assistantGreeting;
+
+  /// Reply to thanks
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re welcome.'**
+  String get assistantThanks;
+
+  /// Reply to goodbye
+  ///
+  /// In en, this message translates to:
+  /// **'Goodbye!'**
+  String get assistantBye;
+
+  /// What the assistant can do
+  ///
+  /// In en, this message translates to:
+  /// **'I can look up prices, who owes and your notes. I can also add, change or delete items, customers, credits and notes. You check everything before it is saved.'**
+  String get assistantHelp;
+
+  /// Opens the notes that were found
+  ///
+  /// In en, this message translates to:
+  /// **'Show notes'**
+  String get assistantShowNotes;
+
+  /// Title when several notes fit
+  ///
+  /// In en, this message translates to:
+  /// **'Which note?'**
+  String get assistantWhichNote;
+
+  /// No note fits what was said
+  ///
+  /// In en, this message translates to:
+  /// **'No note about that on this phone.'**
+  String get assistantNoNote;
+
+  /// What was deleted after the seller confirmed
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted: {what}'**
+  String assistantDeleted(String what);
+
+  /// Title above the credits about to be deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Delete these credits of {name}?'**
+  String assistantDeleteCreditsTitle(String name);
+
+  /// A credit with items has no typed amount
+  ///
+  /// In en, this message translates to:
+  /// **'You said {amount}, but this amount is the sum of its items. Change the items below.'**
+  String assistantAmountFromItems(String amount);
 }
 
 class _AppLocalizationsDelegate

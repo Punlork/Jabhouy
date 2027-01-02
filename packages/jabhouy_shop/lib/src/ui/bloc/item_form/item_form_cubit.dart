@@ -21,6 +21,9 @@ class ItemFormCubit extends Cubit<ItemFormState> {
   /// The Item being edited; null when adding.
   final Item? existing;
 
+  /// The Item as stored, once [save] worked.
+  Item? saved;
+
   /// Set once the user picks a category, so the name stops suggesting one.
   bool _categoryPicked = false;
   String? _warnedName;
@@ -111,7 +114,9 @@ class ItemFormCubit extends Cubit<ItemFormState> {
     }
 
     emit(state.copyWith(status: ItemFormStatus.saving, problems: const {}));
-    await _repository.saveItem(draft.toItem());
+    final item = draft.toItem();
+    await _repository.saveItem(item);
+    saved = item;
     emit(state.copyWith(status: ItemFormStatus.saved));
   }
 

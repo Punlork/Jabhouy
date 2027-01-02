@@ -1,0 +1,20 @@
+[package]
+name = "tiny-voice"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+# build.sh puts TinyASR's own source there, at the version it names.
+[dependencies]
+tinyasr = { path = "target/tinyasr" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+# Not "abort": lib.rs catches a panic, or it would close the app.
+panic = "unwind"
+strip = true

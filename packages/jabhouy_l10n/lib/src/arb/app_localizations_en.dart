@@ -831,7 +831,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceListening => 'Listening…';
 
   @override
+  String get voiceStarting => 'The microphone is starting. Wait…';
+
+  @override
+  String get voiceTooQuiet =>
+      'I hear almost nothing. Talk closer to the phone.';
+
+  @override
+  String get voiceWriting => 'Writing…';
+
+  @override
+  String get voiceNoWords =>
+      'No words found. Play it to check your microphone.';
+
+  @override
+  String get voiceHearMyself => 'Hear myself';
+
+  @override
+  String get voiceModel => 'Khmer voice typing';
+
+  @override
+  String get voiceModelAbout =>
+      'Download it once, and the phone writes down Khmer speech without internet.';
+
+  @override
   String get voiceUnavailable => 'Voice input is not available on this phone';
+
+  @override
+  String get voiceNotSent => 'Couldn\'t turn that into words. Try again.';
 
   @override
   String get voiceLanguageMissing =>
@@ -1401,4 +1428,241 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notebookEditTitle => 'Edit note';
+
+  @override
+  String get assistantTitle => 'Ask Jabhouy';
+
+  @override
+  String get assistantHint => 'Ask a price or who owes…';
+
+  @override
+  String get assistantExamplePrice => 'How much is a case of water?';
+
+  @override
+  String get assistantExampleOwes => 'How much does Dara owe?';
+
+  @override
+  String get assistantExampleUnpaid => 'Who still owes?';
+
+  @override
+  String get assistantAsk => 'Ask';
+
+  @override
+  String get assistantThinking => 'Thinking…';
+
+  @override
+  String assistantOwesNothing(Object name) {
+    return '$name owes nothing';
+  }
+
+  @override
+  String assistantOldest(Object date) {
+    return 'Oldest unpaid: $date';
+  }
+
+  @override
+  String get assistantNobodyOwes => 'Nobody owes anything';
+
+  @override
+  String assistantWhichCustomer(Object name) {
+    return 'Which $name?';
+  }
+
+  @override
+  String assistantNoItem(Object name) {
+    return 'No item called $name.';
+  }
+
+  @override
+  String assistantNoCustomer(Object name) {
+    return 'No customer called $name.';
+  }
+
+  @override
+  String get assistantDidntCatch => 'I didn\'t catch that. Try again.';
+
+  @override
+  String get assistantFailed => 'Ask Jabhouy couldn\'t answer. Try again.';
+
+  @override
+  String get assistantServerOff =>
+      'Can\'t reach Ask Jabhouy. Check that the computer and Tailscale are on, then try again.';
+
+  @override
+  String get assistantSignInAgain => 'Sign in again, then ask.';
+
+  @override
+  String get assistantTooMany =>
+      'Too many questions. Wait a little, then ask again.';
+
+  @override
+  String get assistantNoUnit => 'No price for that unit. Its other prices:';
+
+  @override
+  String get assistantWhichItem => 'Which item?';
+
+  @override
+  String assistantWhichUnit(String name) {
+    return 'Which unit of $name?';
+  }
+
+  @override
+  String assistantWhichCredit(String name) {
+    return 'Which of $name\'s credits?';
+  }
+
+  @override
+  String get assistantAllCredits => 'All of them';
+
+  @override
+  String get assistantMissingNote => 'What should the note say?';
+
+  @override
+  String get assistantMicComputer => 'My computer';
+
+  @override
+  String assistantMicTook(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String assistantMicMissing(String name) {
+    return '$name is not on this phone yet.';
+  }
+
+  @override
+  String assistantMicDownload(int megabytes) {
+    return 'Download $megabytes MB';
+  }
+
+  @override
+  String get assistantMicDownloadFailed =>
+      'The download stopped. Try again to go on.';
+
+  @override
+  String assistantMicRemove(String name, int megabytes) {
+    return 'Remove $name from this phone ($megabytes MB)';
+  }
+
+  @override
+  String get assistantMicComputerFailed =>
+      'Couldn\'t turn that into words. Check that the computer and Tailscale are on, then try again.';
+
+  @override
+  String get assistantMissingPrice => 'What price?';
+
+  @override
+  String get assistantMissingAmount => 'How much, or which items?';
+
+  @override
+  String get assistantUnknownCustomer =>
+      'That customer isn\'t in your list yet. Add them in Credit first.';
+
+  @override
+  String get assistantNotOffered =>
+      'Ask Jabhouy can\'t do that. It can look up prices and who owes, and fill in a credit, a payment, a note, an item or a customer for you to check.';
+
+  @override
+  String get assistantOtherShop =>
+      'Ask Jabhouy only knows your own shop, so it can\'t answer about another one.';
+
+  @override
+  String get assistantViewerOnly => 'Your role can only look things up.';
+
+  @override
+  String get assistantFilledIn =>
+      'Filled in by Ask Jabhouy. Check it before you save.';
+
+  @override
+  String assistantNotAdded(String items) {
+    return 'Not added, please choose: $items';
+  }
+
+  @override
+  String assistantChooseCustomer(String name) {
+    return '$name isn\'t in your customers. Choose or add them.';
+  }
+
+  @override
+  String assistantNewUnit(String unit) {
+    return 'New unit: $unit';
+  }
+
+  @override
+  String get assistantOpenForm => 'Check and save';
+
+  @override
+  String assistantPriceChange(String what, String before, String after) {
+    return '$what: $before → $after';
+  }
+
+  @override
+  String get assistantNothingSaved => 'Nothing was saved.';
+
+  @override
+  String assistantSaved(String what) {
+    return 'Saved: $what';
+  }
+
+  @override
+  String get assistantUndone => 'Undone.';
+
+  @override
+  String get assistantUndoTooLate =>
+      'This was changed again after you saved it, so Undo is too late.';
+
+  @override
+  String assistantMarkPaidTitle(String name) {
+    return '$name paid these?';
+  }
+
+  @override
+  String assistantTotal(String amount) {
+    return 'Total: $amount';
+  }
+
+  @override
+  String get assistantNotOnPhone =>
+      'This phone doesn\'t have that record yet, or it already changed. Refresh, then ask again.';
+
+  @override
+  String get assistantMissingCustomer => 'Which customer?';
+
+  @override
+  String get assistantGreeting =>
+      'Hello! Ask me a price or who owes, or tell me what to add, change or delete.';
+
+  @override
+  String get assistantThanks => 'You\'re welcome.';
+
+  @override
+  String get assistantBye => 'Goodbye!';
+
+  @override
+  String get assistantHelp =>
+      'I can look up prices, who owes and your notes. I can also add, change or delete items, customers, credits and notes. You check everything before it is saved.';
+
+  @override
+  String get assistantShowNotes => 'Show notes';
+
+  @override
+  String get assistantWhichNote => 'Which note?';
+
+  @override
+  String get assistantNoNote => 'No note about that on this phone.';
+
+  @override
+  String assistantDeleted(String what) {
+    return 'Deleted: $what';
+  }
+
+  @override
+  String assistantDeleteCreditsTitle(String name) {
+    return 'Delete these credits of $name?';
+  }
+
+  @override
+  String assistantAmountFromItems(String amount) {
+    return 'You said $amount, but this amount is the sum of its items. Change the items below.';
+  }
 }

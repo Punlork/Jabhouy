@@ -1070,9 +1070,41 @@
   "@voiceListening": {
     "description": "Shown while voice input listens"
   },
+  "voiceStarting": "The microphone is starting. Wait…",
+  "@voiceStarting": {
+    "description": "Shown over the wave until the microphone hears"
+  },
+  "voiceTooQuiet": "I hear almost nothing. Talk closer to the phone.",
+  "@voiceTooQuiet": {
+    "description": "Shown when the microphone is on but it has been quiet for seconds"
+  },
+  "voiceWriting": "Writing…",
+  "@voiceWriting": {
+    "description": "Shown while the words are written after stop"
+  },
+  "voiceNoWords": "No words found. Play it to check your microphone.",
+  "@voiceNoWords": {
+    "description": "Shown when the recording gave no words"
+  },
+  "voiceHearMyself": "Hear myself",
+  "@voiceHearMyself": {
+    "description": "Button: plays what the microphone recorded"
+  },
+  "voiceModel": "Khmer voice typing",
+  "@voiceModel": {
+    "description": "Row in the settings, and the title of its sheet: the speech model on the phone"
+  },
+  "voiceModelAbout": "Download it once, and the phone writes down Khmer speech without internet.",
+  "@voiceModelAbout": {
+    "description": "Asked at the first tap on a mic, and in the settings"
+  },
   "voiceUnavailable": "Voice input is not available on this phone",
   "@voiceUnavailable": {
     "description": "Shown when the phone has no speech engine or the microphone is refused"
+  },
+  "voiceNotSent": "Couldn't turn that into words. Try again.",
+  "@voiceNotSent": {
+    "description": "What was said was lost before it became words"
   },
   "voiceLanguageMissing": "This phone can't listen in this language. Tap the other language.",
   "@voiceLanguageMissing": {
@@ -1833,5 +1865,352 @@
   "notebookEditTitle": "Edit note",
   "@notebookEditTitle": {
     "description": "Title of the window that changes a note's words."
+  },
+  "assistantTitle": "Ask Jabhouy",
+  "@assistantTitle": {
+    "description": "Name of the assistant: sheet title and the centre button's label for screen readers"
+  },
+  "assistantHint": "Ask a price or who owes…",
+  "@assistantHint": {
+    "description": "Hint in the assistant's text field"
+  },
+  "assistantExamplePrice": "How much is a case of water?",
+  "@assistantExamplePrice": {
+    "description": "Example chip in the assistant"
+  },
+  "assistantExampleOwes": "How much does Dara owe?",
+  "@assistantExampleOwes": {
+    "description": "Example chip in the assistant; Dara is a sample name"
+  },
+  "assistantExampleUnpaid": "Who still owes?",
+  "@assistantExampleUnpaid": {
+    "description": "Example chip in the assistant"
+  },
+  "assistantAsk": "Ask",
+  "@assistantAsk": {
+    "description": "Send button of the assistant"
+  },
+  "assistantThinking": "Thinking…",
+  "@assistantThinking": {
+    "description": "While the assistant works out an answer"
+  },
+  "assistantOwesNothing": "{name} owes nothing",
+  "@assistantOwesNothing": {
+    "description": "Balance answer when nothing is unpaid",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantOldest": "Oldest unpaid: {date}",
+  "@assistantOldest": {
+    "description": "Under a balance: the date of the oldest unpaid credit",
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "assistantNobodyOwes": "Nobody owes anything",
+  "@assistantNobodyOwes": {
+    "description": "Unpaid list answer when it is empty"
+  },
+  "assistantWhichCustomer": "Which {name}?",
+  "@assistantWhichCustomer": {
+    "description": "When two customers match the name said",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantNoItem": "No item called {name}.",
+  "@assistantNoItem": {
+    "description": "When the item said is not in the price list",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantNoCustomer": "No customer called {name}.",
+  "@assistantNoCustomer": {
+    "description": "When the customer said is not in the list",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantDidntCatch": "I didn't catch that. Try again.",
+  "@assistantDidntCatch": {
+    "description": "When the assistant's reply cannot be used"
+  },
+  "assistantFailed": "Ask Jabhouy couldn't answer. Try again.",
+  "@assistantFailed": {
+    "description": "When the assistant server fails"
+  },
+  "assistantServerOff": "Can't reach Ask Jabhouy. Check that the computer and Tailscale are on, then try again.",
+  "@assistantServerOff": {
+    "description": "The assistant's computer did not answer"
+  },
+  "assistantSignInAgain": "Sign in again, then ask.",
+  "@assistantSignInAgain": {
+    "description": "The assistant refused an old sign-in"
+  },
+  "assistantTooMany": "Too many questions. Wait a little, then ask again.",
+  "@assistantTooMany": {
+    "description": "The assistant's question limit was reached"
+  },
+  "assistantNoUnit": "No price for that unit. Its other prices:",
+  "@assistantNoUnit": {
+    "description": "The item is not sold in the unit asked for; its other units follow"
+  },
+  "assistantWhichItem": "Which item?",
+  "@assistantWhichItem": {
+    "description": "Several items match"
+  },
+  "assistantWhichUnit": "Which unit of {name}?",
+  "@assistantWhichUnit": {
+    "description": "The item has several units",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantWhichCredit": "Which of {name}'s credits?",
+  "@assistantWhichCredit": {
+    "description": "The customer has several unpaid credits",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantAllCredits": "All of them",
+  "@assistantAllCredits": {
+    "description": "Chip that picks every credit"
+  },
+  "assistantMissingNote": "What should the note say?",
+  "@assistantMissingNote": {
+    "description": "A note was asked for, but not its words"
+  },
+  "assistantMicComputer": "My computer",
+  "@assistantMicComputer": {
+    "description": "Chip that picks the seller's own computer to write down speech, next to a chip called Google"
+  },
+  "assistantMicTook": "{seconds} s",
+  "@assistantMicTook": {
+    "description": "How long the words took after stop",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantMicMissing": "{name} is not on this phone yet.",
+  "@assistantMicMissing": {
+    "description": "A speech model that works without internet has to be downloaded first",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantMicDownload": "Download {megabytes} MB",
+  "@assistantMicDownload": {
+    "placeholders": {
+      "megabytes": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantMicDownloadFailed": "The download stopped. Try again to go on.",
+  "@assistantMicDownloadFailed": {
+    "description": "It goes on where it stopped"
+  },
+  "assistantMicRemove": "Remove {name} from this phone ({megabytes} MB)",
+  "@assistantMicRemove": {
+    "description": "Button, and the question before a downloaded speech model is deleted",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "megabytes": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantMicComputerFailed": "Couldn't turn that into words. Check that the computer and Tailscale are on, then try again.",
+  "@assistantMicComputerFailed": {
+    "description": "The recording did not reach the seller's computer, or it could not write it down"
+  },
+  "assistantMissingPrice": "What price?",
+  "@assistantMissingPrice": {
+    "description": "A price is needed to add or change an item"
+  },
+  "assistantMissingAmount": "How much, or which items?",
+  "@assistantMissingAmount": {
+    "description": "A credit needs an amount or items"
+  },
+  "assistantUnknownCustomer": "That customer isn't in your list yet. Add them in Credit first.",
+  "@assistantUnknownCustomer": {
+    "description": "The customer said is new"
+  },
+  "assistantNotOffered": "Ask Jabhouy can't do that. It can look up prices and who owes, and fill in a credit, a payment, a note, an item or a customer for you to check.",
+  "@assistantNotOffered": {
+    "description": "The request is not offered, such as deleting"
+  },
+  "assistantOtherShop": "Ask Jabhouy only knows your own shop, so it can't answer about another one.",
+  "@assistantOtherShop": {
+    "description": "The question was about another shop"
+  },
+  "assistantViewerOnly": "Your role can only look things up.",
+  "@assistantViewerOnly": {
+    "description": "A viewer asked for a change"
+  },
+  "assistantFilledIn": "Filled in by Ask Jabhouy. Check it before you save.",
+  "@assistantFilledIn": {
+    "description": "Above a form the assistant filled in"
+  },
+  "assistantNotAdded": "Not added, please choose: {items}",
+  "@assistantNotAdded": {
+    "description": "Items the assistant could not match",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantChooseCustomer": "{name} isn't in your customers. Choose or add them.",
+  "@assistantChooseCustomer": {
+    "description": "Above a credit form without a customer",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantNewUnit": "New unit: {unit}",
+  "@assistantNewUnit": {
+    "description": "A price for a unit the item did not have",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantOpenForm": "Check and save",
+  "@assistantOpenForm": {
+    "description": "Opens the filled-in form"
+  },
+  "assistantPriceChange": "{what}: {before} → {after}",
+  "@assistantPriceChange": {
+    "description": "An old price and the new one filled in",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantNothingSaved": "Nothing was saved.",
+  "@assistantNothingSaved": {
+    "description": "The form was closed without saving"
+  },
+  "assistantSaved": "Saved: {what}",
+  "@assistantSaved": {
+    "description": "After saving a filled-in form",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantUndone": "Undone.",
+  "@assistantUndone": {
+    "description": "The change was reversed"
+  },
+  "assistantUndoTooLate": "This was changed again after you saved it, so Undo is too late.",
+  "@assistantUndoTooLate": {
+    "description": "Undo refused because the record changed since"
+  },
+  "assistantMarkPaidTitle": "{name} paid these?",
+  "@assistantMarkPaidTitle": {
+    "description": "Title of the sheet that confirms a payment",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantTotal": "Total: {amount}",
+  "@assistantTotal": {
+    "description": "Sum of the credits in the payment sheet",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantNotOnPhone": "This phone doesn't have that record yet, or it already changed. Refresh, then ask again.",
+  "@assistantNotOnPhone": {
+    "description": "The proposed change is about a record the phone cannot find"
+  },
+  "assistantMissingCustomer": "Which customer?",
+  "@assistantMissingCustomer": {
+    "description": "Asks for the customer a request left out"
+  },
+  "assistantGreeting": "Hello! Ask me a price or who owes, or tell me what to add, change or delete.",
+  "@assistantGreeting": {
+    "description": "Reply to a greeting"
+  },
+  "assistantThanks": "You're welcome.",
+  "@assistantThanks": {
+    "description": "Reply to thanks"
+  },
+  "assistantBye": "Goodbye!",
+  "@assistantBye": {
+    "description": "Reply to goodbye"
+  },
+  "assistantHelp": "I can look up prices, who owes and your notes. I can also add, change or delete items, customers, credits and notes. You check everything before it is saved.",
+  "@assistantHelp": {
+    "description": "What the assistant can do"
+  },
+  "assistantShowNotes": "Show notes",
+  "@assistantShowNotes": {
+    "description": "Opens the notes that were found"
+  },
+  "assistantWhichNote": "Which note?",
+  "@assistantWhichNote": {
+    "description": "Title when several notes fit"
+  },
+  "assistantNoNote": "No note about that on this phone.",
+  "@assistantNoNote": {
+    "description": "No note fits what was said"
+  },
+  "assistantDeleted": "Deleted: {what}",
+  "@assistantDeleted": {
+    "description": "What was deleted after the seller confirmed",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantDeleteCreditsTitle": "Delete these credits of {name}?",
+  "@assistantDeleteCreditsTitle": {
+    "description": "Title above the credits about to be deleted",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantAmountFromItems": "You said {amount}, but this amount is the sum of its items. Change the items below.",
+  "@assistantAmountFromItems": {
+    "description": "A credit with items has no typed amount",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }

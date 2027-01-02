@@ -34,7 +34,31 @@ abstract interface class SpeechService {
     void Function()? onPhraseDone,
   });
 
-  Future<void> stop();
+  /// Completes once the last words, if any are still to come, went to
+  /// `onText`. Throws an [Exception] when they were lost on the way. With
+  /// [discard] nothing more is wanted.
+  Future<void> stop({bool discard = false});
+}
+
+/// One that can already listen from the finger's touch, before the tap: people
+/// start to talk at once.
+abstract interface class EarlySpeechService implements SpeechService {
+  /// A finger is on the button. Nothing is heard of it until [start].
+  void touch();
+
+  /// It was no tap.
+  void untouch();
+}
+
+/// One that kept the sound, so the seller can hear what the mic heard.
+abstract interface class ReplaySpeechService implements SpeechService {
+  /// Whether the last listen kept its sound.
+  bool get hasSound;
+
+  /// Plays the last recording; completes when it is over, or [quiet].
+  Future<void> play();
+
+  Future<void> quiet();
 }
 
 /// The phone's own speech engine.
@@ -121,7 +145,7 @@ final class DeviceSpeechService implements SpeechService {
   }
 
   @override
-  Future<void> stop() async {
+  Future<void> stop({bool discard = false}) async {
     // The caller is done with this listen: no stop report for it.
     _current?.end(notify: false);
     await _speech.stop();

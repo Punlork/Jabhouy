@@ -55,6 +55,7 @@ class NoteWritePage extends StatefulWidget {
     this.kinds = false,
     this.pickCustomer,
     this.editing,
+    this.words,
     super.key,
   });
 
@@ -70,6 +71,9 @@ class NoteWritePage extends StatefulWidget {
   /// The note being changed; null writes a new one.
   final NotebookEntry? editing;
 
+  /// New words for [editing], filled in but not saved.
+  final String? words;
+
   @override
   State<NoteWritePage> createState() => _NoteWritePageState();
 }
@@ -78,7 +82,7 @@ class _NoteWritePageState extends State<NoteWritePage> {
   late final NotebookCubit _cubit = context.read<NotebookCubit>();
   late final NotebookEntry? _editing = widget.editing;
   late final _text = TextEditingController(
-    text: _editing?.body ?? _cubit.draft,
+    text: _editing == null ? _cubit.draft : widget.words ?? _editing.body,
   );
   final _focus = FocusNode();
   bool _saving = false;

@@ -41,17 +41,33 @@ class CurrentShop extends ChangeNotifier implements ShopScope {
 
   /// Asks the server which Shops the user is in. Keeps the remembered
   /// Shop if the user is still in it, else picks the first. Offline, falls
-  /// back to what was cached.
+  /// back to what was cached. Notifies when the Shop, role or list changed:
+  /// Home is built during sign-in, keyed on the Shop, and must hear it.
   Future<void> load(String userId) async {
     _userId = userId;
     final prefs = await SharedPreferences.getInstance();
+    final answer = await _api.shops(userId);
+    // Signed out, or someone else signed in, while waiting: not ours to apply.
+    if (_userId != userId) return;
+    // Only read the Shop once the answer is here: the user may have switched
+    // while it was on its way, and that choice wins.
+    final before = (_shop?.id, _shop?.role, _shops.length);
+    await _apply(answer, prefs);
+    if ((_shop?.id, _shop?.role, _shops.length) != before) notifyListeners();
+  }
+
+  Future<void> _apply(
+    Result<List<ShopMembership>> answer,
+    SharedPreferences prefs,
+  ) async {
     final cached = _read(prefs);
-    switch (await _api.shops(userId)) {
+    final currentId = _shop?.id ?? cached?.$1;
+    switch (answer) {
       case Ok(:final value) when value.isNotEmpty:
         _shops = value;
-        // The remembered Shop if still in it; after a removal, the user's own.
+        // The current Shop if still in it; after a removal, the user's own.
         _shop = value.firstWhere(
-          (s) => s.id == cached?.$1,
+          (s) => s.id == currentId,
           orElse: () => value.firstWhere(
             (s) => s.role == MemberRole.owner,
             orElse: () => value.first,
@@ -61,7 +77,7 @@ class CurrentShop extends ChangeNotifier implements ShopScope {
       case _:
         if (cached != null) {
           _shops = cached.$2;
-          _shop = _shops.firstWhere((s) => s.id == cached.$1);
+          _shop = _shops.firstWhere((s) => s.id == currentId);
         }
     }
   }
@@ -70,9 +86,7 @@ class CurrentShop extends ChangeNotifier implements ShopScope {
   Future<void> refresh() async {
     final userId = _userId;
     if (userId == null) return;
-    final before = (_shop?.id, _shop?.role, _shops.length);
     await load(userId);
-    if ((_shop?.id, _shop?.role, _shops.length) != before) notifyListeners();
   }
 
   /// Works in [shopId] from now on; it must be one of [shops].
