@@ -5,6 +5,7 @@ import 'package:jabhouy/notebook/models/notebook_entry.dart';
 import 'package:jabhouy/notebook/ui/bloc/notebook_cubit.dart';
 import 'package:jabhouy/notebook/ui/views/note_write_page.dart';
 import 'package:jabhouy/notebook/ui/widgets/notebook_paper.dart';
+import 'package:jabhouy/notebook/ui/widgets/notebook_ruler.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
@@ -80,7 +81,7 @@ class NotebookView extends StatelessWidget {
                 ),
               Expanded(
                 child: _Pages(
-                  pages: state.pages,
+                  entries: state.entries,
                   today: dateOnly(clock()),
                   narrowed: state.narrowed,
                   kinds: kinds,
@@ -107,18 +108,19 @@ class NotebookView extends StatelessWidget {
   }
 }
 
-/// The paper pages side by side. Opens on the newest; when a new page is
-/// added while the newest is showing, it follows, like turning the page.
+/// The paper pages side by side, each holding what fits the screen. Opens on
+/// the newest; when a new page is added while the newest is showing, it
+/// follows, like turning the page.
 class _Pages extends StatefulWidget {
   const _Pages({
-    required this.pages,
+    required this.entries,
     required this.today,
     required this.narrowed,
     required this.kinds,
     this.pickCustomer,
   });
 
-  final List<NotebookPage> pages;
+  final List<NotebookEntry> entries;
   final DateTime today;
   final bool narrowed;
   final bool kinds;
@@ -129,42 +131,102 @@ class _Pages extends StatefulWidget {
 }
 
 class _PagesState extends State<_Pages> {
-  late final PageController _controller = PageController(initialPage: _last);
+  // Room on the left for the stacked page edges.
+  static const _around = EdgeInsets.fromLTRB(22, 8, 16, 8);
 
-  int get _last => widget.pages.length - 1;
+  /// Made with the first pages, to open on the last of them.
+  PageController? _controller;
+  List<NotebookPage> _pages = const [];
+  List<NotebookEntry>? _laidOut;
+  Size? _size;
+  NotebookRuler? _ruler;
 
-  @override
-  void didUpdateWidget(_Pages old) {
-    super.didUpdateWidget(old);
-    if (!_controller.hasClients) return;
-    final showing = _controller.page?.round() ?? 0;
-    final wasOnNewest = showing >= old.pages.length - 1;
-    // A new page while on the newest, or a chip that left fewer pages.
-    if ((widget.pages.length != old.pages.length && wasOnNewest) ||
-        showing > _last) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_controller.hasClients) _controller.jumpToPage(_last);
-      });
+  int get _last => _pages.length - 1;
+  int get _showing => (_controller!.page?.round() ?? _last).clamp(0, _last);
+
+  /// The whole screen's room. The keyboard (search) covers the foot of the
+  /// page instead of shrinking it, or every letter would move the notes.
+  Size _roomFor(BoxConstraints constraints) {
+    final typing = View.of(context).viewInsets.bottom > 0;
+    final known = _size;
+    if (typing &&
+        known != null &&
+        known.width == constraints.maxWidth &&
+        known.height > constraints.maxHeight) {
+      return known;
     }
+    return constraints.biggest;
+  }
+
+  void _layOut(Size size) {
+    final setup = NotebookTextSetup(
+      width: size.width - _around.horizontal,
+      scaler: MediaQuery.textScalerOf(context),
+      bold: MediaQuery.boldTextOf(context),
+      kinds: widget.kinds,
+      locale: Localizations.maybeLocaleOf(context),
+    );
+    final resized = size != _size || setup != _ruler?.setup;
+    if (!resized && identical(widget.entries, _laidOut)) return;
+
+    final ruler = (setup == _ruler?.setup ? _ruler! : NotebookRuler(setup))
+      ..space =
+          size.height -
+          _around.vertical -
+          notebookHeaderHeight(setup.scaler) -
+          notebookFooterHeight(setup.scaler);
+    final old = _pages;
+    _ruler = ruler;
+    _size = size;
+    _laidOut = widget.entries;
+    final pages = paginate(widget.entries, ruler);
+
+    final controller = _controller;
+    if (controller == null) {
+      _pages = pages;
+      _controller = PageController(initialPage: _last);
+      return;
+    }
+    if (!controller.hasClients) {
+      _pages = pages;
+      return;
+    }
+    final showing = _showing;
+    _pages = pages;
+    var target = showing;
+    if (showing >= old.length - 1 || showing > _last) {
+      // A new page while on the newest, or a search that left fewer pages.
+      target = _last;
+    } else if (resized) {
+      // Another text size or a turned tablet: stay on the same words.
+      final first = old[showing].lines.whereType<EntryLine>().first;
+      target = pageIndexForEntry(pages, first.entry.id, first.start) ?? showing;
+    }
+    if (target == showing) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && controller.hasClients) {
+        controller.jumpToPage(target.clamp(0, _last));
+      }
+    });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
-  void _go(int index) => _controller.animateToPage(
+  void _go(int index) => _controller!.animateToPage(
     index,
     duration: const Duration(milliseconds: 280),
     curve: Curves.easeOut,
   );
 
   Future<void> _pickDay() async {
-    final pages = widget.pages;
+    final pages = _pages;
     final today = widget.today;
     DateTime notAfter(DateTime a, DateTime b) => a.isAfter(b) ? b : a;
-    final current = pages[_controller.page?.round() ?? _last];
+    final current = pages[_showing];
     // A note dated after today (another phone's clock, a wrong time zone)
     // must not open the picker past lastDate, which throws; and firstDate
     // can never be after the day it opens on.
@@ -189,25 +251,37 @@ class _PagesState extends State<_Pages> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = widget.pages;
-    return PageView.builder(
-      controller: _controller,
-      itemCount: pages.length,
-      itemBuilder: (context, i) => Padding(
-        // Room on the left for the stacked page edges.
-        padding: const EdgeInsets.fromLTRB(22, 8, 16, 8),
-        child: NotebookPaper(
-          page: pages[i],
-          pageCount: pages.length,
-          today: widget.today,
-          narrowed: widget.narrowed,
-          onPrevious: i > 0 ? () => _go(i - 1) : null,
-          onNext: i < pages.length - 1 ? () => _go(i + 1) : null,
-          onPickDay: _pickDay,
-          onOpenEntry: _open,
-          kinds: widget.kinds,
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final room = _roomFor(constraints);
+        _layOut(room);
+        final pages = _pages;
+        return ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            minHeight: room.height,
+            maxHeight: room.height,
+            child: PageView.builder(
+              controller: _controller,
+              itemCount: pages.length,
+              itemBuilder: (context, i) => Padding(
+                padding: _around,
+                child: NotebookPaper(
+                  page: pages[i],
+                  pageCount: pages.length,
+                  today: widget.today,
+                  narrowed: widget.narrowed,
+                  onPrevious: i > 0 ? () => _go(i - 1) : null,
+                  onNext: i < pages.length - 1 ? () => _go(i + 1) : null,
+                  onPickDay: _pickDay,
+                  onOpenEntry: _open,
+                  ruler: _ruler!,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

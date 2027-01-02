@@ -4,7 +4,7 @@ part of 'notebook_cubit.dart';
 class NotebookState extends Equatable {
   const NotebookState({
     this.loading = true,
-    this.pages = const [],
+    this.entries = const [],
     this.kind,
     this.query = '',
     this.canWrite = false,
@@ -16,8 +16,9 @@ class NotebookState extends Equatable {
   /// The entries could not be read; the tab offers to try again.
   final bool failed;
 
-  /// Never empty once loaded; the last is the newest.
-  final List<NotebookPage> pages;
+  /// The notes to lay out on pages, narrowed by [kind] and [query]. How many
+  /// fit on a page depends on the phone, so the view turns them into pages.
+  final List<NotebookEntry> entries;
 
   /// The chip; null is all.
   final NotebookKind? kind;
@@ -26,9 +27,9 @@ class NotebookState extends Equatable {
   /// False for a viewer, who reads only.
   final bool canWrite;
 
-  /// A chip or a search is on: the pages hold only what matches.
+  /// A chip or a search is on: [entries] holds only what matches.
   bool get narrowed => kind != null || query.isNotEmpty;
 
   @override
-  List<Object?> get props => [loading, failed, pages, kind, query, canWrite];
+  List<Object?> get props => [loading, failed, entries, kind, query, canWrite];
 }

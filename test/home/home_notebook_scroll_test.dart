@@ -1,9 +1,8 @@
-// The Notebook's search bar stays put, and scrolling the page is the
-// user's alone.
+// The Notebook is paper: a page never scrolls up and down, its search bar
+// stays put, and a swipe turns the page.
 //
-// Reported with a screen recording: scrolling a long page slid the search
-// bar away and back, the paper changed height with it, and each change of
-// height threw the page back to its newest note.
+// Reported with a screen recording: dragging a long page slid the search bar
+// away and back and threw the page to its newest note.
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -55,7 +54,7 @@ void main() {
     await font.load();
   });
 
-  testWidgets('scrolling a long Notebook page moves only its lines', (tester) async {
+  testWidgets('a Notebook page does not scroll; a swipe turns it', (tester) async {
     tester.view.physicalSize = const Size(390, 860) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -146,38 +145,33 @@ void main() {
     await settle();
 
     final paper = find.byType(NotebookPaper);
-    final lines = find.descendant(of: paper, matching: find.byType(SingleChildScrollView));
-    final position = tester.state<ScrollableState>(
-      find.descendant(of: lines, matching: find.byType(Scrollable)),
-    ).position;
+    NotebookPaper page() => tester.widget(paper);
     final resting = tester.getRect(paper);
-    final bottom = position.pixels;
-    expect(bottom, greaterThan(200), reason: 'a long page, opened on its newest note');
+    final newest = page().page.number;
+    expect(newest, greaterThan(1), reason: 'six tall notes take more than a page');
+    expect(find.textContaining('note 5'), findsOneWidget, reason: 'opens on the newest');
 
-    // Up to the first line, and it stays there.
-    await tester.drag(lines, const Offset(0, 2000));
-    await settle();
-    expect(position.pixels, 0);
-    expect(tester.getRect(paper), resting);
-
-    // Part of the way down, a finger's move at a time: the lines follow the
-    // finger, the paper and the search bar hold still.
-    final finger = await tester.startGesture(tester.getCenter(lines));
-    await finger.moveBy(const Offset(0, -20));
-    await tester.pump(const Duration(milliseconds: 16));
-    for (var i = 0; i < 8; i++) {
-      final before = position.pixels;
-      await finger.moveBy(const Offset(0, -10));
+    final note = find.textContaining('note 5');
+    final at = tester.getRect(note);
+    for (final dy in [600.0, -600.0, 30.0]) {
+      await tester.drag(paper, Offset(0, dy));
       await tester.pump(const Duration(milliseconds: 40));
-      expect(position.pixels, moreOrLessEquals(before + 10));
+      expect(tester.getRect(note), at);
       expect(tester.getRect(paper), resting);
+      await settle();
     }
-    await tester.pump(const Duration(milliseconds: 200));
-    await finger.up();
-    await settle();
-    expect(position.pixels, lessThan(bottom));
-    expect(tester.getRect(paper), resting);
     expect(find.byType(ShopHeader).hitTestable(), findsOneWidget);
+
+    final seen = <String>{};
+    for (var number = newest; number >= 1; number--) {
+      expect(page().page.number, number);
+      for (final line in page().page.lines.whereType<EntryLine>()) {
+        seen.add(line.entry.body);
+      }
+      await tester.fling(paper, const Offset(300, 0), 1500);
+      await settle();
+    }
+    expect(seen, hasLength(6));
 
     // Unmount so no list still watches the in-memory database.
     await tester.pumpWidget(const SizedBox.shrink());

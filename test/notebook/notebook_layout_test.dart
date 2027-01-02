@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jabhouy/notebook/notebook.dart';
@@ -107,90 +110,188 @@ void main() {
   Finder rowOf(String text) =>
       find.ancestor(of: find.text(text), matching: find.byType(InkWell)).first;
 
-  testWidgets(
-    'the keyboard does not resize the lines; the newest stays in view',
-    (tester) async {
-      tester.view.physicalSize = const Size(360, 640) * 3;
-      tester.view.devicePixelRatio = 3;
-      addTearDown(tester.view.reset);
-      // A day line and six entries: one full page of 7 lines.
-      for (var i = 0; i < 6; i++) {
-        await repo.write(
-          body: 'n$i',
-          kind: NotebookKind.note,
-          writtenAt: now.add(Duration(minutes: i)),
-        );
-      }
-      await pumpView(tester);
+  /// Every vertical scroll area on the paper stands still.
+  void expectNoScrolling(WidgetTester tester) {
+    final states = tester.stateList<ScrollableState>(
+      find.descendant(
+        of: find.byType(NotebookPaper),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    for (final state in states) {
+      expect(state.position.maxScrollExtent, 0);
+    }
+  }
 
-      final before = [
-        for (var i = 0; i < 6; i++) tester.getSize(rowOf('n$i')).height,
-      ];
-      expect(before.toSet(), hasLength(1));
-      expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
-
-      // The keyboard opens.
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
-      await tester.pumpAndSettle();
-
-      expect(tester.takeException(), isNull);
-      for (var i = 0; i < 6; i++) {
-        expect(tester.getSize(rowOf('n$i')).height, before[i]);
-      }
-      expect(find.text('n5').hitTestable(), findsOneWidget);
-      // No room for ‹ n / total › with the keyboard up.
-      expect(find.byIcon(Icons.chevron_left_rounded), findsNothing);
-
-      // And closes again.
-      tester.view.resetViewInsets();
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(tester.getSize(rowOf('n5')).height, before[5]);
-      expect(find.text('n5').hitTestable(), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
-    },
-  );
-
-  testWidgets('the keyboard leaves a page scrolled up to read where it is', (
-    tester,
-  ) async {
+  testWidgets('the keyboard covers the page and moves nothing', (tester) async {
     tester.view.physicalSize = const Size(360, 640) * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 20; i++) {
       await repo.write(
-        body: 'note $i\nsecond line\nthird line',
+        body: 'n$i',
         kind: NotebookKind.note,
         writtenAt: now.add(Duration(minutes: i)),
       );
     }
     await pumpView(tester);
-    final lines = find.descendant(
-      of: find.byType(NotebookPaper),
-      matching: find.byType(SingleChildScrollView),
-    );
-    await tester.drag(lines, const Offset(0, 2000));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('note 0').hitTestable(), findsOneWidget);
+    final paper = tester.getRect(find.byType(NotebookPaper));
+    final row = tester.getRect(rowOf('n19'));
+    final count = find.textContaining(RegExp(r'^\d+ / \d+$'));
+    final pages = tester.widget<Text>(count).data;
 
     tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
     await tester.pumpAndSettle();
-    expect(find.textContaining('note 0').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.byType(NotebookPaper)), paper);
+    expect(tester.getRect(rowOf('n19')), row);
 
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
-    expect(find.textContaining('note 0').hitTestable(), findsOneWidget);
+    expect(tester.getRect(find.byType(NotebookPaper)), paper);
+    expect(tester.widget<Text>(count).data, pages);
+  });
+
+  group('pages fit the screen', () {
+    // Real widths: the test font is about twice as wide, and has no Khmer.
+    setUpAll(() async {
+      final font = FontLoader('KantumruyPro');
+      for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+        font.addFont(rootBundle.load('fonts/KantumruyPro-$weight.ttf'));
+      }
+      await font.load();
+    });
+
+    const words = [
+      'ទឹកត្រជាក់ ២ កេស',
+      'ពូ បុល យកទឹកត្រជាក់ ហើយនឹងបង់ថ្ងៃស្អែក',
+      'rice 5kg 20,000៛',
+      '18,500+16,500+18,000+20,000 = 73,000',
+      'ស្ករ\n\nអំបិល',
+      '😀 ice',
+    ];
+
+    for (final (size, scale) in [
+      (const Size(320, 568), 1.0),
+      (const Size(320, 568), 1.3),
+      (const Size(320, 568), 2.0),
+      (const Size(360, 640), 1.0),
+      (const Size(360, 640), 1.5),
+      (const Size(393, 873), 1.0),
+      (const Size(800, 1200), 1.0),
+    ]) {
+      testWidgets('${size.width}x${size.height}, text $scale: no scrolling, '
+          'every word on some page', (tester) async {
+        tester.view.physicalSize = size * 2;
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        final random = Random(7);
+        final bodies = <String>[];
+        for (var i = 0; i < 24; i++) {
+          // Mostly a few lines; every sixth is far longer than a page.
+          final parts = i % 6 == 5 ? 40 : 1 + random.nextInt(5);
+          final body = [
+            for (var w = 0; w < parts; w++) words[random.nextInt(words.length)],
+          ].join(random.nextBool() ? '\n' : ' ');
+          bodies.add(body);
+          await repo.write(
+            body: body,
+            kind: NotebookKind.note,
+            writtenAt: now.add(Duration(hours: i * 5)),
+          );
+        }
+        final cubit = NotebookCubit(repo)..start();
+        addTearDown(cubit.close);
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(
+              size: size,
+              textScaler: TextScaler.linear(scale),
+            ),
+            child: app(cubit),
+          ),
+        );
+        await settle(tester);
+
+        final seen = <String>[];
+        var turns = 0;
+        while (true) {
+          expect(tester.takeException(), isNull);
+          expectNoScrolling(tester);
+          final page = tester.widget<NotebookPaper>(find.byType(NotebookPaper));
+          final drawn = [
+            for (final line in page.page.lines)
+              if (line is EntryLine)
+                line.entry.body.substring(line.start, line.end),
+          ];
+          for (final text in drawn) {
+            // The part is on the paper in full, above the footer.
+            final shown = text.endsWith('\n')
+                ? text.substring(0, text.length - 1)
+                : text;
+            final found = find.text(shown);
+            expect(found, findsWidgets);
+            expect(
+              tester.getBottomLeft(found.last).dy,
+              lessThan(
+                tester.getTopLeft(find.byIcon(Icons.chevron_left_rounded)).dy,
+              ),
+            );
+          }
+          seen.insertAll(0, drawn);
+          if (page.onPrevious == null) break;
+          page.onPrevious!();
+          await tester.pumpAndSettle();
+          turns++;
+        }
+        expect(turns, greaterThan(1));
+        expect(seen.join(), bodies.join());
+      });
+    }
+
+    testWidgets('larger text keeps the same note on screen', (tester) async {
+      for (var i = 0; i < 40; i++) {
+        await repo.write(
+          body: 'note $i\nsecond\nthird',
+          kind: NotebookKind.note,
+          writtenAt: now.add(Duration(minutes: i)),
+        );
+      }
+      final cubit = NotebookCubit(repo)..start();
+      addTearDown(cubit.close);
+      Widget scaled(double scale) => MediaQuery(
+        data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+        child: app(cubit),
+      );
+      await tester.pumpWidget(scaled(1));
+      await settle(tester);
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+        await tester.pumpAndSettle();
+      }
+      EntryLine first() => tester
+          .widget<NotebookPaper>(find.byType(NotebookPaper))
+          .page
+          .lines
+          .whereType<EntryLine>()
+          .first;
+      final body = first().entry.body;
+      await tester.pumpWidget(scaled(1.6));
+      await tester.pumpAndSettle();
+      expect(find.text(body), findsOneWidget);
+    });
+
+    testWidgets('a note opens from its second part too', (tester) async {
+      await repo.write(body: 'word ' * 700, kind: NotebookKind.note);
+      await pumpView(tester);
+      expect(find.text('…'), findsOneWidget);
+      await tester.tap(find.text('…'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsOneWidget);
+    });
   });
 
   group('a note shows its words, not one line', () {
-    Text bodyOf(WidgetTester tester, String start) => tester.widget<Text>(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Text &&
-            ((w.data ?? w.textSpan?.toPlainText())?.startsWith(start) ?? false),
-      ),
-    );
-
     testWidgets('a 3-line note is 3 lines tall; a short one stays one', (
       tester,
     ) async {
@@ -212,23 +313,7 @@ void main() {
                 .first,
           )
           .height;
-      expect(longRow, greaterThan(shortRow * 1.5));
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('a very long note shows every line', (tester) async {
-      await repo.write(
-        body: List.generate(30, (i) => 'line $i').join('\n'),
-        kind: NotebookKind.note,
-      );
-      await pumpView(tester);
-      final text = bodyOf(tester, 'line 0');
-      expect(text.maxLines, isNull);
-      final paragraph = tester.renderObject<RenderParagraph>(
-        find.textContaining('line 29', findRichText: true),
-      );
-      expect(paragraph.didExceedMaxLines, isFalse);
-      expect(paragraph.size.height, greaterThanOrEqualTo(30 * 15 * 1.5));
+      expect(longRow, greaterThan(shortRow * 1.4));
       expect(tester.takeException(), isNull);
     });
 

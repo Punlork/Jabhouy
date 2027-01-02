@@ -4,7 +4,6 @@ import 'package:bloc/bloc.dart';
 import 'package:copy_with_extension/copy_with_extension.dart';
 import 'package:equatable/equatable.dart';
 import 'package:jabhouy/notebook/data/notebook_repository.dart';
-import 'package:jabhouy/notebook/logic/notebook_pages.dart';
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_shop/jabhouy_shop.dart' show normalizeSearch;
@@ -13,7 +12,7 @@ part 'notebook_state.dart';
 part 'notebook_cubit.g.dart';
 
 /// The Notebook tab (layout ច): every entry read once, narrowed in memory
-/// by the kind chip and the search, then laid out on paper pages.
+/// by the kind chip and the search. The view lays them out on paper pages.
 class NotebookCubit extends Cubit<NotebookState> {
   NotebookCubit(this._repository) : super(const NotebookState());
 
@@ -151,7 +150,7 @@ class NotebookCubit extends Cubit<NotebookState> {
             (query.isEmpty || _matches(entry, query)))
           entry,
     ];
-    return next.copyWith(pages: paginate(entries));
+    return next.copyWith(entries: entries);
   }
 
   /// The note's text or its customer's name, so typing a name finds every

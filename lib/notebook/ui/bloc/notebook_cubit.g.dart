@@ -9,7 +9,7 @@ part of 'notebook_cubit.dart';
 abstract class _$NotebookStateCWProxy {
   NotebookState loading(bool loading);
 
-  NotebookState pages(List<NotebookPage> pages);
+  NotebookState entries(List<NotebookEntry> entries);
 
   NotebookState kind(NotebookKind? kind);
 
@@ -29,7 +29,7 @@ abstract class _$NotebookStateCWProxy {
   /// ```
   NotebookState call({
     bool loading,
-    List<NotebookPage> pages,
+    List<NotebookEntry> entries,
     NotebookKind? kind,
     String query,
     bool canWrite,
@@ -48,7 +48,7 @@ class _$NotebookStateCWProxyImpl implements _$NotebookStateCWProxy {
   NotebookState loading(bool loading) => call(loading: loading);
 
   @override
-  NotebookState pages(List<NotebookPage> pages) => call(pages: pages);
+  NotebookState entries(List<NotebookEntry> entries) => call(entries: entries);
 
   @override
   NotebookState kind(NotebookKind? kind) => call(kind: kind);
@@ -73,7 +73,7 @@ class _$NotebookStateCWProxyImpl implements _$NotebookStateCWProxy {
   @override
   NotebookState call({
     Object? loading = const $CopyWithPlaceholder(),
-    Object? pages = const $CopyWithPlaceholder(),
+    Object? entries = const $CopyWithPlaceholder(),
     Object? kind = const $CopyWithPlaceholder(),
     Object? query = const $CopyWithPlaceholder(),
     Object? canWrite = const $CopyWithPlaceholder(),
@@ -84,10 +84,10 @@ class _$NotebookStateCWProxyImpl implements _$NotebookStateCWProxy {
           ? _value.loading
           // ignore: cast_nullable_to_non_nullable
           : loading as bool,
-      pages: pages == const $CopyWithPlaceholder() || pages == null
-          ? _value.pages
+      entries: entries == const $CopyWithPlaceholder() || entries == null
+          ? _value.entries
           // ignore: cast_nullable_to_non_nullable
-          : pages as List<NotebookPage>,
+          : entries as List<NotebookEntry>,
       kind: kind == const $CopyWithPlaceholder()
           ? _value.kind
           // ignore: cast_nullable_to_non_nullable
