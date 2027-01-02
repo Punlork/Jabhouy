@@ -8,7 +8,7 @@ environment:
   sdk: ^3.13.0
 
 dependencies:
-  copy_with_extension: ^18.0.0
+  copy_with_extension: ^18.0.1
   drift: ^2.36.0
   logger: ^2.5.0
   meta: ^1.19.0
