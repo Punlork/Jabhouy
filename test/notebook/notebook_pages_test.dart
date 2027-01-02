@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jabhouy/notebook/logic/notebook_pages.dart';
+import 'package:jabhouy/notebook/logic/notebook_pages.dart' as logic;
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
 
 NotebookEntry _e(String id, int day, int hour) => NotebookEntry(
@@ -27,6 +28,45 @@ List<String> _render(NotebookPage page) => [
       EntryLine(:final entry) => 'E ${entry.id}',
     },
 ];
+
+/// Every note one row, as tall as a day line; [linesPerPage] rows to a page.
+class _Rows implements PageRuler {
+  const _Rows(this.linesPerPage);
+  final int linesPerPage;
+  @override
+  double get pageHeight => linesPerPage.toDouble();
+  @override
+  double get dayHeight => 1;
+  @override
+  int textLines(NotebookEntry entry) => 1;
+  @override
+  double rowHeight(NotebookEntry entry, int lines, {required bool continues}) =>
+      1;
+  @override
+  int lineStart(NotebookEntry entry, int line) => 0;
+}
+
+List<NotebookPage> paginate(
+  Iterable<NotebookEntry> entries, {
+  int linesPerPage = notebookLinesPerPage,
+}) => logic.paginate(entries, _Rows(linesPerPage), linesPerPage: linesPerPage);
+
+/// A note's body is its text lines, one character each ("abc" is 3 lines). A
+/// line is 1 tall, a day 1, and the arrow under a part that goes on 1.
+class _Tall implements PageRuler {
+  const _Tall(this.pageHeight);
+  @override
+  final double pageHeight;
+  @override
+  double get dayHeight => 1;
+  @override
+  int textLines(NotebookEntry entry) => entry.body.length;
+  @override
+  double rowHeight(NotebookEntry entry, int lines, {required bool continues}) =>
+      lines + (continues ? 1 : 0);
+  @override
+  int lineStart(NotebookEntry entry, int line) => line;
+}
 
 void main() {
   test('no entries still gives a blank page 1', () {
@@ -129,6 +169,117 @@ void main() {
         ['D 9', 'E x', 'E y'],
       ],
     );
+  });
+
+  group('tall notes', () {
+    NotebookEntry tall(String id, String body, {int day = 8, int minute = 0}) =>
+        NotebookEntry(
+          id: id,
+          kind: NotebookKind.note,
+          body: body,
+          writtenAt: DateTime(2026, 12, day, 8, minute),
+        );
+    List<List<String>> render(List<NotebookPage> pages) => [
+      for (final page in pages)
+        [
+          for (final line in page.lines)
+            switch (line) {
+              DayLine(:final day) => 'D${day.day}',
+              EntryLine(:final entry, :final start, :final end) =>
+                '${entry.body.substring(start, end)}${end == null ? '' : '>'}',
+            },
+        ],
+    ];
+
+    test('a note that does not fit goes whole to the next page', () {
+      final pages = logic.paginate([
+        tall('1', 'abcd'),
+        tall('2', 'efghij', minute: 1),
+      ], const _Tall(10));
+      expect(render(pages), [
+        ['D8', 'abcd'],
+        ['efghij'],
+      ]);
+    });
+
+    test('a new day moves with its first note', () {
+      final pages = logic.paginate([
+        tall('1', 'abcd'),
+        tall('2', 'efghi', day: 9),
+      ], const _Tall(10));
+      expect(render(pages), [
+        ['D8', 'abcd'],
+        ['D9', 'efghi'],
+      ]);
+    });
+
+    test('a note longer than a page goes on, and the next follows it', () {
+      final pages = logic.paginate([
+        tall('1', 'ab'),
+        tall('2', 'cdefghijklmnopq', minute: 1),
+        tall('3', 'rs', minute: 2),
+      ], const _Tall(10));
+      expect(render(pages), [
+        ['D8', 'ab', 'cdefgh>'],
+        ['ijklmnopq'],
+        ['rs'],
+      ]);
+    });
+
+    test('a long note does not start with a line or two at the foot', () {
+      final pages = logic.paginate([
+        tall('1', 'abcdef'),
+        tall('2', 'ghijklmnopqrs', minute: 1),
+      ], const _Tall(10));
+      expect(render(pages), [
+        ['D8', 'abcdef'],
+        ['ghijklmno>'],
+        ['pqrs'],
+      ]);
+    });
+
+    test('nothing is lost and no page is overfull, whatever the sizes', () {
+      for (final height in [4.0, 7.0, 10.0, 23.0]) {
+        final entries = [
+          for (var i = 0; i < 300; i++)
+            tall(
+              'id${i.toString().padLeft(3, '0')}',
+              String.fromCharCodes([
+                for (var c = 0; c <= (i * i) % 31; c++) 97 + c % 26,
+              ]),
+              day: 1 + i ~/ 11,
+              minute: i % 11,
+            ),
+        ];
+        final pages = logic.paginate(entries, _Tall(height));
+        final text = <String, String>{};
+        for (final page in pages) {
+          expect(page.lines.last, isA<EntryLine>());
+          var used = 0.0;
+          for (final line in page.lines) {
+            switch (line) {
+              case DayLine():
+                used += 1;
+              case EntryLine(:final entry, :final start, :final end):
+                used += line.height;
+                text[entry.id] =
+                    (text[entry.id] ?? '') + entry.body.substring(start, end);
+            }
+          }
+          expect(used, lessThanOrEqualTo(height));
+        }
+        expect(text, {for (final e in entries) e.id: e.body});
+      }
+    });
+
+    test('pageIndexForEntry finds the part with those words', () {
+      final pages = logic.paginate([
+        tall('1', 'abcdefghijklmnopqrstuvwxyz'),
+      ], const _Tall(10));
+      expect(pageIndexForEntry(pages, '1', 0), 0);
+      expect(pageIndexForEntry(pages, '1', 25), pages.length - 1);
+      expect(pageIndexForEntry(pages, 'gone', 0), isNull);
+    });
   });
 
   test('a stored kind name reads back, unknown is a note', () {

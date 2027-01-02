@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jabhouy/notebook/logic/notebook_pages.dart' as logic;
 import 'package:jabhouy/notebook/notebook.dart';
 import 'package:jabhouy_core/jabhouy_core.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
@@ -57,6 +58,28 @@ NotebookEntry _v(Result<NotebookEntry> r) => (r as Ok<NotebookEntry>).value;
 
 NotebookEntry _e(String id, DateTime at, [String body = '']) =>
     NotebookEntry(id: id, kind: NotebookKind.note, body: body, writtenAt: at);
+
+/// Every note one row, as tall as a day line; [linesPerPage] rows to a page.
+class _Rows implements PageRuler {
+  const _Rows(this.linesPerPage);
+  final int linesPerPage;
+  @override
+  double get pageHeight => linesPerPage.toDouble();
+  @override
+  double get dayHeight => 1;
+  @override
+  int textLines(NotebookEntry entry) => 1;
+  @override
+  double rowHeight(NotebookEntry entry, int lines, {required bool continues}) =>
+      1;
+  @override
+  int lineStart(NotebookEntry entry, int line) => 0;
+}
+
+List<NotebookPage> paginate(
+  Iterable<NotebookEntry> entries, {
+  int linesPerPage = notebookLinesPerPage,
+}) => logic.paginate(entries, _Rows(linesPerPage), linesPerPage: linesPerPage);
 
 void main() {
   late AppDatabase db;
@@ -367,10 +390,7 @@ void main() {
         cubit.search(q);
       }
       expect(cubit.state.query, 'sugar');
-      final bodies = [
-        for (final l in cubit.state.pages.expand((p) => p.lines))
-          if (l is EntryLine) l.entry.body,
-      ];
+      final bodies = [for (final e in cubit.state.entries) e.body];
       expect(bodies, ['sugar']);
     });
 
@@ -390,10 +410,7 @@ void main() {
       addTearDown(cubit.close);
       await Future<void>.delayed(const Duration(milliseconds: 80));
       cubit.search('bol');
-      final bodies = [
-        for (final l in cubit.state.pages.expand((p) => p.lines))
-          if (l is EntryLine) l.entry.body,
-      ];
+      final bodies = [for (final e in cubit.state.entries) e.body];
       expect(bodies, ['rice 2kg']);
     });
 
@@ -411,7 +428,7 @@ void main() {
         expect(cubit.state.loading, isTrue);
         cubit.start();
         await Future<void>.delayed(const Duration(milliseconds: 80));
-        expect(cubit.state.pages.single.lines, hasLength(2));
+        expect(cubit.state.entries, hasLength(1));
       },
     );
 
@@ -435,10 +452,7 @@ void main() {
         await build(_Scope(MemberRole.owner, shopId: 's2'))
             .write(body: 'shop two', kind: NotebookKind.note);
         await Future<void>.delayed(const Duration(milliseconds: 80));
-        final bodies = [
-          for (final l in cubit.state.pages.expand((p) => p.lines))
-            if (l is EntryLine) l.entry.body,
-        ];
+        final bodies = [for (final e in cubit.state.entries) e.body];
         expect(
           bodies,
           isNot(contains('shop one')),

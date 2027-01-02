@@ -1,8 +1,7 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:jabhouy/notebook/logic/notebook_pages.dart';
 import 'package:jabhouy/notebook/models/notebook_entry.dart';
+import 'package:jabhouy/notebook/ui/widgets/notebook_ruler.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
 
@@ -14,12 +13,6 @@ const _rule = Color(0xFFECEAE3);
 const _headRule = Color(0xFFDCDAD2);
 const _margin = Color(0xFFE8C4BC);
 const _dayTint = Color(0xFFF3F1EA);
-const _marginWidth = 52.0;
-
-/// A ruled line's height at text scale 1. Fixed, not a share of the space:
-/// the keyboard and the save sheet change the space, and the lines must
-/// not jump. Large text makes the lines taller and the page scrolls.
-const _lineHeight = 52.0;
 
 /// Paper is light in dark mode too, so it is drawn with the light theme:
 /// dark-theme ink on this paper would be close to invisible.
@@ -43,7 +36,7 @@ String notebookDayLabel(AppLocalizations l10n, DateTime day, DateTime today) =>
     };
 
 /// One ruled paper page (layout ច): the date button and page number on top,
-/// [notebookLinesPerPage] lines with a red margin, and ‹ n / total › below.
+/// the lines that fit with a red margin, and ‹ n / total › below.
 class NotebookPaper extends StatelessWidget {
   const NotebookPaper({
     required this.page,
@@ -51,8 +44,8 @@ class NotebookPaper extends StatelessWidget {
     required this.onPickDay,
     required this.onOpenEntry,
     required this.today,
+    required this.ruler,
     this.narrowed = false,
-    this.kinds = false,
     this.onPrevious,
     this.onNext,
     super.key,
@@ -60,8 +53,8 @@ class NotebookPaper extends StatelessWidget {
 
   final NotebookPage page;
 
-  /// `Feature.notebookKinds`: the kind under each note and the debt badge.
-  final bool kinds;
+  /// Measured [page], so it knows how tall each line is drawn.
+  final NotebookRuler ruler;
   final int pageCount;
 
   /// Null on the first page.
@@ -103,19 +96,25 @@ class NotebookPaper extends StatelessWidget {
               type: MaterialType.transparency,
               child: Column(
                 children: [
-                  _Header(page: page, today: today, onPickDay: onPickDay),
+                  SizedBox(
+                    height: notebookHeaderHeight(ruler.setup.scaler),
+                    child: _Header(
+                      page: page,
+                      today: today,
+                      onPickDay: onPickDay,
+                    ),
+                  ),
                   Expanded(
                     child: _Lines(
                       page: page,
                       today: today,
                       narrowed: narrowed,
-                      kinds: kinds,
+                      ruler: ruler,
                       onOpenEntry: onOpenEntry,
                     ),
                   ),
-                  // With the keyboard up a small phone has no room for it,
-                  // and swiping still turns the page.
-                  _HiddenWhileTyping(
+                  SizedBox(
+                    height: notebookFooterHeight(ruler.setup.scaler),
                     child: _Footer(
                       page: page,
                       pageCount: pageCount,
@@ -133,224 +132,80 @@ class NotebookPaper extends StatelessWidget {
   }
 }
 
-/// The [notebookLinesPerPage] ruled lines, each at least [_lineHeight] tall
-/// (scaled with the text); a note grows to show all its words.
-/// They scroll inside the paper when the space is
-/// shorter. The page opens on the newest line and goes back to it when the
-/// lines change; when only the space changes (the keyboard), it keeps the
-/// newest in view if it was, and otherwise stays where the user scrolled.
-class _Lines extends StatefulWidget {
+/// The page's lines, then blank ruled ones down to the foot of the paper.
+/// [paginate] gave the page only what fits, so nothing scrolls, except on a
+/// screen too short for even one note.
+class _Lines extends StatelessWidget {
   const _Lines({
     required this.page,
     required this.today,
     required this.narrowed,
     required this.onOpenEntry,
-    required this.kinds,
+    required this.ruler,
   });
 
   final NotebookPage page;
   final DateTime today;
   final bool narrowed;
   final ValueChanged<NotebookEntry> onOpenEntry;
-  final bool kinds;
-
-  @override
-  State<_Lines> createState() => _LinesState();
-}
-
-class _LinesState extends State<_Lines> {
-  final _scroll = ScrollController();
-
-  /// What the last layout used, to tell what changed.
-  double? _viewport;
-  double? _rowHeight;
-  int? _filled;
-  int? _words;
-
-  /// Where the newest line ended in the last layout.
-  double? _newestBottom;
-
-  /// The newest line and the column it sits in, to find where it ends now
-  /// that notes have different heights.
-  final _newestKey = GlobalKey();
-  final _contentKey = GlobalKey();
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  /// The row height for the text size: the fixed line, or taller when the
-  /// two lines of an entry need it (Android's non-linear text scale grows
-  /// small text faster than large).
-  double _heightFor(TextScaler scaler) => math.max(
-    scaler.scale(_lineHeight),
-    // Body 15 and kind 12, both at line height 1.5, and a little air.
-    (scaler.scale(15) + scaler.scale(12)) * 1.5 + 10,
-  );
-
-  /// Whether the newest line was in view in the last layout, a [viewport]
-  /// tall; true before the first one, so the page opens on it.
-  bool _newestWasShowing(double? viewport) {
-    final bottom = _newestBottom;
-    if (viewport == null || bottom == null || !_scroll.hasClients) return true;
-    return bottom <= _scroll.position.pixels + viewport + 0.5;
-  }
-
-  /// Notes where the newest line ends and, when [show] is set, scrolls just
-  /// enough to show its bottom.
-  void _afterLayout({required bool show}) {
-    if (!mounted || !_scroll.hasClients) return;
-    final position = _scroll.position;
-    final newest = _newestKey.currentContext?.findRenderObject() as RenderBox?;
-    final content =
-        _contentKey.currentContext?.findRenderObject() as RenderBox?;
-    if (newest == null || content == null || !newest.attached) return;
-    final newestBottom = newest
-        .localToGlobal(Offset(0, newest.size.height), ancestor: content)
-        .dy;
-    _newestBottom = newestBottom;
-    if (!show ||
-        newestBottom <= position.pixels + position.viewportDimension + 0.5) {
-      return;
-    }
-    _scroll.jumpTo(
-      (newestBottom - position.viewportDimension).clamp(
-        0.0,
-        position.maxScrollExtent,
-      ),
-    );
-  }
+  final NotebookRuler ruler;
 
   @override
   Widget build(BuildContext context) {
-    final page = widget.page;
-    final rowHeight = _heightFor(MediaQuery.textScalerOf(context));
-    final rows = <Widget>[
-      for (final line in page.lines)
-        switch (line) {
-          DayLine(:final day) => _DayRow(day: day, today: widget.today),
-          EntryLine(:final entry) => _EntryRow(
-            entry: entry,
-            kinds: widget.kinds,
-            onTap: () => widget.onOpenEntry(entry),
-          ),
-        },
-    ];
-    final blanks = notebookLinesPerPage - rows.length;
-    for (var i = 0; i < blanks; i++) {
-      rows.add(
-        _Ruled(
-          child: page.lines.isEmpty && i == 0
-              ? Text(
-                  widget.narrowed
-                      ? context.l10n.notebookNoMatches
-                      : context.l10n.notebookEmpty,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextTheme.body.copyWith(
-                    color: context.tokens.placeholder,
-                  ),
-                )
-              : null,
-        ),
-      );
-    }
+    final empty = page.lines.isEmpty;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final viewport = constraints.maxHeight;
-        // The empty-page hint counts as the newest line.
-        final filled = math.max(page.lines.length, 1);
-        // An edit that adds or removes words changes a note's height.
-        final words = Object.hashAll([
-          for (final line in page.lines)
-            if (line case EntryLine(:final entry)) entry.body,
-        ]);
-        final linesChanged =
-            rowHeight != _rowHeight || filled != _filled || words != _words;
-        if (linesChanged || viewport != _viewport) {
-          final show = linesChanged || _newestWasShowing(_viewport);
-          _viewport = viewport;
-          _rowHeight = rowHeight;
-          _filled = filled;
-          _words = words;
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => _afterLayout(show: show),
-          );
+        var used = 0.0;
+        final rows = <Widget>[];
+        void add(double height, Widget row) {
+          used += height;
+          rows.add(SizedBox(height: height, child: row));
         }
-        return Scrollbar(
-          controller: _scroll,
-          // Shown whenever the lines scroll, so it is clear there is more.
-          thumbVisibility: true,
-          child: SingleChildScrollView(
-            controller: _scroll,
-            child: ConstrainedBox(
-              // Lines from the top; plain paper below them on a tall phone.
-              constraints: BoxConstraints(minHeight: viewport),
-              child: Column(
-                key: _contentKey,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (i, row) in rows.indexed)
-                    if (i < page.lines.length && page.lines[i] is EntryLine)
-                      // A note is as tall as its words, never shorter
-                      // than a ruled line.
-                      ConstrainedBox(
-                        key: i == filled - 1 ? _newestKey : null,
-                        constraints: BoxConstraints(minHeight: rowHeight),
-                        child: IntrinsicHeight(child: row),
-                      )
-                    else
-                      SizedBox(
-                        key: i == filled - 1 ? _newestKey : null,
-                        height: rowHeight,
-                        child: row,
-                      ),
-                ],
+
+        if (empty) {
+          add(
+            ruler.ruledHeight,
+            _Ruled(
+              child: Text(
+                narrowed
+                    ? context.l10n.notebookNoMatches
+                    : context.l10n.notebookEmpty,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextTheme.body.copyWith(
+                  color: context.tokens.placeholder,
+                ),
               ),
             ),
-          ),
+          );
+        }
+        for (final line in page.lines) {
+          switch (line) {
+            case DayLine(:final day):
+              add(ruler.dayHeight, _DayRow(day: day, today: today));
+            case EntryLine(:final entry, :final height):
+              add(
+                height,
+                _EntryRow(
+                  line: line,
+                  kinds: ruler.setup.kinds,
+                  onTap: () => onOpenEntry(entry),
+                ),
+              );
+          }
+        }
+        while (used + ruler.ruledHeight <= constraints.maxHeight) {
+          add(ruler.ruledHeight, const _Ruled());
+        }
+        return SingleChildScrollView(
+          physics: used <= constraints.maxHeight
+              ? const NeverScrollableScrollPhysics()
+              : null,
+          child: Column(children: rows),
         );
       },
     );
   }
-}
-
-/// Hides [child] while the on-screen keyboard is up. The Scaffold takes the
-/// keyboard out of the body's MediaQuery, so this asks the view itself.
-class _HiddenWhileTyping extends StatefulWidget {
-  const _HiddenWhileTyping({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_HiddenWhileTyping> createState() => _HiddenWhileTypingState();
-}
-
-class _HiddenWhileTypingState extends State<_HiddenWhileTyping>
-    with WidgetsBindingObserver {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeMetrics() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) => View.of(context).viewInsets.bottom > 0
-      ? const SizedBox.shrink()
-      : widget.child;
 }
 
 /// The date button (opens the calendar) and the page number.
@@ -381,7 +236,6 @@ class _Header extends StatelessWidget {
     final t = context.tokens;
     final l10n = context.l10n;
     return Container(
-      constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsetsDirectional.only(start: 8, end: 18),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: _headRule)),
@@ -472,7 +326,7 @@ class _Ruled extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          width: _marginWidth,
+          width: notebookMarginWidth,
           decoration: const BoxDecoration(
             border: Border(right: BorderSide(color: _margin, width: 1.5)),
           ),
@@ -480,7 +334,7 @@ class _Ruled extends StatelessWidget {
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 12, end: 14),
+            padding: notebookLinePadding,
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: child,
@@ -538,15 +392,16 @@ class _DayRow extends StatelessWidget {
   }
 }
 
-/// One entry: time in the margin, all its words, then kind · writer.
+/// One entry, or its part on this page: time in the margin, the words, then
+/// kind · writer, or an arrow when it goes on on the next page.
 class _EntryRow extends StatelessWidget {
   const _EntryRow({
-    required this.entry,
+    required this.line,
     required this.onTap,
     required this.kinds,
   });
 
-  final NotebookEntry entry;
+  final EntryLine line;
   final VoidCallback onTap;
   final bool kinds;
 
@@ -554,6 +409,7 @@ class _EntryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final l10n = context.l10n;
+    final entry = line.entry;
     final writer = entry.authorName;
     // One announcement: time, words, kind and writer.
     return MergeSemantics(
@@ -570,7 +426,11 @@ class _EntryRow extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  l10n.formatTime(entry.writtenAt).replaceFirst(' ', '\n'),
+                  line.continued
+                      ? '…'
+                      : l10n
+                            .formatTime(entry.writtenAt)
+                            .replaceFirst(' ', '\n'),
                   textAlign: TextAlign.center,
                   style: AppTextTheme.hint.copyWith(
                     fontSize: 12.5,
@@ -588,40 +448,36 @@ class _EntryRow extends StatelessWidget {
                 flex: 2,
                 child: Padding(
                   // Air above and below a note that runs to several lines.
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: notebookNoteAir,
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text.rich(
-                        TextSpan(
-                          children: [
-                            // Who it is about, first and bold, as written
-                            // at the head of a line on paper.
-                            if (entry.customerName case final name?)
-                              TextSpan(
-                                text: '$name · ',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            TextSpan(text: entry.body),
-                          ],
-                        ),
-                        style: AppTextTheme.body.copyWith(
-                          fontSize: 15,
-                          // Room for Khmer vowels above and subscripts below.
-                          height: 1.5,
-                        ),
+                        entry.pageSpan(line.start, line.end),
+                        style: notebookNoteStyle,
+                        strutStyle: notebookNoteStrut,
                       ),
-                      if (entry.failed)
+                      if (line.continues)
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 16,
+                            color: t.textMuted,
+                            semanticLabel: l10n.notebookNextPage,
+                          ),
+                        )
+                      else if (entry.failed)
                         Text(
                           l10n.notebookNotSaved,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTextTheme.hint.copyWith(
-                            fontSize: 12,
+                          strutStyle: notebookMetaStrut,
+                          style: notebookMetaStyle.copyWith(
                             color: t.dangerText,
                             fontWeight: FontWeight.w600,
                           ),
@@ -634,19 +490,15 @@ class _EntryRow extends StatelessWidget {
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTextTheme.hint.copyWith(
-                            fontSize: 12,
-                            color: t.textMuted,
-                          ),
+                          strutStyle: notebookMetaStrut,
+                          style: notebookMetaStyle.copyWith(color: t.textMuted),
                         ),
                     ],
                   ),
                 ),
               ),
-              if (kinds &&
-                  entry.kind == NotebookKind.debt &&
-                  entry.creditId == null) ...[
-                const SizedBox(width: 8),
+              if (entry.showsNotTracked(kinds: kinds)) ...[
+                const SizedBox(width: notebookBadgeGap),
                 Flexible(
                   child: Container(
                     padding: const EdgeInsets.symmetric(

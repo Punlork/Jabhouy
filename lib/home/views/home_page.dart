@@ -443,7 +443,9 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
               children: [
                 ClipRect(
                   child: AnimatedAlign(
-                    duration: const Duration(milliseconds: 200),
+                    // At once for the Notebook: its pages are laid out for the
+                    // room left, so a sliding header would lay them out again.
+                    duration: Duration(milliseconds: _selectedTab == HomeTab.notebook ? 0 : 200),
                     curve: Curves.easeOut,
                     alignment: Alignment.bottomCenter,
                     heightFactor: _chromeVisible ? 1 : 0,
