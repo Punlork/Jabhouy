@@ -81,8 +81,9 @@ class Kiri(folder: File, private val firstWord: FloatArray) : Listener {
         recognizer.release()
     }
 
-    private companion object {
-        const val RATE = 16_000
-        const val FIRST = "តម្លៃ"
+    companion object {
+        const val IS_HERE = true
+        private const val RATE = 16_000
+        private const val FIRST = "តម្លៃ"
     }
 }

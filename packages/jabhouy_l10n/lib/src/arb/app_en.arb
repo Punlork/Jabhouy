@@ -1090,6 +1090,14 @@
   "@voiceHearMyself": {
     "description": "Button: plays what the microphone recorded"
   },
+  "voiceModel": "Khmer voice typing",
+  "@voiceModel": {
+    "description": "Row in the settings, and the title of its sheet: the speech model on the phone"
+  },
+  "voiceModelAbout": "Download it once, and the phone writes down Khmer speech without internet.",
+  "@voiceModelAbout": {
+    "description": "Asked at the first tap on a mic, and in the settings"
+  },
   "voiceUnavailable": "Voice input is not available on this phone",
   "@voiceUnavailable": {
     "description": "Shown when the phone has no speech engine or the microphone is refused"

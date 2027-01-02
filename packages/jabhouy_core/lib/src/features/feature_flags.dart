@@ -58,8 +58,12 @@ enum Feature {
   /// production until the server is ready for every shop.
   assistant,
 
-  /// Kiri in Ask Jabhouy: speech written down on the phone, without
-  /// internet, to compare with Google. Brings a large native library, so
+  /// TinyASR for every mic field: Khmer speech written down on the phone,
+  /// without internet, once its model is downloaded. Until then, and where
+  /// it cannot run, the phone's own engine listens. Needs [voiceInput].
+  tinyMic,
+
+  /// Kiri next to TinyASR in Ask Jabhouy, and the mic test, to compare. Brings a large native library, so
   /// build.gradle leaves it out when it is off.
   offlineVoice,
 }
@@ -107,6 +111,7 @@ final class BuildTimeFeatureFlags implements FeatureFlags {
       'FEATURE_NOTEBOOK_CUSTOMER',
     ),
     Feature.assistant => const bool.fromEnvironment('FEATURE_ASSISTANT'),
+    Feature.tinyMic => const bool.fromEnvironment('FEATURE_TINY_MIC'),
     Feature.offlineVoice => const bool.fromEnvironment('FEATURE_OFFLINE_VOICE'),
   };
 }

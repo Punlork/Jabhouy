@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jabhouy/app/app.dart';
+import 'package:jabhouy/app/voice/app_voice_scope.dart';
+import 'package:jabhouy/app/voice/voice_model_sheet.dart';
+import 'package:jabhouy/assistant/assistant.dart';
 import 'package:jabhouy/auth/auth.dart';
 import 'package:jabhouy/credit/credit.dart';
 import 'package:jabhouy/income/income.dart';
@@ -31,6 +34,19 @@ class _SettingsPageState extends State<SettingsPage> {
   );
   // Switching, joining and members need the API's Shops.
   final _hasServerShops = getIt<FeatureFlags>().isEnabled(Feature.serverShops);
+
+  final _voice = fieldVoice;
+
+  Widget _voiceModelRow(OfflineVoice voice, AppLocalizations l10n) => _Row(
+    icon: Icons.mic_none_rounded,
+    title: l10n.voiceModel,
+    value: switch (voice.state(OfflineModel.tiny)) {
+      ModelReady() => OfflineModel.tiny.label,
+      ModelDownloading(:final done) => '${(done * 100).floor()}%',
+      _ => l10n.assistantMicDownload(OfflineModel.tiny.megabytes),
+    },
+    onTap: () => unawaited(showVoiceModelSheet(context, voice)),
+  );
 
   @override
   void initState() {
@@ -112,9 +128,7 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (context) => AlertDialog(
         title: Text(l10n.signOut, style: AppTextTheme.title),
         content: Text(
-          unsent > 0
-              ? l10n.signOutUnsentChanges(unsent)
-              : l10n.confirmSignOut,
+          unsent > 0 ? l10n.signOutUnsentChanges(unsent) : l10n.confirmSignOut,
           style: AppTextTheme.body,
         ),
         actions: [
@@ -270,39 +284,47 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ],
               const SizedBox(height: 22),
-              BlocBuilder<AppBloc, AppState>(
-                builder: (context, state) => _Section(
-                  title: l10n.settingsAppSection,
-                  rows: [
-                    _Row(
-                      icon: Icons.language_rounded,
-                      title: l10n.settingsLanguage,
-                      value: state.locale.languageCode == 'en'
-                          ? l10n.languageEnglish
-                          : l10n.languageKhmer,
-                      onTap: () => context.read<AppBloc>().add(
-                        SwitchLanguage(state.locale.languageCode),
-                      ),
-                    ),
-                    _Row(
-                      icon: state.isDarkMode
-                          ? Icons.dark_mode_outlined
-                          : Icons.light_mode_outlined,
-                      title: l10n.settingsAppearance,
-                      subtitle: state.isDarkMode
-                          ? l10n.darkModeOn
-                          : l10n.darkModeOff,
-                      trailing: Switch.adaptive(
-                        value: state.isDarkMode,
-                        onChanged: (value) => context.read<AppBloc>().add(
-                          SwitchThemeMode(isDarkMode: value),
+              ListenableBuilder(
+                listenable: Listenable.merge([_voice]),
+                builder: (context, _) => BlocBuilder<AppBloc, AppState>(
+                  builder: (context, state) => _Section(
+                    title: l10n.settingsAppSection,
+                    rows: [
+                      _Row(
+                        icon: Icons.language_rounded,
+                        title: l10n.settingsLanguage,
+                        value: state.locale.languageCode == 'en'
+                            ? l10n.languageEnglish
+                            : l10n.languageKhmer,
+                        onTap: () => context.read<AppBloc>().add(
+                          SwitchLanguage(state.locale.languageCode),
                         ),
                       ),
-                      onTap: () => context.read<AppBloc>().add(
-                        SwitchThemeMode(isDarkMode: !state.isDarkMode),
+                      _Row(
+                        icon: state.isDarkMode
+                            ? Icons.dark_mode_outlined
+                            : Icons.light_mode_outlined,
+                        title: l10n.settingsAppearance,
+                        subtitle: state.isDarkMode
+                            ? l10n.darkModeOn
+                            : l10n.darkModeOff,
+                        trailing: Switch.adaptive(
+                          value: state.isDarkMode,
+                          onChanged: (value) => context.read<AppBloc>().add(
+                            SwitchThemeMode(isDarkMode: value),
+                          ),
+                        ),
+                        onTap: () => context.read<AppBloc>().add(
+                          SwitchThemeMode(isDarkMode: !state.isDarkMode),
+                        ),
                       ),
-                    ),
-                  ],
+                      if (_voice case final voice?
+                          when voice.state(OfflineModel.tiny) != null &&
+                              voice.state(OfflineModel.tiny)
+                                  is! ModelUnsupported)
+                        _voiceModelRow(voice, l10n),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 22),

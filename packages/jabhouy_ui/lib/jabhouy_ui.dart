@@ -24,6 +24,7 @@ export 'src/voice/dictation.dart';
 export 'src/voice/heard_numbers.dart';
 export 'src/voice/mic_button.dart';
 export 'src/voice/speech_service.dart';
+export 'src/voice/spoken_numbers.dart';
 export 'src/voice/text_insert.dart';
 export 'src/widget/app_add_button.dart';
 export 'src/widget/app_bottom_nav.dart';

@@ -52,6 +52,9 @@ abstract interface class EarlySpeechService implements SpeechService {
 
 /// One that kept the sound, so the seller can hear what the mic heard.
 abstract interface class ReplaySpeechService implements SpeechService {
+  /// Whether the last listen kept its sound.
+  bool get hasSound;
+
   /// Plays the last recording; completes when it is over, or [quiet].
   Future<void> play();
 

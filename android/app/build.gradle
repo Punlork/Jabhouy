@@ -69,6 +69,11 @@ if (project.hasProperty('dart-defines')) {
 // Missing means off, matching BuildTimeFeatureFlags.
 def isFeatureEnabled = { key -> dartDefines[key] == 'true' }
 
+// TinyASR writes speech down in every mic field; Kiri is only there to compare
+// in Ask Jabhouy, and brings a much larger native library.
+def hasKiri = isFeatureEnabled('FEATURE_OFFLINE_VOICE')
+def hasOfflineVoice = hasKiri || isFeatureEnabled('FEATURE_TINY_MIC')
+
 // CI-only switch for the dev Telegram build: skips lint-vital, which costs
 // time and only matters for builds that ship. R8 stays on so dev builds
 // shrink code the same way production does. Unset everywhere else (local
@@ -101,13 +106,16 @@ android {
         main.java.srcDirs += bankSyncDir
         main.kotlin.srcDirs += bankSyncDir
         // Speech written down on the phone (Kiri, TinyASR): the same split, so builds
-        // without the flag do not carry its native library.
-        def offlineVoiceDir = isFeatureEnabled('FEATURE_OFFLINE_VOICE')
+        // without a flag do not carry its native library.
+        def offlineVoiceDir = hasOfflineVoice
             ? 'src/offlineVoice/kotlin'
             : 'src/noOfflineVoice/kotlin'
         main.java.srcDirs += offlineVoiceDir
         main.kotlin.srcDirs += offlineVoiceDir
-        if (isFeatureEnabled('FEATURE_OFFLINE_VOICE')) {
+        if (hasOfflineVoice) {
+            def kiriDir = hasKiri ? 'src/kiri/kotlin' : 'src/noKiri/kotlin'
+            main.java.srcDirs += kiriDir
+            main.kotlin.srcDirs += kiriDir
             main.assets.srcDirs += 'src/offlineVoice/assets'
             // TinyASR; built by android/tinyasr/build.sh.
             main.jniLibs.srcDirs += 'src/offlineVoice/jniLibs'
@@ -212,7 +220,7 @@ android {
 
     // Flutter does not run on 32-bit x86, so sherpa-onnx's libraries for it
     // would only make the app bigger.
-    if (isFeatureEnabled('FEATURE_OFFLINE_VOICE')) {
+    if (hasKiri) {
         packaging {
             jniLibs {
                 excludes += 'lib/x86/**'
@@ -246,7 +254,7 @@ dependencies {
     if (isFeatureEnabled('FEATURE_INCOME')) {
         implementation "androidx.work:work-runtime-ktx:2.10.0"
     }
-    if (isFeatureEnabled('FEATURE_OFFLINE_VOICE')) {
+    if (hasKiri) {
         // Kiri. The one with ONNX Runtime inside its one library.
         implementation "com.k2fsa.sherpa:sherpa-onnx-static-link-onnxruntime:2.0.4@aar"
     }

@@ -1027,6 +1027,8 @@
   "voiceWriting": "កំពុងសរសេរ…",
   "voiceNoWords": "រកមិនឃើញពាក្យទេ។ ចុចស្តាប់ ដើម្បីពិនិត្យមីក្រូហ្វូន។",
   "voiceHearMyself": "ស្តាប់សំឡេងខ្ញុំ",
+  "voiceModel": "បំប្លែងសំឡេងខ្មែរជាអក្សរ",
+  "voiceModelAbout": "ទាញយកតែម្តង រួចទូរស័ព្ទអាចបំប្លែងសំឡេងខ្មែរជាអក្សរ ដោយមិនបាច់មានអ៊ីនធឺណិត។",
   "voiceUnavailable": "មិនអាចប្រើសំឡេងបានទេ",
   "@voiceUnavailable": {
     "description": "Shown when the phone has no speech engine or the microphone is refused"

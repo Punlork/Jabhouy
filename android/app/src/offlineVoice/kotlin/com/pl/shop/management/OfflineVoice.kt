@@ -12,7 +12,7 @@ import java.nio.ByteOrder
 import java.util.concurrent.Executors
 
 /**
- * Speech to text without internet, to compare with Google: two small models, Kiri and TinyASR.
+ * Speech to text without internet: TinyASR for every mic, and Kiri to compare in builds that have it.
  * They are not in the app; each is downloaded once, when the seller asks for it. One is loaded at a time.
  */
 class OfflineVoice(private val context: Context, messenger: BinaryMessenger) {
@@ -43,7 +43,7 @@ class OfflineVoice(private val context: Context, messenger: BinaryMessenger) {
             }
             val folder = File(root, model.name)
             when (call.method) {
-                "runs" -> result.success(model != VoiceModel.tiny || TinyLib.isHere)
+                "runs" -> result.success(if (model == VoiceModel.tiny) TinyLib.isHere else Kiri.IS_HERE)
                 "ready" -> result.success(model.isIn(folder))
                 "download" -> {
                     if (download != null) {
