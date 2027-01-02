@@ -1649,6 +1649,18 @@ abstract class AppLocalizations {
   /// **'Hear myself'**
   String get voiceHearMyself;
 
+  /// Row in the settings, and the title of its sheet: the speech model on the phone
+  ///
+  /// In en, this message translates to:
+  /// **'Khmer voice typing'**
+  String get voiceModel;
+
+  /// Asked at the first tap on a mic, and in the settings
+  ///
+  /// In en, this message translates to:
+  /// **'Download it once, and the phone writes down Khmer speech without internet.'**
+  String get voiceModelAbout;
+
   /// Shown when the phone has no speech engine or the microphone is refused
   ///
   /// In en, this message translates to:

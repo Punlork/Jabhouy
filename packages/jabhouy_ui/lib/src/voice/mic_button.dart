@@ -24,6 +24,7 @@ class VoiceScope extends InheritedWidget {
     this.numbers = normalizeSpokenNumbers,
     this.onWritten,
     this.notSent,
+    this.beforeStart,
     super.key,
   });
 
@@ -52,6 +53,9 @@ class VoiceScope extends InheritedWidget {
 
   /// What to say when [service] lost the words; null for the usual one.
   final String? notSent;
+
+  /// Asked at each tap on a mic; false when it should not listen now.
+  final Future<bool> Function(BuildContext context)? beforeStart;
 
   static VoiceScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<VoiceScope>();
@@ -231,6 +235,12 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  Future<void> _start() async {
+    final ask = _scope?.beforeStart;
+    if (ask != null && !await ask(context)) return;
+    if (mounted) await _session?.start();
+  }
+
   Widget _mic(DictationSession session) {
     final t = context.tokens;
     final service = _scope?.service;
@@ -245,7 +255,7 @@ class _MicButtonState extends State<MicButton> with WidgetsBindingObserver {
                 foregroundColor: t.onPrimary,
               )
             : null,
-        onPressed: session.start,
+        onPressed: _start,
         icon: widget.big
             ? const Icon(Icons.mic_rounded, size: 30)
             : Icon(Icons.mic_none_rounded, color: t.textMuted),

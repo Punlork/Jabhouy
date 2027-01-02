@@ -64,6 +64,9 @@ final class GoogleSpeechService extends _NativeMic {
 /// The recorded ones keep the last sound in memory, on Android's side.
 base mixin _Replay on _NativeMic implements ReplaySpeechService {
   @override
+  bool get hasSound => true;
+
+  @override
   Future<void> play() => _NativeMic._channel.invokeMethod<void>('play');
 
   @override

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jabhouy/assistant/data/shop_names.dart';
 import 'package:jabhouy/assistant/models/assistant_answer.dart';
 import 'package:jabhouy/assistant/ui/mark_paid_sheet.dart';
 import 'package:jabhouy/assistant/ui/notes_sheet.dart';
@@ -89,22 +90,7 @@ class AssistantActions {
         FindNotesAction() => _notes(context, action),
       };
 
-  /// What the seller will most likely name: who owes, items opened lately,
-  /// then everyone and everything else.
-  Future<List<String>> names() async {
-    final customers = await _credits.watchCustomers().first;
-    final recent = await _items.watchRecentItems().first;
-    final items = await _items.watchItems().first;
-    bool owes(CustomerBalance b) => b.owed != null || b.unknownCount > 0;
-    return [
-      for (final b in customers)
-        if (owes(b)) b.customer.name,
-      for (final item in recent) item.name,
-      for (final b in customers)
-        if (!owes(b)) b.customer.name,
-      for (final item in items) item.name,
-    ];
-  }
+  Future<List<String>> names() => shopNames(_credits, _items);
 
   Future<CreditCustomer?> _customer(NamedRef? ref) async {
     if (ref == null) return null;

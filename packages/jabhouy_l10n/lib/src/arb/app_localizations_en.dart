@@ -848,6 +848,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceHearMyself => 'Hear myself';
 
   @override
+  String get voiceModel => 'Khmer voice typing';
+
+  @override
+  String get voiceModelAbout =>
+      'Download it once, and the phone writes down Khmer speech without internet.';
+
+  @override
   String get voiceUnavailable => 'Voice input is not available on this phone';
 
   @override

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jabhouy_l10n/jabhouy_l10n.dart';
 import 'package:jabhouy_ui/jabhouy_ui.dart';
-import 'package:jabhouy_ui/src/voice/spoken_numbers.dart';
 
 /// A speech engine the test talks through: [say] is the transcript of the
 /// current listen, [pause] is the engine stopping on its own.
@@ -64,6 +63,9 @@ class _FakeSpeech implements SpeechService {
 
 /// One that kept the sound.
 class _ReplaySpeech extends _FakeSpeech implements ReplaySpeechService {
+  @override
+  bool hasSound = true;
+
   final events = <String>[];
   Completer<void>? _over;
 

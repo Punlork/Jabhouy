@@ -361,6 +361,9 @@ final class WatchedSpeechService
   }
 
   @override
+  bool get hasSound => _mic.hasSound;
+
+  @override
   Future<void> play() => _mic.play();
 
   @override

@@ -95,7 +95,14 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   bool _formOpen = false;
 
   /// Kept while the app runs.
-  static _Mic _picked = _Mic.google;
+  static _Mic? _chosen;
+
+  /// TinyASR, as in every other field, unless another was picked.
+  _Mic get _picked =>
+      _chosen ??
+      (widget.offlineVoice?.state(OfflineModel.tiny) is ModelReady
+          ? _Mic.tiny
+          : _Mic.google);
 
   late final Map<_Mic, SpeechService> _services = {
     _Mic.google: GoogleSpeechService(),
@@ -123,8 +130,8 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       if (_picked.model case final model?) unawaited(offline.pick(model));
       unawaited(offline.look());
       unawaited(_learnNames(offline));
-    } else if (_picked.model != null) {
-      _picked = _Mic.google;
+    } else if (_chosen?.model != null) {
+      _chosen = null;
     }
   }
 
@@ -142,7 +149,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
 
   void _pick(_Mic mic) {
     setState(() {
-      _picked = mic;
+      _chosen = mic;
       _took = null;
     });
     if (mic.model case final model?) {
@@ -283,7 +290,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
           language: scope.language,
           khmerOnly: _picked != _Mic.google,
           panel: true,
-          numbers: model == null ? scope.numbers : writeHeardNumbers,
+          numbers: model == null ? normalizeSpokenNumbers : writeHeardNumbers,
           notSent: _picked == _Mic.computer
               ? l10n.assistantMicComputerFailed
               : null,

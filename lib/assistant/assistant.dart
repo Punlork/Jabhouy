@@ -1,5 +1,6 @@
 export 'data/assistant_server.dart';
 export 'data/offline_voice.dart';
+export 'data/shop_names.dart';
 export 'data/voice_input.dart';
 export 'models/assistant_answer.dart';
 export 'ui/assistant_actions.dart';

@@ -108,8 +108,8 @@ class OfflineVoice extends ChangeNotifier {
   }
 
   /// Which models are on the phone, without getting any ready.
-  Future<void> look() async {
-    for (final model in OfflineModel.values) {
+  Future<void> look([List<OfflineModel> models = OfflineModel.values]) async {
+    for (final model in models) {
       if (_states[model] != null) continue;
       if (!await _runs(model)) {
         _set(model, const ModelUnsupported());

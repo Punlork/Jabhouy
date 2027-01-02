@@ -826,6 +826,13 @@ class AppLocalizationsKm extends AppLocalizations {
   String get voiceHearMyself => 'ស្តាប់សំឡេងខ្ញុំ';
 
   @override
+  String get voiceModel => 'បំប្លែងសំឡេងខ្មែរជាអក្សរ';
+
+  @override
+  String get voiceModelAbout =>
+      'ទាញយកតែម្តង រួចទូរស័ព្ទអាចបំប្លែងសំឡេងខ្មែរជាអក្សរ ដោយមិនបាច់មានអ៊ីនធឺណិត។';
+
+  @override
   String get voiceUnavailable => 'មិនអាចប្រើសំឡេងបានទេ';
 
   @override

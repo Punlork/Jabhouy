@@ -153,7 +153,7 @@ class DictationSession extends ChangeNotifier {
   };
 
   /// Whether the seller can hear this round.
-  bool get canReplay => hold && _replay != null;
+  bool get canReplay => hold && (_replay?.hasSound ?? false);
 
   /// The microphone is on but has heard nothing loud for a while.
   bool _tooQuiet = false;
