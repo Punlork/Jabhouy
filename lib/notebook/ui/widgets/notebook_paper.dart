@@ -21,10 +21,6 @@ const _marginWidth = 52.0;
 /// not jump. Large text makes the lines taller and the page scrolls.
 const _lineHeight = 52.0;
 
-/// A note shows its words on the page up to this many lines; the rest is
-/// "…", and tapping the note shows them all.
-const notebookRowMaxLines = 6;
-
 /// Paper is light in dark mode too, so it is drawn with the light theme:
 /// dark-theme ink on this paper would be close to invisible.
 final ThemeData _paperTheme = AppTheme.lightTheme;
@@ -138,10 +134,11 @@ class NotebookPaper extends StatelessWidget {
 }
 
 /// The [notebookLinesPerPage] ruled lines, each at least [_lineHeight] tall
-/// (scaled with the text); a note grows to show its words, up to
-/// [notebookRowMaxLines]. They scroll inside the paper when the space is
-/// shorter, and keep the newest line in view: it opens there, and stays
-/// there when the space changes.
+/// (scaled with the text); a note grows to show all its words.
+/// They scroll inside the paper when the space is
+/// shorter. The page opens on the newest line and goes back to it when the
+/// lines change; when only the space changes (the keyboard), it keeps the
+/// newest in view if it was, and otherwise stays where the user scrolled.
 class _Lines extends StatefulWidget {
   const _Lines({
     required this.page,
@@ -164,11 +161,14 @@ class _Lines extends StatefulWidget {
 class _LinesState extends State<_Lines> {
   final _scroll = ScrollController();
 
-  /// What the last layout used; a change in any brings the newest back.
+  /// What the last layout used, to tell what changed.
   double? _viewport;
   double? _rowHeight;
   int? _filled;
   int? _words;
+
+  /// Where the newest line ended in the last layout.
+  double? _newestBottom;
 
   /// The newest line and the column it sits in, to find where it ends now
   /// that notes have different heights.
@@ -190,8 +190,17 @@ class _LinesState extends State<_Lines> {
     (scaler.scale(15) + scaler.scale(12)) * 1.5 + 10,
   );
 
-  /// Scrolls just enough to show the bottom of the newest line.
-  void _showNewest() {
+  /// Whether the newest line was in view in the last layout, a [viewport]
+  /// tall; true before the first one, so the page opens on it.
+  bool _newestWasShowing(double? viewport) {
+    final bottom = _newestBottom;
+    if (viewport == null || bottom == null || !_scroll.hasClients) return true;
+    return bottom <= _scroll.position.pixels + viewport + 0.5;
+  }
+
+  /// Notes where the newest line ends and, when [show] is set, scrolls just
+  /// enough to show its bottom.
+  void _afterLayout({required bool show}) {
     if (!mounted || !_scroll.hasClients) return;
     final position = _scroll.position;
     final newest = _newestKey.currentContext?.findRenderObject() as RenderBox?;
@@ -201,7 +210,9 @@ class _LinesState extends State<_Lines> {
     final newestBottom = newest
         .localToGlobal(Offset(0, newest.size.height), ancestor: content)
         .dy;
-    if (newestBottom <= position.pixels + position.viewportDimension + 0.5) {
+    _newestBottom = newestBottom;
+    if (!show ||
+        newestBottom <= position.pixels + position.viewportDimension + 0.5) {
       return;
     }
     _scroll.jumpTo(
@@ -256,15 +267,17 @@ class _LinesState extends State<_Lines> {
           for (final line in page.lines)
             if (line case EntryLine(:final entry)) entry.body,
         ]);
-        if (viewport != _viewport ||
-            rowHeight != _rowHeight ||
-            filled != _filled ||
-            words != _words) {
+        final linesChanged =
+            rowHeight != _rowHeight || filled != _filled || words != _words;
+        if (linesChanged || viewport != _viewport) {
+          final show = linesChanged || _newestWasShowing(_viewport);
           _viewport = viewport;
           _rowHeight = rowHeight;
           _filled = filled;
           _words = words;
-          WidgetsBinding.instance.addPostFrameCallback((_) => _showNewest());
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _afterLayout(show: show),
+          );
         }
         return Scrollbar(
           controller: _scroll,
@@ -525,8 +538,7 @@ class _DayRow extends StatelessWidget {
   }
 }
 
-/// One entry: time in the margin, the words (up to [notebookRowMaxLines]
-/// lines), then kind · writer.
+/// One entry: time in the margin, all its words, then kind · writer.
 class _EntryRow extends StatelessWidget {
   const _EntryRow({
     required this.entry,
@@ -597,8 +609,6 @@ class _EntryRow extends StatelessWidget {
                             TextSpan(text: entry.body),
                           ],
                         ),
-                        maxLines: notebookRowMaxLines,
-                        overflow: TextOverflow.ellipsis,
                         style: AppTextTheme.body.copyWith(
                           fontSize: 15,
                           // Room for Khmer vowels above and subscripts below.

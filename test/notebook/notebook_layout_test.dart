@@ -151,6 +151,37 @@ void main() {
     },
   );
 
+  testWidgets('the keyboard leaves a page scrolled up to read where it is', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    for (var i = 0; i < 6; i++) {
+      await repo.write(
+        body: 'note $i\nsecond line\nthird line',
+        kind: NotebookKind.note,
+        writtenAt: now.add(Duration(minutes: i)),
+      );
+    }
+    await pumpView(tester);
+    final lines = find.descendant(
+      of: find.byType(NotebookPaper),
+      matching: find.byType(SingleChildScrollView),
+    );
+    await tester.drag(lines, const Offset(0, 2000));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('note 0').hitTestable(), findsOneWidget);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('note 0').hitTestable(), findsOneWidget);
+
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('note 0').hitTestable(), findsOneWidget);
+  });
+
   group('a note shows its words, not one line', () {
     Text bodyOf(WidgetTester tester, String start) => tester.widget<Text>(
       find.byWidgetPredicate(
@@ -182,21 +213,22 @@ void main() {
           )
           .height;
       expect(longRow, greaterThan(shortRow * 1.5));
-      expect(bodyOf(tester, 'Bol').maxLines, notebookRowMaxLines);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a very long note stops at $notebookRowMaxLines lines', (
-      tester,
-    ) async {
+    testWidgets('a very long note shows every line', (tester) async {
       await repo.write(
         body: List.generate(30, (i) => 'line $i').join('\n'),
         kind: NotebookKind.note,
       );
       await pumpView(tester);
       final text = bodyOf(tester, 'line 0');
-      expect(text.maxLines, notebookRowMaxLines);
-      expect(text.overflow, TextOverflow.ellipsis);
+      expect(text.maxLines, isNull);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.textContaining('line 29', findRichText: true),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(paragraph.size.height, greaterThanOrEqualTo(30 * 15 * 1.5));
       expect(tester.takeException(), isNull);
     });
 
